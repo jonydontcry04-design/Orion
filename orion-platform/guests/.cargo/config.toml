@@ -1,0 +1,7 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+
+# No C runtime and no start-up code: a guest's only link to the outside is
+# the service table.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/NOENTRY", "-C", "link-arg=/NODEFAULTLIB"]

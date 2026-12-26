@@ -1,0 +1,23 @@
+[package]
+name = "orion-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+orion-abi.workspace = true
+orion-core.workspace = true
+orion-hw.workspace = true
+orion-profile.workspace = true
+orion-loader.workspace = true
+orion-gfx.workspace = true
+orion-audio.workspace = true
+orion-input.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_JobObjects", "Win32_System_SystemInformation"] }
+
+[lints]
+workspace = true

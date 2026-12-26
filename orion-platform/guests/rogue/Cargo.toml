@@ -1,0 +1,14 @@
+[package]
+name = "guest-rogue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "rogue"
+crate-type = ["cdylib"]
+
+[dependencies]
+orion-abi.workspace = true
+orion-guest.workspace = true

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Orion</title>
+<style>
+:root{--bg:#06040b;--panel:#0d0817;--panel2:#150d24;--hover:#1f1335;--line:#2a1a45;--strong:#4a2c7a;--text:#f3ecff;--dim:#a79bc4;--accent:#c026ff;--accent2:#7e22ce;--hot:#f0abfc;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--display:Bahnschrift,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--cut:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(1100px 620px at 88% -12%,#3b0a66 0,transparent 62%),radial-gradient(700px 500px at -10% 110%,#2a0845 0,transparent 60%),var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;user-select:none;overflow:hidden}
+nav{width:208px;background:linear-gradient(180deg,rgb(22 9 42 / .92),rgb(8 5 15 / .86));border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 12px;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;font-size:20px;font-weight:700;letter-spacing:3px;font-family:var(--display)}
+.brand img{width:38px;height:38px;filter:drop-shadow(0 0 9px rgb(192 38 255 / .95))}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;border:1.5px solid var(--accent);box-shadow:inset 0 0 26px rgb(192 38 255 / .35);z-index:50}
+nav button{all:unset;padding:10px 12px;font:600 13px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--dim);cursor:pointer}
+nav button:hover{background:var(--hover);color:var(--text)}nav button.on{background:linear-gradient(90deg,rgb(192 38 255 / .28),transparent);color:#fff;box-shadow:inset 3px 0 var(--accent)}
+nav .foot{margin-top:auto;color:var(--dim);font-size:12px;padding:8px}
+main{flex:1;overflow:auto;padding:26px 30px}
+h1{font:700 24px var(--display);letter-spacing:.07em;text-transform:uppercase;margin:0 0 4px;text-shadow:0 0 18px rgb(192 38 255 / .6)}h2{font:600 14px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:22px 0 10px;color:var(--hot)}.sub{color:var(--dim);margin-bottom:18px}
+.card{background:rgb(13 8 23 / .72);border:1px solid var(--line);clip-path:var(--cut);padding:16px}
+.card:hover{border-color:var(--strong)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{all:unset;background:linear-gradient(135deg,#7e22ce,#c026d3);color:#fff;padding:8px 18px;clip-path:var(--cut);cursor:pointer;font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.btn:hover{filter:brightness(1.2) drop-shadow(0 0 8px var(--accent))}.btn.ghost{background:var(--panel2);border:1px solid var(--line);font-weight:400}.btn.danger{background:#7f1d1d}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--dim)}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.warn{color:var(--warn)}
+.prog h3{margin:0 0 2px;font-size:16px}.prog .path{color:var(--dim);font-size:12px;word-break:break-all;margin-bottom:10px}
+.meter{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.meter b{font-size:24px;display:block}.meter span{color:var(--dim);font-size:12px}
+.bar{height:6px;background:#1f1335;border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#7e22ce,#f0abfc);width:0;transition:width .4s}
+canvas{width:100%;height:150px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+pre{background:#07050d;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;font:12px/1.5 Consolas,monospace;white-space:pre-wrap;word-break:break-word;user-select:text;max-height:56vh;overflow:auto}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim);font-weight:400}
+label.f{display:flex;flex-direction:column;gap:4px;color:var(--dim);font-size:12px}
+input[type=number],input[type=text]{background:#07050d;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 9px;width:130px}
+.check{display:flex;gap:8px;align-items:center;padding:6px 0}
+#toast{position:fixed;right:24px;bottom:24px;background:#1f1335;z-index:60;border:1px solid var(--accent);padding:10px 16px;border-radius:10px;display:none;max-width:480px}
+.err{color:var(--bad)}.lvl-error{color:var(--bad)}.lvl-warn{color:var(--warn)}.empty{color:var(--dim);padding:40px;text-align:center}
+</style></head><body>
+<nav>
+ <div class="brand"><img src="data:image/png;base64,{{MARK}}" alt="">ORION</div>
+ <button data-v="library" class="on">Biblioteca</button>
+ <button data-v="monitor">Monitor</button>
+ <button data-v="logs">Registros</button>
+ <button data-v="machine">Equipo</button>
+ <button data-v="lab">Diagnóstico</button>
+ <button data-v="settings">Ajustes</button>
+ <div class="foot" id="foot"></div>
+</nav>
+<main id="view"></main><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let seq=0,waiting={},state=null,view='library',poll=null,history=[],lastReport=null,lab=null,machine=null;
+window.orionReply=(id,r)=>{const w=waiting[id];delete waiting[id];if(w)r.error!==undefined?w[1](r.error):w[0](r.ok)};
+const call=(cmd,args={})=>new Promise((ok,no)=>{const id=++seq;waiting[id]=[ok,no];window.ipc.postMessage(JSON.stringify({id,cmd,args}))});
+const toast=(t,bad)=>{const e=$('#toast');e.textContent=t;e.style.borderColor=bad?'var(--bad)':'var(--accent)';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',5000)};
+const act=async(cmd,args,done)=>{try{const r=await call(cmd,args);if(done)await done(r)}catch(e){toast(e,true)}};
+const when=u=>new Date(u*1000).toLocaleString('es');
+const OUT={exited:['terminó','ok'],aborted:['abortó','warn'],fault:['fallo contenido','bad'],timeout:['tiempo agotado','warn'],refused:['rechazado','bad'],rechazado:['rechazado','bad'],detenido:['detenido','warn']};
+const outTag=l=>{const o=OUT[l.outcome]||[l.outcome,''];return `<span class="tag ${o[1]}">${o[0]}${l.exit_code!=null?' · código '+l.exit_code:''}</span>`};
+async function refresh(){state=await call('state');$('#foot').textContent='Orion '+state.version+(state.engine?'':' · motor no encontrado');render()}
+function go(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));render()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+const active=()=>poll&&poll.active;
+function render(){({library,monitor,logs,machine:machineView,lab:labView,settings})[view]()}
+
+function library(){
+ const p=state.programs;
+ $('#view').innerHTML=`<h1>Biblioteca</h1><div class="sub">Programas de Orion en este equipo. El cargador comprueba cada módulo antes de añadirlo; nada se ejecuta al añadir.</div>
+ <div class="row" style="margin-bottom:16px"><button class="btn" id="add">Añadir programa…</button>${state.samples?'<button class="btn ghost" id="samples">Añadir programas de ejemplo</button>':''}</div>
+ ${p.length?`<div class="grid">${p.map(x=>`<div class="card prog"><h3>${esc(x.name)}</h3><div class="path">${esc(x.path)}</div>
+ <div class="row" style="margin-bottom:10px"><span class="tag">${(x.module.image_bytes/1024).toFixed(0)} KiB</span><span class="tag">${x.module.services_bound.length} servicios</span><span class="tag">${x.runs} ejecuciones</span></div>
+ <div style="min-height:44px;font-size:12px;color:var(--dim)">${x.last?`${outTag(x.last)} ${when(x.last.when_unix)} · ${(x.last.duration_ms/1000).toFixed(2)} s${x.last.detail?'<br>'+esc(x.last.detail):''}`:'Sin ejecutar todavía'}</div>
+ <div class="row"><button class="btn" data-run="${esc(x.id)}" ${active()?'disabled':''}>Ejecutar</button>${x.last?`<button class="btn ghost" data-dir="${esc(x.last.run_dir)}">Archivos</button>`:''}<button class="btn ghost" data-rm="${esc(x.id)}">Quitar</button></div></div>`).join('')}</div>`
+ :'<div class="card empty">La biblioteca está vacía. Añade un programa de Orion (un módulo .dll creado con el SDK de Orion).</div>'}`;
+ $('#add').onclick=()=>act('pick',{},r=>{if(!r.cancelled){toast(r.already?'Ese programa ya estaba en la biblioteca':'Programa añadido');return refresh()}});
+ if($('#samples'))$('#samples').onclick=()=>act('add_samples',{},r=>{toast(r.added+' programas añadidos');return refresh()});
+ document.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>act('run',{id:b.dataset.run},()=>{history=[];lastReport=null;go('monitor');tick()}));
+ document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>act('remove',{id:b.dataset.rm},refresh));
+ document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>act('open',{what:'run',path:b.dataset.dir}));
+}
+const meter=(id,label)=>`<div class="meter"><span>${label}</span><b id="${id}">–</b><div class="bar"><i id="${id}b"></i></div></div>`;
+function monitor(){
+ $('#view').innerHTML=`<h1>Monitor</h1><div class="sub" id="mstate"></div>
+ <div class="grid" style="grid-template-columns:repeat(4,1fr)">${meter('cpu','Procesador')}${meter('ram','Memoria')}${meter('vram','Tarjeta: programa / presupuesto')}${meter('fps','Cuadros por segundo')}</div>
+ <h2>Tiempo de cuadro (ms)</h2><canvas id="chart" width="1100" height="150"></canvas>
+ <div class="grid" style="margin-top:14px;grid-template-columns:repeat(4,1fr)" id="small"></div>
+ <div class="row" style="margin-top:16px"><button class="btn danger" id="stop">Detener programa</button></div><div id="report"></div>`;
+ $('#stop').onclick=()=>act('stop',{},r=>toast(r.stopped?'Programa detenido':'No hay programa en ejecución'));
+ paint();
+}
+function paint(){
+ if(view!=='monitor'||!poll)return;const s=poll.system,st=poll.status||{};
+ const set=(id,t,f)=>{$('#'+id).textContent=t;$('#'+id+'b').style.width=Math.max(0,Math.min(100,f||0))+'%'};
+ set('cpu',s.cpu_percent==null?'–':s.cpu_percent.toFixed(0)+' %',s.cpu_percent);
+ set('ram',(s.ram_used_mb/1024).toFixed(1)+' / '+(s.ram_total_mb/1024).toFixed(0)+' GiB',100*s.ram_used_mb/s.ram_total_mb);
+ {const used=poll.active?(st.card_committed_bytes||0)/1048576:0;s.vram_budget_mb==null?set("vram","sin dato",0):set("vram",used.toFixed(0)+" MiB / "+(s.vram_budget_mb/1024).toFixed(1)+" GiB",100*used/s.vram_budget_mb)}
+ set('fps',poll.active&&st.recent_fps?st.recent_fps.toFixed(1):'–',st.recent_fps);
+ $('#mstate').innerHTML=poll.active?`<span class="tag ok">en ejecución</span> ${esc(poll.program)} · ${((st.ms||0)/1000).toFixed(1)} s`:(lastReport?'Última ejecución terminada':'Ningún programa en ejecución. El monitor del equipo sigue activo.');
+ $('#stop').toggleAttribute('disabled',!poll.active);
+ const mb=b=>((b||0)/1048576).toFixed(1)+' MiB';
+ $('#small').innerHTML=poll.active?[['Cuadro',st.frame],['Memoria del programa',mb(st.memory_committed_bytes)],['Tarjeta (programa)',mb(st.card_committed_bytes)],['Hilos',st.threads_running],['Recursos abiertos',st.open_handles],['Llamadas a servicios',st.service_calls],['Audio en cola',st.audio_queued_frames],['Cortes de audio',st.audio_underruns]].map(([k,v])=>`<div class="meter"><span>${k}</span><b style="font-size:17px">${v??'–'}</b></div>`).join(''):'';
+ const c=$('#chart'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+ if(history.length>1){const max=Math.max(4,...history)*1.15;g.strokeStyle="#c026ff";g.lineWidth=2;g.beginPath();history.forEach((v,i)=>{const x=i*c.width/119,y=c.height-6-v/max*(c.height-16);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle="#a79bc4";g.font='12px Segoe UI';g.fillText(max.toFixed(1)+' ms',6,14)}
+ if(lastReport&&!poll.active)$('#report').innerHTML=reportHtml(lastReport);
+}
+function reportHtml(f){const r=f.report,l=f.last;let h=`<h2>Resultado</h2><div class="card"><div class="row">${outTag(l)}<span>${(l.duration_ms/1000).toFixed(2)} s</span>${r?`<span class="tag ${r.clean_shutdown?'ok':'warn'}">cierre ${r.clean_shutdown?'limpio':'no limpio'}</span><span class="tag">${r.service_calls} llamadas</span>`:''}<button class="btn ghost" id="rdir">Abrir archivos de la ejecución</button></div>${l.detail?`<p class="err">${esc(l.detail)}</p>`:''}`;
+ const fr=r&&r.gfx&&r.gfx.frame;if(fr)h+=`<p>${fr.frames} cuadros · ${fr.average_fps.toFixed(1)} por segundo · mediana ${fr.median_ms.toFixed(2)} ms · percentil 99 ${fr.p99_ms.toFixed(2)} ms</p>`;
+ if(r&&r.findings.length)h+='<table><tr><th>Área</th><th>Diagnóstico del motor</th></tr>'+r.findings.map(x=>`<tr><td>${esc(x.area)}</td><td>${esc(x.text)}</td></tr>`).join('')+'</table>';
+ setTimeout(()=>{const b=$('#rdir');if(b)b.onclick=()=>act('open',{what:'run',path:l.run_dir})});return h+'</div>'}
+function logs(){
+ const lines=(poll&&poll.log)||[];
+ $('#view').innerHTML=`<h1>Registros</h1><div class="sub">Registro del motor de la ejecución ${poll&&poll.active?'en curso':'más reciente'}.</div>
+ <div class="row" style="margin-bottom:10px"><input type="text" id="filter" placeholder="Filtrar…" style="width:260px"><button class="btn ghost" id="odata">Abrir carpeta de datos</button></div><pre id="log"></pre>`;
+ const draw=()=>{const f=$('#filter').value.toLowerCase();$('#log').innerHTML=lines.filter(l=>l.toLowerCase().includes(f)).map(l=>`<span class="${/\berror\b/i.test(l)?'lvl-error':/\bwarn/i.test(l)?'lvl-warn':''}">${esc(l)}</span>`).join('\n')||'<span style="color:var(--dim)">Sin líneas. Ejecuta un programa desde la biblioteca.</span>'};
+ $('#filter').oninput=draw;$('#odata').onclick=()=>act('open',{what:'data'});draw();
+}
+async function machineView(){
+ $('#view').innerHTML='<h1>Equipo</h1><div class="sub">Lo que Orion detectó y la configuración que eligió por ello.</div><div id="mc" class="empty">Detectando…</div>';
+ if(!machine)try{machine=await call('hardware')}catch(e){$('#mc').textContent=e;return}
+ if(view!=='machine')return;const h=machine.hardware,c=machine.config,y=v=>v==null?'–':v===true?'sí':v===false?'no':v;
+ $('#mc').className='';$('#mc').innerHTML=`<div class="grid"><div class="card"><h3 style="margin-top:0">Procesador</h3>${esc(h.cpu.brand)}<br><span class="tag">${h.cpu.logical_cores} hilos</span></div>
+ <div class="card"><h3 style="margin-top:0">Memoria</h3>${(h.memory.physical_mb/1024).toFixed(1)} GiB<br><span class="tag">${(h.memory.physical_free_mb/1024).toFixed(1)} GiB libres</span></div>
+ <div class="card"><h3 style="margin-top:0">Sistema</h3>${esc(h.os.family)} ${h.os.major}.${h.os.minor} (compilación ${h.os.build})</div></div>
+ <h2>Tarjetas gráficas</h2><table><tr><th>Tarjeta</th><th>Fabricante</th><th>Memoria</th><th>Controlador</th><th>Nivel</th><th>Trazado de rayos</th><th>Mesh shaders</th><th>Tasa variable</th></tr>
+ ${h.adapters.map(a=>`<tr><td>${esc(a.name)}${a.software?' <span class="tag">software</span>':''}</td><td>${esc(a.vendor)}</td><td>${a.dedicated_video_mb} MiB</td><td>${esc(a.driver||'–')}</td><td>${a.caps&&a.caps.feature_level?'0x'+a.caps.feature_level.toString(16):'–'}</td><td>${y(a.caps&&a.caps.raytracing_tier)}</td><td>${y(a.caps&&a.caps.mesh_shader_tier)}</td><td>${y(a.caps&&a.caps.variable_shading_rate_tier)}</td></tr>`).join('')}</table>
+ ${c?`<h2>Configuración elegida</h2><div class="card"><ul style="margin:0;padding-left:18px">${c.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`:''}`;
+}
+function labView(){
+ const l=lab||{state:'idle'};
+ $('#view').innerHTML=`<h1>Diagnóstico</h1><div class="sub">Ejecuta el laboratorio de Orion contra el motor instalado en este equipo.</div>
+ <div class="row"><button class="btn" id="lq" ${l.state==='running'||!state.lab?'disabled':''}>Comprobación rápida</button><button class="btn ghost" id="lf" ${l.state==='running'||!state.lab?'disabled':''}>Laboratorio completo</button>${l.state==='running'?'<span class="tag warn">en marcha…</span>':''}${l.state==='done'?`<span class="tag ${l.code===0?'ok':'bad'}">${l.code===0?'todas las pruebas pasaron':'hay pruebas fallidas'}</span><button class="btn ghost" id="ld">Abrir resultados</button>`:''}</div>
+ ${l.results?`<h2>Resultados</h2><table><tr><th>Prueba</th><th>Pasadas</th><th>Medición principal</th></tr>${l.results.map(t=>{const m=t.metric;return `<tr><td>${esc(t.id)}</td><td class="${t.passed===t.runs?'':'err'}">${t.passed} / ${t.runs}</td><td>${t.detail?'<span class="err">'+esc(t.detail)+'</span>':m?esc(m.name)+': '+Number(m.value).toPrecision(4)+' '+esc(m.unit||''):''}</td></tr>`}).join('')}</table>`:''}
+ ${l.progress?`<h2>Progreso</h2><pre>${esc(l.progress)}</pre>`:''}`;
+ const start=q=>act('lab_start',{quick:q},()=>{lab={state:'running'};labView();labTick()});
+ $('#lq').onclick=()=>start(true);$('#lf').onclick=()=>start(false);if($('#ld'))$('#ld').onclick=()=>act('open',{what:'run',path:l.dir});
+}
+async function labTick(){try{lab=await call('lab_poll')}catch(e){return}if(view==='lab')labView();if(lab.state==='running')setTimeout(labTick,700)}
+function settings(){
+ const s=state.settings,n=(k,l,h)=>`<label class="f">${l}<input type="number" min="0" id="s_${k}" value="${s[k]}"><span>${h}</span></label>`,c=(k,l)=>`<label class="check"><input type="checkbox" id="s_${k}" ${s[k]?'checked':''}>${l}</label>`;
+ $('#view').innerHTML=`<h1>Ajustes</h1><div class="sub">Se aplican a la siguiente ejecución. Un 0 deja que Orion decida según el equipo detectado.</div>
+ <div class="card"><h3 style="margin-top:0">Imagen</h3><div class="row">${n('width','Ancho','0 = pantalla')}${n('height','Alto','0 = pantalla')}</div>${c('vsync','Sincronizar con la pantalla')}${c('headless','Sin ventana (dibuja fuera de pantalla)')}</div>
+ <div class="card" style="margin-top:14px"><h3 style="margin-top:0">Recursos y seguridad</h3><div class="row">${n('memory_mb','Memoria del programa (MiB)','0 = automática')}${n('timeout_s','Límite de tiempo (s)','0 = sin límite')}</div>${c('silent_audio','Sin dispositivo de audio')}${c('allow_network','Permitir red más allá de este equipo')}</div>
+ <div class="row" style="margin-top:16px"><button class="btn" id="save">Guardar</button><button class="btn ghost" id="od">Abrir carpeta de datos</button><button class="btn ghost" id="up">Actualizar desde instalador…</button></div>
+ <p style="color:var(--dim)">Datos de Orion: ${esc(state.data_dir)}</p>`;
+ $('#save').onclick=()=>{const v={};for(const k of ['width','height','memory_mb','timeout_s'])v[k]=Math.max(0,parseInt($('#s_'+k).value)||0);for(const k of ['vsync','headless','silent_audio','allow_network'])v[k]=$('#s_'+k).checked;act('settings',v,()=>{toast('Ajustes guardados');return refresh()})};
+ $('#od').onclick=()=>act('open',{what:'data'});$('#up').onclick=()=>act('update',{});
+}
+async function tick(){
+ clearTimeout(tick.t);
+ try{const was=active();poll=await call('poll');const st=poll.status;
+  if(poll.active&&st&&st.last_frame_ms){history.push(st.last_frame_ms);if(history.length>120)history.shift()}
+  if(poll.finished){lastReport=poll.finished;await refresh();toast('Programa terminado: '+(OUT[poll.finished.last.outcome]||[poll.finished.last.outcome])[0],poll.finished.last.outcome!=='exited')}
+  else if(was!==active()&&view==='library')render();
+  if(view==='monitor')paint();if(view==='logs'&&poll.active&&!$('#filter').value)logs();
+ }catch(e){}
+ tick.t=setTimeout(tick,poll&&poll.active?500:1500);
+}
+refresh().then(()=>{tick();call('lab_poll').then(l=>{lab=l;if(l.state==='running')labTick()})}).catch(e=>{$('#view').innerHTML='<div class="card err">'+esc(e)+'</div>'});
+</script></body></html>

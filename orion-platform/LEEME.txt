@@ -1,0 +1,26 @@
+ORION
+
+Orion ejecuta programas escritos para Orion (módulos .dll creados con su SDK)
+con una configuración que deduce de tu equipo.
+
+Primeros pasos
+  1. Abre Orion desde el menú Inicio.
+  2. En Biblioteca, pulsa "Añadir programas de ejemplo" o "Añadir programa…".
+  3. Pulsa "Ejecutar". El Monitor muestra el programa en vivo; al terminar
+     verás el resultado y el diagnóstico del motor.
+
+Secciones
+  Biblioteca    programas añadidos, última ejecución de cada uno.
+  Monitor       procesador, memoria, tarjeta gráfica y cuadros por segundo.
+  Registros     el registro del motor, con filtro.
+  Equipo        lo que Orion detectó y la configuración que eligió.
+  Diagnóstico   pruebas automáticas del motor en este equipo.
+  Ajustes       resolución, sincronía, memoria, límite de tiempo, red.
+
+Actualizar      ejecuta un OrionSetup.exe más nuevo (o Ajustes > Actualizar
+                desde instalador). Conserva tu biblioteca y tus ajustes.
+Desinstalar     Configuración de Windows > Aplicaciones instaladas > Orion.
+
+Tus datos (biblioteca, ajustes, registros) están en
+%LOCALAPPDATA%\OrionPlatform. Requiere Windows 10/11 de 64 bits con
+Direct3D 12 y el componente WebView2 (incluido en Windows 11).

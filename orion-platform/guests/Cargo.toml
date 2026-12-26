@@ -1,0 +1,23 @@
+# Orion's own guest programs: small programs written for the lab, built as
+# freestanding modules that import nothing but Orion services.
+[workspace]
+resolver = "3"
+members = ["sdk", "hello", "suite", "render", "scene", "world", "fault", "rogue", "future"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+orion-abi = { path = "../crates/orion-abi" }
+orion-guest = { path = "sdk" }
+
+[profile.dev]
+panic = "abort"
+opt-level = 1
+
+[profile.release]
+panic = "abort"
+opt-level = 3

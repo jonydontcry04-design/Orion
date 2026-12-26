@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+:root{--bg:#06040b;--panel:#0d0817;--line:#2a1a45;--text:#f3ecff;--dim:#a79bc4;--accent:#c026ff;--hot:#f0abfc;--bad:#f87171;--display:Bahnschrift,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--cut:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(900px 520px at 88% -12%,#3b0a66 0,transparent 62%),radial-gradient(600px 420px at -10% 110%,#2a0845 0,transparent 60%),var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif;user-select:none;overflow:hidden;display:flex}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;border:1.5px solid var(--accent);box-shadow:inset 0 0 26px rgb(192 38 255 / .35)}
+.side{width:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(180deg,rgb(22 9 42 / .92),rgb(8 5 15 / .86));border-right:1px solid var(--line)}
+.side img{width:150px;height:150px;filter:drop-shadow(0 0 22px rgb(192 38 255 / .9))}
+.side b{font:700 30px var(--display);letter-spacing:.3em;margin-right:-.3em;text-shadow:0 0 18px rgb(192 38 255 / .7)}
+.side span{color:var(--dim);font-size:12px}
+.main{flex:1;padding:34px 34px 26px;display:flex;flex-direction:column}
+h1{font:700 22px var(--display);letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px;text-shadow:0 0 18px rgb(192 38 255 / .6)}
+p{margin:0 0 10px;color:var(--dim)}p b{color:var(--text);font-weight:400;word-break:break-all;user-select:text}
+label{display:flex;gap:8px;align-items:center;margin-top:8px}
+.bar{height:8px;background:#1f1335;margin:18px 0 8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7e22ce,#f0abfc);box-shadow:0 0 12px var(--accent);transition:width .15s}
+.row{margin-top:auto;display:flex;gap:10px;justify-content:flex-end}
+.btn{all:unset;background:linear-gradient(135deg,#7e22ce,#c026d3);color:#fff;padding:9px 22px;clip-path:var(--cut);cursor:pointer;font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.btn:hover{filter:brightness(1.2) drop-shadow(0 0 8px var(--accent))}.btn.ghost{background:#150d24}.btn[disabled]{opacity:.4;pointer-events:none}
+.err{color:var(--bad)}#what{font-size:12px;min-height:18px}
+</style></head><body>
+<div class="side"><img src="data:image/png;base64,{{MARK}}" alt=""><b>ORION</b><span id="ver"></span></div>
+<div class="main" id="main"></div>
+<script>
+const $=s=>document.querySelector(s),send=m=>window.ipc.postMessage(JSON.stringify(m)),esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let I=null;
+window.info=i=>{I=i;$('#ver').textContent='Versión '+i.version;
+ if(i.uninstall)$('#main').innerHTML=`<h1>Desinstalar Orion</h1><p>Se quitará Orion ${esc(i.installed||'')} de:</p><p><b>${esc(i.dir)}</b></p><p>También su acceso directo y su entrada en las aplicaciones instaladas de Windows.</p><label><input type="checkbox" id="data">Borrar también mi biblioteca, ajustes y registros</label><div class="row"><button class="btn ghost" onclick="send({cmd:'close'})">Cancelar</button><button class="btn" id="go">Desinstalar</button></div>`;
+ else $('#main').innerHTML=`<h1>${i.installed?'Actualizar Orion':'Instalar Orion'}</h1><p>${i.installed?`Hay una instalación de Orion ${esc(i.installed)}. Se actualizará a la ${esc(i.version)} conservando tu biblioteca y tus ajustes.`:'Orion se instalará solo para tu usuario. No necesita permisos de administrador.'}</p><p>Carpeta: <b>${esc(i.dir)}</b></p>${i.empty?'<p class="err">Este instalador se compiló sin contenido.</p>':''}<label><input type="checkbox" id="desk" checked>Crear acceso directo en el escritorio</label><div class="row"><button class="btn ghost" onclick="send({cmd:'close'})">Cancelar</button><button class="btn" id="go" ${i.empty?'disabled':''}>${i.installed?'Actualizar':'Instalar'}</button></div>`;
+ $('#go').onclick=()=>{const m=i.uninstall?{cmd:'uninstall',data:$('#data').checked}:{cmd:'install',desktop:$('#desk').checked};$('#main').innerHTML=`<h1>${i.uninstall?'Desinstalando':'Instalando'}…</h1><div class="bar"><i id="bar"></i></div><p id="what"></p>`;send(m)}};
+window.progress=(f,w)=>{if($('#bar')){$('#bar').style.width=(f*100)+'%';$('#what').textContent=w}};
+window.done=r=>{$('#main').innerHTML=I.uninstall?`<h1>Orion se desinstaló</h1><p>Gracias por usar Orion.</p><div class="row"><button class="btn" onclick="send({cmd:'close'})">Cerrar</button></div>`:`<h1>${r.before?'Orion se actualizó':'Orion está instalado'}</h1><p>${r.before?`De la versión ${esc(r.before)} a la ${esc(I.version)}.`:'Lo encontrarás en el menú Inicio.'}</p><div class="row"><button class="btn ghost" onclick="send({cmd:'close'})">Cerrar</button><button class="btn" onclick="send({cmd:'launch'})">Abrir Orion</button></div>`};
+window.failed=e=>{$('#main').innerHTML=`<h1>No se pudo completar</h1><p class="err">${esc(e)}</p><p>No se cambió nada de la instalación anterior.</p><div class="row"><button class="btn" onclick="send({cmd:'close'})">Cerrar</button></div>`};
+send({cmd:'info'});
+</script></body></html>

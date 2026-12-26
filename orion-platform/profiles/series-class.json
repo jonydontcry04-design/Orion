@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "series-class",
+  "name": "Xbox Series class software (declared requirements)",
+  "kind": "lab",
+  "source": "Requirements that existing compatibility projects declare for this class of software (shader model 6.6, binding tier 3, enhanced barriers, 32-lane waves, 8 GB, AVX2). Declarations, not a certification; no title has been validated against them here.",
+  "requires": {
+    "feature_level": 49152,
+    "shader_model": 102,
+    "resource_binding_tier": 3,
+    "tiled_resources_tier": 2,
+    "wave_ops": true,
+    "wave_lanes": 32,
+    "mesh_shader_tier": 10,
+    "enhanced_barriers": true,
+    "dedicated_video_mb": 8000,
+    "physical_memory_mb": 16000,
+    "logical_cores": 8,
+    "avx2": true
+  },
+  "budgets": { "card_percent": 90, "card_reserve_mb": 800 },
+  "lab_tests": ["gpu.queue", "gpu.memory", "shader.pso"]
+}

@@ -1,0 +1,31 @@
+[package]
+name = "orion-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/installer.rs"
+
+[[bin]]
+name = "OrionSetup"
+path = "src/main.rs"
+
+[[bin]]
+name = "orion-pack"
+path = "src/bin/pack.rs"
+
+[dependencies]
+miniz_oxide = "0.8"
+serde_json.workspace = true
+wry = "0.58"
+tao = "0.38"
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_Registry", "Win32_Security", "Win32_System_Com", "Win32_UI_Shell", "Win32_Storage_FileSystem"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[lints]
+workspace = true

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "lab-baseline",
+  "name": "Orion lab baseline",
+  "kind": "lab",
+  "source": "Orion's own lab programs: what they call, nothing more.",
+  "requires": {
+    "feature_level": 45056,
+    "shader_model": 80,
+    "logical_cores": 2
+  },
+  "budgets": { "card_percent": 25 },
+  "lab_tests": ["cpu.scaling", "memory.host", "storage.read", "loader.pe", "gpu.queue", "gpu.memory", "shader.pso", "input.xinput", "engine.boot", "engine.services", "engine.faults", "engine.render", "engine.image", "engine.av", "engine.scene", "engine.soak", "external.world"]
+}

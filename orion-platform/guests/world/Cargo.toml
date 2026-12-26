@@ -1,0 +1,19 @@
+[package]
+name = "guest-world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "world"
+crate-type = ["cdylib"]
+
+[dependencies]
+orion-abi.workspace = true
+orion-guest.workspace = true
+# Third-party libraries, used unmodified from crates.io (both MIT OR
+# Apache-2.0 / Zlib): the point of this guest is to run code Orion's authors
+# did not write.
+glam = { version = "0.30", default-features = false, features = ["libm"] }
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }

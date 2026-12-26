@@ -168,6 +168,30 @@ static BYTES: [[AtomicU64; 2]; N] = [const { [const { AtomicU64::new(0) }; 2] };
 /// `crate::heaps`' heaps by place, and the bytes of their pieces taken.
 static HEAPS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static IN_HEAPS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+/// Committed resources and whole heaps alive on the card: how many, and the
+/// bytes the driver takes for them past what the account counts
+/// ([`step_extra`]).
+static CARD_OBJECTS: AtomicU64 = AtomicU64::new(0);
+static CARD_STEP_EXTRA: AtomicU64 = AtomicU64::new(0);
+
+/// What the driver takes for an object of `bytes` on the card past `bytes`:
+/// the rest of its step of `step` bytes. A Radeon RX 7600 (driver
+/// 32.0.32031.5009) charged a committed resource or a heap of 64 KiB or
+/// more on 256 KiB, by the system's count of the card's memory before and
+/// after 500 objects of each of sixteen sizes, and below 64 KiB the size
+/// asked. Zero where no step is measured (`step` zero).
+pub(crate) fn step_extra(bytes: u64, step: u64) -> u64 {
+    if step == 0 || bytes < 64 << 10 {
+        return 0;
+    }
+    bytes.next_multiple_of(step) - bytes
+}
+
+/// Committed resources and whole heaps alive on the card, and the bytes
+/// their steps take past the account ([`step_extra`]).
+pub(crate) fn card_objects() -> [u64; 2] {
+    [CARD_OBJECTS.load(Ordering::Relaxed), CARD_STEP_EXTRA.load(Ordering::Relaxed)]
+}
 /// Objects that took no private data, so are not counted (said once).
 static UNTAGGED: AtomicU64 = AtomicU64::new(0);
 
@@ -338,7 +362,8 @@ fn retired_alias_mb(now: Instant, aliases: &[AliasHeap]) -> [u64; 3] {
 
 /// Counts `bytes` at `place` into `pool` until the host destroys `object`.
 fn tag(object: &ID3D12Object, pool: Pool, place: Place, bytes: u64) {
-    let tag = Box::into_raw(Box::new(Tag { methods: &METHODS, refs: AtomicU32::new(1), pool, place, bytes }));
+    let extra = if place == Place::Card { step_extra(bytes, crate::vendor::policy().card_object_step) } else { 0 };
+    let tag = Box::into_raw(Box::new(Tag { methods: &METHODS, refs: AtomicU32::new(1), pool, place, bytes, extra }));
     if pool == Pool::AliasPool {
         let entry = AliasHeap { heap: object.as_raw() as usize, tag: tag as usize, bytes, ..Default::default() };
         ALIASES.lock().unwrap_or_else(|e| e.into_inner()).push(entry);
@@ -348,6 +373,10 @@ fn tag(object: &ID3D12Object, pool: Pool, place: Place, bytes: u64) {
     let unknown = unsafe { IUnknown::from_raw(tag.cast()) };
     // Counted first: the host may release the tag at once on a refusal.
     add(pool, place, bytes);
+    if place == Place::Card {
+        CARD_OBJECTS.fetch_add(1, Ordering::Relaxed);
+        CARD_STEP_EXTRA.fetch_add(extra, Ordering::Relaxed);
+    }
     // SAFETY: a plain call on a live object; the host takes a reference of
     // its own and releases it when it destroys the object.
     if let Err(e) = unsafe { object.SetPrivateDataInterface(&KEY, &unknown) } {
@@ -368,6 +397,8 @@ struct Tag {
     pool: Pool,
     place: Place,
     bytes: u64,
+    /// What the driver's step takes past `bytes` ([`step_extra`]).
+    extra: u64,
 }
 
 #[repr(C)]
@@ -414,6 +445,10 @@ impl Tag {
                 ALIASES.lock().unwrap_or_else(|e| e.into_inner()).retain(|a| a.tag != this as usize);
             }
             sub(tag.pool as usize, tag.place as usize, tag.bytes);
+            if tag.place == Place::Card {
+                CARD_OBJECTS.fetch_sub(1, Ordering::Relaxed);
+                CARD_STEP_EXTRA.fetch_sub(tag.extra, Ordering::Relaxed);
+            }
         }
         left
     }
@@ -546,15 +581,19 @@ pub(crate) fn snapshot() -> String {
     let copies = crate::cardmem::copy_admission_mb();
     let [_, paging_refused, _, _] = crate::residency::async_counts();
     let (started, finished) = crate::host::submissions();
+    let [objects, step_extra] = card_objects();
     format!(
         "local_mb={:?} effective_budget_mb={:?} target_mb={:?} shared_mb={:?} shared_budget_mb={:?} \
          pools_mb(local/pc)=[{pools}] free_mb(local/pc)={:?} age_s=[0-10,10-60,60+] \
          retired_alias_mb={aliases:?} evicted_copy_mb={evicted:?} layouts/late_objects/reset_keys/loose_keys={waiting:?} \
          alias_busy/late/unlike/refused/no_heap/more_tiles={fallbacks:?} copies_used/cap/room_mb={copies:?} \
-         fg_pairs(idle/in_use)={inputs:?} in_flight={} paging_refused_total={paging_refused}",
+         fg_pairs(idle/in_use)={inputs:?} in_flight={} paging_refused_total={paging_refused} \
+         card_objects={} card_step_extra_mb={} unnamed_mb={:?}",
         card.map(|f| f.used >> 20), card.map(|f| f.budget >> 20), card.map(|f| f.target() >> 20),
         groups.map(|[_, shared]| shared[1] >> 20), groups.map(|[_, shared]| shared[0] >> 20),
         account.free.map(|b| b >> 20), started.saturating_sub(finished),
+        objects, step_extra >> 20,
+        card.map(|f| f.used.saturating_sub(account.total(Place::Card)) >> 20),
     )
 }
 
@@ -697,6 +736,22 @@ mod snapshot_tests {
         last.fetch_max(SNAPSHOT_MS + 10, Ordering::Relaxed);
         assert!(!snapshot_due(&last, 2 * SNAPSHOT_MS));
         assert!(snapshot_due(&last, 2 * SNAPSHOT_MS + 10));
+    }
+
+    #[test]
+    fn a_measured_step_charges_the_rest_of_it_from_64_kib_up() {
+        let step = 256 << 10;
+        // Below 64 KiB the driver charged the size asked.
+        assert_eq!(step_extra(48 << 10, step), 0);
+        // The sizes measured: 64, 100, 256, 300, 1100 and 5000 KiB.
+        assert_eq!(step_extra(64 << 10, step), 192 << 10);
+        assert_eq!(step_extra(100 << 10, step), 156 << 10);
+        assert_eq!(step_extra(256 << 10, step), 0);
+        assert_eq!(step_extra(300 << 10, step), 212 << 10);
+        assert_eq!(step_extra(1100 << 10, step), 180 << 10);
+        assert_eq!(step_extra(5000 << 10, step), 120 << 10);
+        // No step measured: nothing added.
+        assert_eq!(step_extra(300 << 10, 0), 0);
     }
 
     #[test]

@@ -196,6 +196,10 @@ pub(crate) struct HostPolicy {
     /// own priority. LARP_RESIDENCY_ALIAS_POOL overrides both paths.
     pub committed_target_priority: bool,
     pub drop_unbuilt_rt: bool,
+    /// The step the driver charges a committed resource or a heap of
+    /// 64 KiB or more on, where it was measured; zero where it was not
+    /// (`crate::hostmem::step_extra`).
+    pub card_object_step: u64,
     pub keep_blas_compaction: bool,
     pub full_tlas_builds: bool,
     pub compact_prebuilt_rt: bool,
@@ -288,6 +292,7 @@ impl HostPolicy {
                 None => !nvidia_wine,
             },
             drop_unbuilt_rt: drop_unbuilt_for(amd, setting("LARP_DROP_UNBUILT_RT").as_deref()),
+            card_object_step: if amd { 256 << 10 } else { 0 },
             keep_blas_compaction: amd,
             full_tlas_builds: match setting("LARP_RT_FULL_TLAS").as_deref().map(str::trim) {
                 Some("0") => false,

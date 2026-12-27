@@ -1,19 +1,20 @@
 // A second reader that runs on this PC. It answers questions about files. It never edits any.
 //   node scripts/assist/local.mjs status
-//   node scripts/assist/local.mjs ask "question" [--file path]... [--diff revision] [--think] [--tokens 1200]
+//   node scripts/assist/local.mjs ask "question" [--file path]... [--diff revision] [--tokens 1200] [--keep]
 //   node scripts/assist/local.mjs stop
-// The answer is a lead to check, never evidence. It starts the server when it is asked and
-// refuses while the game, a measurement or another question is running: they need the card.
+// Good at finding what a file says, poor at judging code: see the measured accuracy in
+// docs/orion/ecosistema. The answer is a lead to check, never evidence. It starts the server when
+// it is asked, closes it after the answer (--keep leaves it for the next question) and refuses while the game, a measurement or another question is running: they need the card.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 
 const repo = realpathSync(fileURLToPath(new URL('../../', import.meta.url)))
 const base = 'http://127.0.0.1:10100/inference/v1'
-const lock = join(tmpdir(), 'orion-local-assist.lock')
+const lock = join(tmpdir(), 'orion-local-assist.lock'), server = join(tmpdir(), 'orion-local-assist.server')
 // Characters. The model keeps its context on the card, so a longer text would push it out.
 export const LIMIT = 48_000
 const BUSY = ['orion.exe', 'larp.exe', 'vodka.exe', 'presentmon.exe']
@@ -57,7 +58,9 @@ function command() {
 async function start() {
   const before = await up()
   if (before) return before
-  spawn(command(), ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+  const child = spawn(command(), ['serve'], { detached: true, stdio: 'ignore', windowsHide: true })
+  child.unref()
+  writeFileSync(server, String(child.pid))
   for (const end = Date.now() + 40_000; Date.now() < end;) {
     await new Promise(done => setTimeout(done, 500))
     const models = await up()
@@ -66,8 +69,16 @@ async function start() {
   throw Error('The local server gave no model in 40 s. Pull one first.')
 }
 
+/** Closes only the server this script started. One that a person opened loses its model and stays. */
 async function stop() {
   if (await up()) execFileSync(command(), ['models', 'stop'], { stdio: 'ignore' })
+  if (!existsSync(server)) return
+  const pid = readFileSync(server, 'utf8')
+  rmSync(server)
+  if (process.platform !== 'win32') { try { process.kill(-Number(pid)) } catch { /* already gone */ } return }
+  // The number may belong to another program by now.
+  const owner = execFileSync('tasklist', ['/fi', `PID eq ${Number(pid)}`, '/fo', 'csv', '/nh'], { encoding: 'utf8' })
+  if (owner.toLowerCase().includes(basename(command()).toLowerCase())) execFileSync('taskkill', ['/pid', String(Number(pid)), '/t', '/f'], { stdio: 'ignore' })
 }
 
 async function ask(text, opt) {
@@ -84,19 +95,23 @@ async function ask(text, opt) {
   writeFileSync(lock, String(process.pid), { flag: 'wx' })
   try {
     const models = await start(), model = process.env.ORION_LOCAL_MODEL ?? models[0].id
+    if (!process.env.ORION_LOCAL_MODEL && models.length > 1) throw Error(`More than one model is here. Set ORION_LOCAL_MODEL to one of: ${models.map(m => m.id).join(', ')}`)
     const response = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model, temperature: 0, max_tokens: Number(opt.tokens), reasoning_effort: opt.think ? 'high' : 'none',
+      body: JSON.stringify({ model, temperature: 0, max_tokens: Number(opt.tokens), reasoning_effort: 'none',
         messages: [{ role: 'user', content }] }) })
     if (!response.ok) throw Error(`The local server answered ${response.status}: ${(await response.text()).slice(0, 300)}`)
     const { choices: [choice], usage } = await response.json()
     console.log(choice.message.content?.trim() || '(no answer)')
     console.error(`\n${model}, ${usage?.prompt_tokens} in, ${usage?.completion_tokens} out${choice.finish_reason === 'length' ? ', CUT SHORT' : ''}. A lead to check, not evidence.`)
-  } finally { rmSync(lock, { force: true }) }
+  } finally {
+    if (!opt.keep) await stop()
+    rmSync(lock, { force: true })
+  }
 }
 
 async function main() {
   const { values: opt, positionals: [verb, text] } = parseArgs({ allowPositionals: true,
-    options: { file: { type: 'string', multiple: true }, diff: { type: 'string' }, think: { type: 'boolean' }, tokens: { type: 'string', default: '1200' } } })
+    options: { file: { type: 'string', multiple: true }, diff: { type: 'string' }, keep: { type: 'boolean' }, tokens: { type: 'string', default: '1200' } } })
   if (verb === 'ask' && text) return ask(text, opt)
   if (verb === 'stop') return stop()
   if (verb === 'status') return console.log(JSON.stringify({ models: (await up())?.map(m => m.id) ?? null, busyWith: running() ?? null }))

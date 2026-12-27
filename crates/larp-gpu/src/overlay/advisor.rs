@@ -31,6 +31,9 @@
 //! pipelines, are problems whatever the frame rate. Ordinary CPU-bound,
 //! GPU-bound or capped frames never raise an alert.
 //!
+//! A memory limit set at launch below the budget Windows gives is the
+//! player's choice: reaching it is said as such, never as a full card.
+//!
 //! The card's memory has three steps, each from what is measured:
 //! - tight ([`vram_full`]): the layer's streaming past its own target, or the
 //!   card near or past its budget. The layer is thinning far textures, which
@@ -119,6 +122,9 @@ const REFUSAL_HOLDS: Duration = Duration::from_secs(15);
 /// The card's memory in use, as a share of its DXGI budget, that is nearly
 /// full: a problem while the frame rate suffers ([`impaired`]).
 const VRAM_NEAR_SHARE: f64 = 0.98;
+/// The least share of the budget a shortage is called nearly full card memory
+/// at; below it the streamed textures ran out of their own room.
+const VRAM_CLOSE_SHARE: f64 = 0.90;
 /// With streaming pressure already rising, warn sooner if frames suffer.
 const VRAM_PRESSURE_SHARE: f64 = 0.95;
 /// RAM and pagefile left (commit headroom) under which memory is low.
@@ -231,6 +237,16 @@ impl Usage {
         }
     }
 
+    /// What the figures bear out: full only past the budget. Streaming can
+    /// run out of its own room with the card's memory well below it.
+    fn headline(usage: Option<Self>) -> &'static str {
+        match usage {
+            Some(u) if u.used > u.budget => "VRAM is full",
+            Some(u) if !u.share_at_least(VRAM_CLOSE_SHARE) => "Texture memory is full",
+            _ => "VRAM nearly full",
+        }
+    }
+
     fn share_at_least(self, share: f64) -> bool {
         self.used as f64 >= self.budget as f64 * share
     }
@@ -248,6 +264,9 @@ pub struct AdvisorSample {
     pub vram: Option<Usage>,
     /// The PC's memory shared with the card; `None` likewise.
     pub shared: Option<Usage>,
+    /// The launch's own limit (`--card-budget`), where it is below the budget
+    /// Windows gives: the streaming keeps to it, the card is not full at it.
+    pub vram_limit: Option<u64>,
     /// `crate::cardmem::pressure_level`.
     pub pressure_level: u32,
     /// What the system could still commit (RAM + pagefile), bytes.
@@ -287,6 +306,14 @@ fn impaired(s: &AdvisorSample) -> bool {
 /// for by moving the rest into shared GPU memory.
 fn vram_spills(s: &AdvisorSample) -> bool {
     s.pressure_level >= VRAM_FULL_LEVEL || s.vram.is_some_and(|v| v.used > v.budget)
+}
+
+/// The launch's own limit is what holds the textures back: the use is at the
+/// limit while the budget Windows gives still has room. Not a risk, a choice.
+fn at_own_limit(s: &AdvisorSample) -> Option<Usage> {
+    let v = s.vram.filter(|v| !v.share_at_least(VRAM_NEAR_SHARE))?;
+    let own = Usage { used: v.used, budget: s.vram_limit.filter(|&limit| limit < v.budget)? };
+    own.share_at_least(VRAM_CLOSE_SHARE).then_some(own)
 }
 
 fn vram_full(s: &AdvisorSample) -> bool {
@@ -373,6 +400,8 @@ pub enum Diagnosis {
     Measuring,
     /// `usage`: `None` when DXGI did not say (streaming pressure did).
     VramFull { usage: Option<Usage>, fix: VramFix },
+    /// The launch's own memory limit thins the textures; the card has room.
+    VramLimit { usage: Usage },
     /// `left`: commit headroom, or with `shared` the shared GPU memory left.
     LowMemory { left: u64, shared: bool },
     CompilingShaders { left: u64 },
@@ -384,7 +413,8 @@ pub enum Diagnosis {
 /// Classifies `s`: the card's memory, then the PC's, then pending pipelines,
 /// the frame cap, and last which of the GPU and the CPU the frames wait on.
 pub fn diagnose(s: &AdvisorSample) -> Diagnosis {
-    if vram_full(s) {
+    let own_limit = at_own_limit(s);
+    if vram_full(s) && own_limit.is_none() {
         return Diagnosis::VramFull { usage: s.vram, fix: vram_fix(s) };
     }
     if let Some(left) = low_commit(s) {
@@ -395,6 +425,9 @@ pub fn diagnose(s: &AdvisorSample) -> Diagnosis {
     }
     if compiling(s) {
         return Diagnosis::CompilingShaders { left: s.compiling };
+    }
+    if let Some(usage) = own_limit.filter(|_| vram_full(s)) {
+        return Diagnosis::VramLimit { usage };
     }
     if let (Some(cap), Some(fps)) = (s.cap.filter(|&c| c > 0), s.fps)
         && fps >= cap as f32 * CAP_SHARE
@@ -651,7 +684,12 @@ impl Diagnosis {
     pub fn limiter(&self) -> Option<Limiter> {
         let (headline, figure, tip) = match *self {
             Self::Measuring => return None,
-            Self::VramFull { usage, fix } => ("VRAM is full".into(), usage.map(Usage::figure), fix.advice()),
+            Self::VramFull { usage, fix } => (Usage::headline(usage).into(), usage.map(Usage::figure), fix.advice()),
+            Self::VramLimit { usage } => (
+                "Your VRAM limit is reached".into(),
+                Some(usage.figure()),
+                "Raise the limit or lower the texture quality",
+            ),
             Self::LowMemory { left, shared } => {
                 let what = if shared { "Shared GPU memory is low" } else { "System memory is low" };
                 (what.into(), Some(format!("{:.1} GB left", gb(left))), "Close background apps")
@@ -956,10 +994,8 @@ impl Cause {
     fn warning_with_dismiss(self, dismiss_overridden: bool) -> Notice {
         let (headline, detail) = match self {
             Self::Vram { usage, fix } => {
-                let headline = match usage {
-                    Some(u) => format!("VRAM nearly full, {}", u.figure()),
-                    None => "VRAM nearly full".into(),
-                };
+                let said = Usage::headline(usage);
+                let headline = usage.map_or_else(|| said.into(), |u| format!("{said}, {}", u.figure()));
                 let detail = format!("FPS drops, stutters and blurry textures are likely. {}.", fix.advice());
                 (headline, detail)
             }
@@ -1315,6 +1351,7 @@ fn note_tight(sample: &AdvisorSample, now: Instant) {
             *said = true;
             tracing::info!(
                 used_gb = sample.vram.map(|v| gb(v.used)), budget_gb = sample.vram.map(|v| gb(v.budget)),
+                own_limit_gb = sample.vram_limit.map(gb),
                 pressure_level = sample.pressure_level,
                 "performance advisor: card memory tight, far textures thinned; no alert: frames hold and nothing was refused"
             );
@@ -1334,10 +1371,13 @@ fn gather(fps: Option<f32>) -> AdvisorSample {
         groups.and_then(|g| Usage::from_group([g[group][0], g[group][1]]))
     };
     let [_, _, _, waiting] = crate::pipeline::host_counts();
+    let vram = usage(0);
     AdvisorSample {
         fps,
         gpu_busy: super::perf::gpu_busy(),
-        vram: usage(0),
+        vram,
+        vram_limit: vram.map(|v| (v.budget, crate::cardmem::effective_budget(v.budget)))
+            .and_then(|(system, own)| (own < system).then_some(own)),
         shared: usage(1),
         pressure_level: crate::cardmem::pressure_level(),
         commit_left: crate::host::available_commit_headroom(),
@@ -1481,6 +1521,7 @@ mod tests {
             gpu_busy: Some(97.0),
             vram: usage(9 * GB, 15 * GB),
             shared: usage(GB / 2, 16 * GB),
+            vram_limit: None,
             pressure_level: 0,
             commit_left: Some(20 * GB),
             compiling: 0,
@@ -1498,6 +1539,41 @@ mod tests {
     /// Past its budget with the arena refusing for space: the alert's problem.
     fn critical() -> AdvisorSample {
         AdvisorSample { vram: usage(151 * GB / 10, 15 * GB), space_refused: true, ..healthy() }
+    }
+
+    #[test]
+    fn the_words_agree_with_the_figures() {
+        let said = |used, budget| Usage::headline(usage(used, budget));
+        // As logged on an 8 GB card: "VRAM nearly full, 7.1 of 6.8 GB".
+        assert_eq!(said(71 * GB / 10, 68 * GB / 10), "VRAM is full");
+        assert_eq!(said(68 * GB / 10, 68 * GB / 10), "VRAM nearly full");
+        assert_eq!(said(62 * GB / 10, 68 * GB / 10), "VRAM nearly full");
+        assert_eq!(said(5 * GB, 68 * GB / 10), "Texture memory is full");
+        assert_eq!(Usage::headline(None), "VRAM nearly full");
+    }
+
+    #[test]
+    fn a_limit_the_player_set_is_not_a_full_card() {
+        let limit = 6200 << 20;
+        let s = AdvisorSample {
+            vram: usage(6300 << 20, 6905 << 20), vram_limit: Some(limit), pressure_level: 2, ..healthy()
+        };
+        let d = diagnose(&s);
+        assert_eq!(d, Diagnosis::VramLimit { usage: Usage { used: 6300 << 20, budget: limit } });
+        assert!(!d.is_memory());
+        assert_eq!(d.limiter().unwrap().figure.unwrap(), "6.2 of 6.1 GB");
+        assert_eq!(conditions(&s)[AlertKind::Vram as usize], None);
+        // The PC's own memory still comes first.
+        assert!(matches!(diagnose(&AdvisorSample { commit_left: Some(GB), ..s }), Diagnosis::LowMemory { .. }));
+        // No limit, or the budget Windows gives nearly gone: the card's problem,
+        // and a real risk still raises its alert with the limit set.
+        assert!(matches!(diagnose(&AdvisorSample { vram_limit: None, ..s }), Diagnosis::VramFull { .. }));
+        let over = AdvisorSample { vram: usage(7000 << 20, 6905 << 20), space_refused: true, ..s };
+        assert!(matches!(diagnose(&over), Diagnosis::VramFull { .. }));
+        assert!(conditions(&over)[AlertKind::Vram as usize].is_some());
+        // Below the limit nothing is said of it.
+        let calm = AdvisorSample { vram: usage(5000 << 20, 6905 << 20), pressure_level: 0, ..s };
+        assert!(!matches!(diagnose(&calm), Diagnosis::VramFull { .. } | Diagnosis::VramLimit { .. }));
     }
 
     #[test]
@@ -2065,7 +2141,7 @@ mod tests {
         assert_eq!(alerts.step(t0 + TICK * 20, conditions(&full), Mode::Always), Some(AlertKind::Vram));
         let banner = alerts.banner(Mode::Always, &diagnose(&full)).unwrap();
         let Notice::Warning { headline, detail, keys } = banner else { panic!("expected a warning") };
-        assert_eq!(headline, "VRAM nearly full, 15.1 of 15.0 GB");
+        assert_eq!(headline, "VRAM is full, 15.1 of 15.0 GB");
         assert_eq!(
             detail,
             "FPS drops, stutters and blurry textures are likely. Lower the texture quality or upscaling mode."

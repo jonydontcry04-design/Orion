@@ -2546,4 +2546,5 @@ export default {
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "Настройки, влияющие на частоту кадров, задержку ввода и память, собранные из разделов Графика, Экран и Дополнительно.",
   "Check for updates at startup": "Проверять обновления при запуске",
   "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "Запрашивает в репозитории Orion на GitHub, есть ли более новая версия. Без вашего согласия ничего не загружается и не устанавливается.",
+  "The download was interrupted. What already arrived is kept, so trying again continues from there.": "Загрузка прервана. Уже полученное сохранено, поэтому повторная попытка продолжится с этого места.",
 } satisfies Record<string, string>

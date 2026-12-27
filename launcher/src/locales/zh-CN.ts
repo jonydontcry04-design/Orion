@@ -2493,4 +2493,5 @@ export default {
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "影响帧率、输入延迟和内存的设置，汇集自图形、显示和高级。",
   "Check for updates at startup": "启动时检查更新",
   "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "向 Orion 的 GitHub 仓库查询是否有新版本。在你同意之前，不会下载或安装任何内容。",
+  "The download was interrupted. What already arrived is kept, so trying again continues from there.": "下载中断。已下载的部分会保留，重试时将从中断处继续。",
 } satisfies Record<string, string>

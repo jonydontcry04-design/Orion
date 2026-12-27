@@ -2304,4 +2304,5 @@ export default {
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "Impostazioni che cambiano frequenza dei fotogrammi, ritardo di input e memoria, raccolte da Grafica, Schermo e Avanzate.",
   "Check for updates at startup": "Cerca aggiornamenti all’avvio",
   "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "Chiede al repository GitHub di Orion se esiste una versione più recente. Nulla viene scaricato o installato finché non accetti.",
+  "The download was interrupted. What already arrived is kept, so trying again continues from there.": "Il download si è interrotto. Quanto già scaricato viene conservato: riprovando si riparte da lì.",
 } satisfies Record<string, string>

@@ -1395,6 +1395,8 @@ test('catalogs cover launcher controls, messages and runtime descriptions', asyn
     assert.notEqual(backendText('The cache folder does not exist yet. Prepare shaders first.'), 'The cache folder does not exist yet. Prepare shaders first.')
     assert.notEqual(backendText('The game could not read packs.rpf. Verify your game files and try again.'), 'The game could not read packs.rpf. Verify your game files and try again.')
     assert.equal(backendText('untouched diagnostic 0x1234'), 'untouched diagnostic 0x1234')
+    const cut = 'The download was interrupted. What already arrived is kept, so trying again continues from there: Downloading orion-win64.zip: connection reset'
+    assert.ok(backendText(cut).endsWith(' (Downloading orion-win64.zip: connection reset)') && !backendText(cut).includes('interrupted'), code)
     const trap = 'Orion could not resolve the import libHttpClient.GDK.dll!HCInitialize (0xC0000409). See launcher.log for details.'
     const translated = backendText(trap)
     assert.notEqual(translated, trap, code)

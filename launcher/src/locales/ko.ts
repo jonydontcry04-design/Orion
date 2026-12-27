@@ -2508,4 +2508,5 @@ export default {
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "프레임 속도, 입력 지연, 메모리에 영향을 주는 설정을 그래픽, 디스플레이, 고급에서 모았습니다.",
   "Check for updates at startup": "시작할 때 업데이트 확인",
   "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "Orion의 GitHub 저장소에 새 버전이 있는지 확인합니다. 동의하기 전에는 아무것도 다운로드하거나 설치하지 않습니다.",
+  "The download was interrupted. What already arrived is kept, so trying again continues from there.": "다운로드가 중단되었습니다. 이미 받은 부분은 보관되므로 다시 시도하면 이어서 받습니다.",
 } satisfies Record<string, string>

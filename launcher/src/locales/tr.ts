@@ -2304,4 +2304,5 @@ export default {
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "Kare hızını, giriş gecikmesini ve belleği değiştiren ayarlar; Grafikler, Ekran ve Gelişmiş bölümlerinden toplandı.",
   "Check for updates at startup": "Başlangıçta güncellemeleri denetle",
   "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "Orion’un GitHub deposuna daha yeni bir sürüm olup olmadığını sorar. Siz onaylayana kadar hiçbir şey indirilmez veya kurulmaz.",
+  "The download was interrupted. What already arrived is kept, so trying again continues from there.": "İndirme kesildi. İnen kısım saklandı; yeniden denediğinizde kaldığı yerden devam eder.",
 } satisfies Record<string, string>

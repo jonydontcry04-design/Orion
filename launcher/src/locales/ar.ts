@@ -2304,4 +2304,5 @@ export default {
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "إعدادات تغيّر معدل الإطارات وتأخير الإدخال والذاكرة، مجموعة من الرسومات والعرض ومتقدم.",
   "Check for updates at startup": "التحقق من التحديثات عند بدء التشغيل",
   "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "يسأل مستودع Orion على GitHub عمّا إذا كان هناك إصدار أحدث. لا يُنزَّل أي شيء ولا يُثبَّت حتى توافق.",
+  "The download was interrupted. What already arrived is kept, so trying again continues from there.": "انقطع التنزيل. تم الاحتفاظ بما وصل، لذا ستُكمل المحاولة التالية من حيث توقفت.",
 } satisfies Record<string, string>

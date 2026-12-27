@@ -2,23 +2,28 @@ use std::{
     cmp::Ordering,
     collections::BTreeSet,
     fs::{self, File},
-    io::{Read, Seek, SeekFrom, Write},
+    io::Read,
     path::{Component, Path, PathBuf},
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use reqwest::{Url, blocking::Client, redirect::Policy};
+use reqwest::{
+    Url,
+    blocking::Client,
+    header::{CONTENT_RANGE, RANGE},
+    redirect::Policy,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
-use tempfile::NamedTempFile;
 use zip::ZipArchive;
 
 use crate::config::Config;
 
 mod history;
 mod install;
+mod partial;
 pub use history::previous_releases;
 
 /// Read the release stamp without executing the configured runtime.
@@ -389,7 +394,7 @@ fn download_verified_zip(
     client: &Client,
     info: &UpdateInfo,
     dir: &Path,
-) -> Result<NamedTempFile> {
+) -> Result<partial::Partial> {
     let asset_url = info
         .asset_url
         .as_deref()
@@ -438,70 +443,42 @@ fn download_verified_zip(
         0,
         info.asset_size,
     );
-    let mut response = retry_interrupted_get(|| client.get(asset_url).send())
-        .context("Downloading orion-win64.zip")?;
-    ensure!(
-        response.status().is_success(),
-        "Update download returned HTTP {}",
-        response.status()
-    );
-    ensure!(
-        allowed_response_url(response.url()),
-        "Unexpected download host"
-    );
-    let total = response.content_length().or(info.asset_size);
-    if let Some(len) = total {
-        ensure!(len <= MAX_RELEASE_ZIP, "Update archive exceeds size limit");
-    }
-
-    let mut temp = NamedTempFile::new_in(dir)
-        .or_else(|_| NamedTempFile::new())
-        .context("Creating temporary download file")?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0u8; 64 * 1024];
-    let mut downloaded = 0u64;
     let mut last_emit = Instant::now();
-    loop {
-        let n = response
-            .read(&mut buffer)
-            .context("Reading update archive")?;
-        if n == 0 {
-            break;
-        }
-        downloaded += n as u64;
-        ensure!(
-            downloaded <= MAX_RELEASE_ZIP,
-            "Update archive exceeded size limit"
-        );
-        hasher.update(&buffer[..n]);
-        temp.write_all(&buffer[..n])
-            .context("Writing update archive")?;
-        if last_emit.elapsed() >= Duration::from_millis(100) {
-            emit_progress(
-                app,
-                "downloading",
-                format!("Downloading Orion v{}…", info.latest_version),
-                downloaded,
-                total,
-            );
+    let mut archive = partial::Partial::open(dir, &expected_hash)?;
+    archive.fetch(
+        &expected_hash,
+        info.asset_size,
+        |from| {
+            let mut request = client.get(asset_url);
+            if from > 0 {
+                request = request.header(RANGE, format!("bytes={from}-"));
+            }
+            let response = request.send().context("Downloading orion-win64.zip")?;
+            // Redirects were already held to the release hosts by the client.
+            if !allowed_response_url(response.url()) {
+                return Ok(partial::Reply { status: 403, range: None, length: None, body: response });
+            }
+            Ok(partial::Reply {
+                status: response.status().as_u16(),
+                range: response.headers().get(CONTENT_RANGE).and_then(|v| v.to_str().ok()).map(str::to_owned),
+                length: response.content_length(),
+                body: response,
+            })
+        },
+        |have, total| {
+            if last_emit.elapsed() < Duration::from_millis(100) && Some(have) != total {
+                return;
+            }
             last_emit = Instant::now();
-        }
-    }
-    if let Some(expected) = info.asset_size {
-        ensure!(downloaded == expected, "Release size differs from the published metadata");
-    }
-    temp.flush().context("Flushing update archive")?;
-    temp.as_file_mut().seek(SeekFrom::Start(0))?;
-
-    emit_progress(
-        app,
-        "verifying",
-        "Verifying SHA-256 checksum…",
-        downloaded,
-        total,
-    );
-    verify_checksum(hasher, &expected_hash)?;
-    Ok(temp)
+            if Some(have) == total {
+                emit_progress(app, "verifying", "Verifying SHA-256 checksum…", have, total);
+            } else {
+                emit_progress(app, "downloading", format!("Downloading Orion v{}…", info.latest_version), have, total);
+            }
+        },
+        std::thread::sleep,
+    )?;
+    Ok(archive)
 }
 
 fn verify_checksum(hasher: Sha256, expected_hash: &str) -> Result<()> {
@@ -841,11 +818,10 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
     let install_dir = target.root()?;
 
     let client = http_client(Duration::from_secs(300))?;
-    let temp = download_verified_zip(app, &client, &info, &install_dir)?;
-    let shaders = shader_inventory(temp.reopen()?)?;
-    let archive = temp.reopen().context("Reopening downloaded update archive")?;
-    let package = install::unpack(archive, version)?;
-    drop(temp);
+    let archive = download_verified_zip(app, &client, &info, &base.join("updates"))?;
+    let shaders = shader_inventory(archive.reader()?)?;
+    let package = install::unpack(archive.reader()?, version)?;
+    archive.discard();
 
     let transaction = begin_file_transaction()?;
     emit_progress(
@@ -874,6 +850,8 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Seek, SeekFrom, Write};
+
     #[test]
     fn only_orions_repository_can_supply_release_metadata_and_assets() {
         let metadata = url(&format!("{RELEASE_API}/latest"));
@@ -1716,18 +1694,27 @@ mod tests {
         let text = history::response_text(sums, 64 * 1024).unwrap();
         let expected = parse_checksum(&text, ASSET_NAME).expect("a checksum for the package");
         assert_eq!(info.asset_sha256.as_deref(), Some(expected.as_str()));
-        let mut response = client.get(info.asset_url.unwrap()).send().unwrap();
-        assert!(response.status().is_success());
-        assert!(attachment(response.url()).is_some_and(|name| name == ASSET_NAME));
-        let mut hasher = Sha256::new();
-        let mut zip = tempfile::tempfile().unwrap();
-        let mut bytes = Vec::new();
-        response.read_to_end(&mut bytes).unwrap();
-        hasher.update(&bytes);
-        verify_checksum(hasher, &expected).unwrap();
-        zip.write_all(&bytes).unwrap();
-        zip.seek(SeekFrom::Start(0)).unwrap();
+        let url = info.asset_url.unwrap();
+        // The real host must continue a download, not only start one.
+        let dir = tempfile::tempdir().unwrap();
+        let mut archive = partial::Partial::open(dir.path(), &expected).unwrap();
+        let mut asked = Vec::new();
+        archive
+            .fetch(&expected, info.asset_size, |from| {
+                asked.push(from);
+                let response = client.get(&url).header(RANGE, format!("bytes={from}-")).send()?;
+                assert!(attachment(response.url()).is_some_and(|name| name == ASSET_NAME));
+                Ok(partial::Reply {
+                    status: response.status().as_u16(),
+                    range: response.headers().get(CONTENT_RANGE).map(|v| v.to_str().unwrap().to_owned()),
+                    length: response.content_length(),
+                    // The first connection is cut after 3 MiB.
+                    body: response.take(if from == 0 { 3 << 20 } else { u64::MAX }),
+                })
+            }, |_, _| {}, |_| {})
+            .unwrap();
+        assert_eq!(asked, [0, 3 << 20]);
         // The closed list of accepted files must know everything we publish.
-        install::unpack(zip, None).expect("the published package installs");
+        install::unpack(archive.reader().unwrap(), None).expect("the published package installs");
     }
 }

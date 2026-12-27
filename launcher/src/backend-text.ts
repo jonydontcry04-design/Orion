@@ -73,6 +73,9 @@ export function backendText(source: string): string {
   }
   const conflict = /^The selected core differs from this installation\. Select (.+)\.$/.exec(source)
   if (conflict) return t('The selected core differs from this installation. Select {0}.', conflict[1])
+  // The cause that follows is technical and only shown here.
+  const interrupted = "The download was interrupted. What already arrived is kept, so trying again continues from there."
+  if (source.startsWith(interrupted.slice(0, -1) + ': ')) return `${t("The download was interrupted. What already arrived is kept, so trying again continues from there.")} (${source.slice(interrupted.length + 1)})`
   const script = /^Missing or linked launcher script: (.+)$/.exec(source)
   if (script) return t('Missing or linked launcher script: {0}', script[1])
   const widePack = /^(?:Warning: )?shader-replace matches launcher build (\S+) \(9-bit wide-tile format\)\. The selected orion\.exe (.+)$/.exec(source)

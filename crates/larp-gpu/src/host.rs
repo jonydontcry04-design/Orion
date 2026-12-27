@@ -2282,16 +2282,25 @@ fn sweep() {
     {
         return;
     }
+    let mut tick = crate::secondtick::Tick::start("sweep", "heap feed uploads");
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
+    tick.mark("lists and driver cache");
     crate::shadow::let_go_idle();
+    tick.mark("idle host copies");
     crate::rt::trim_live_tables();
+    tick.mark("ray tracing tables");
     crate::poolheap::trim_layouts();
+    tick.mark("alias pool layouts");
     crate::heaps::trim_idle_card_spare();
+    tick.mark("card heaps");
     crate::ownedslab::sweep();
+    tick.mark("slabs");
     trim_idle_bind_spares();
+    tick.mark("bind heaps");
     let finished = finished();
     crate::shadow::trim_uploads(finished, now);
+    tick.mark("uploads");
     crate::heapfeed::trim_uploads(finished, now);
 }
 
@@ -22819,7 +22828,7 @@ impl Meter {
             return;
         }
         // This runs on the thread that presents: what it takes, a frame waits.
-        let mut tick = crate::secondtick::Tick::start();
+        let mut tick = crate::secondtick::Tick::start("accounting", "caption");
         let drawn = crate::draw::drawn();
         let interval_frames = self.frames;
         let interval_draws = drawn - self.drawn;

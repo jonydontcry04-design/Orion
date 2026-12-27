@@ -99,6 +99,7 @@ pub(super) fn bury(finished: u64) {
         HAS_PENDING.store(!pending.is_empty(), Release);
         due
     };
+    let _tick = crate::secondtick::Tick::start("burial", "objects released");
     super::drop_retired(due.into_iter().flat_map(|batch| batch.objects));
 }
 

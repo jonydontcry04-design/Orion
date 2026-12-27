@@ -1,7 +1,9 @@
-//! What the once-a-second accounting costs the frame that carries it.
+//! What the work done once a second costs the frame that carries it: the
+//! accounting at a present, the sweep before a submission and the release of
+//! what the sweep let go.
 //!
-//! It runs on the thread that presents, so a slow part is a longer frame at
-//! an even beat of one second. Nothing said which part, or that it was this.
+//! A slow part is a longer frame at an even beat of one second. Nothing said
+//! which part, or that it was this.
 
 use std::time::{Duration, Instant};
 
@@ -10,6 +12,8 @@ const SLOW: Duration = Duration::from_millis(3);
 const PARTS: usize = 12;
 
 pub(crate) struct Tick {
+    what: &'static str,
+    rest: &'static str,
     start: Instant,
     last: Instant,
     parts: [(&'static str, Duration); PARTS],
@@ -17,9 +21,10 @@ pub(crate) struct Tick {
 }
 
 impl Tick {
-    pub(crate) fn start() -> Self {
+    /// `rest` names what follows the last mark.
+    pub(crate) fn start(what: &'static str, rest: &'static str) -> Self {
         let now = Instant::now();
-        Self { start: now, last: now, parts: [("", Duration::ZERO); PARTS], n: 0 }
+        Self { what, rest, start: now, last: now, parts: [("", Duration::ZERO); PARTS], n: 0 }
     }
 
     /// Ends the part `name`: all since the mark before.
@@ -50,10 +55,10 @@ impl Tick {
 
 impl Drop for Tick {
     fn drop(&mut self) {
-        self.mark("caption");
+        self.mark(self.rest);
         let total = self.start.elapsed();
         if let Some(parts) = self.slow(total) {
-            tracing::warn!(took_ms = total.as_secs_f64() * 1e3, parts = %parts, "second tick: the accounting held up a frame");
+            tracing::warn!(took_ms = total.as_secs_f64() * 1e3, what = self.what, parts = %parts, "second tick: it held up a frame");
         }
     }
 }
@@ -64,7 +69,7 @@ mod tests {
 
     #[test]
     fn a_slow_tick_names_its_longest_part_and_a_quick_one_says_nothing() {
-        let mut tick = Tick::start();
+        let mut tick = Tick::start("test", "rest");
         let ms = |n| tick_start(&tick) + Duration::from_millis(n);
         let (a, b) = (ms(1), ms(12));
         tick.mark_at("counters", a);
@@ -79,7 +84,7 @@ mod tests {
 
     #[test]
     fn more_marks_than_places_are_dropped_not_written_past_the_end() {
-        let mut tick = Tick::start();
+        let mut tick = Tick::start("test", "rest");
         (0..PARTS + 3).for_each(|_| tick.mark("part"));
         assert_eq!(tick.n, PARTS);
     }

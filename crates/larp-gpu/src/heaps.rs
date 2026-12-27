@@ -462,7 +462,7 @@ fn trim_upload(empty: usize, since: Option<u64>, now: u64, limit: usize, newest:
 /// is refused stays usable and is offered again a second later, also once
 /// there is memory again ([`offer_refused`]). On a card short of its own
 /// memory a heap is released here, after unlocking the table.
-pub(crate) fn second() {
+pub(crate) fn second(tick: &mut crate::secondtick::Tick) {
     let headroom = crate::pipeline::avail_memory_headroom();
     let ram = ram_pressure(low_ram(), headroom);
     LOW_RAM.store(ram, Ordering::Relaxed);
@@ -476,11 +476,14 @@ pub(crate) fn second() {
         crate::pager::reclaim_kept();
         crate::mips::trim_read_pool();
     }
+    tick.mark("PC memory");
     let video = crate::host::host().and_then(|h| h.video_memory());
+    tick.mark("card memory query");
     let limit = upload_spares(give, headroom, video, UPLOAD_SPARES.load(Ordering::Relaxed));
     UPLOAD_SPARES.store(limit, Ordering::Relaxed);
     CARD_SHORT.store(card_short(video), Ordering::Relaxed);
     crate::detile_gpu::trim_idle();
+    tick.mark("detile scratch");
     let pressure = limit < UPLOAD_LIMIT;
     if pressure || crate::perf_flags::upload_heap_retain() {
         trim_upload_spares(ram, limit);
@@ -490,6 +493,7 @@ pub(crate) fn second() {
     if give && reaper().is_some() {
         offer_idle_pc_spares();
     }
+    tick.mark("upload spares");
 }
 
 fn trim_upload_spares(ram: bool, limit: usize) {

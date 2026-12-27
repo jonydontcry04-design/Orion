@@ -673,6 +673,9 @@ async function main(): Promise<void> {
     void checkForUpdates(false)
   }, 1200)
 
+  // Two frames on screen prove a freshly installed version works.
+  requestAnimationFrame(() => requestAnimationFrame(() => { void invoke('update_settled').catch(() => {}) }))
+
   // Keep the Play checklist visible while recommendations load in the background.
   void refreshSetup()
 

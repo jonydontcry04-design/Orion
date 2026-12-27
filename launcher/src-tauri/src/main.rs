@@ -1075,12 +1075,41 @@ fn a_panic_line_is_appended_and_the_log_stays_bounded() {
     assert!(path.with_extension("log.1").is_file());
 }
 
+/// An update that never drew its page cannot offer the way back itself, so this
+/// asks before any window exists. True when the older version is taking over.
+fn go_back_after_failed_starts(app: &AppHandle) -> bool {
+    let base = app.state::<Launcher>().base.clone();
+    let Some(previous) = updater::health::starting(&base, updater::CURRENT_VERSION) else { return false };
+    if !platform::offer_previous(updater::CURRENT_VERSION, &previous) {
+        updater::health::settled(&base);
+        return false;
+    }
+    let core = config::Config::load(&base).map(|c| c.paths.larp_exe).unwrap_or_default();
+    match updater::install_and_restart(app, &base, &core, Some(&format!("v{previous}"))) {
+        Ok(_) => true,
+        // Open anyway: the page may work this time, and the offer comes again.
+        Err(error) => {
+            platform::previous_failed(&format!("{error:#}"));
+            false
+        }
+    }
+}
+
+/// The page is drawn, so an update that was just installed works.
+#[tauri::command]
+fn update_settled(state: State<'_, Launcher>) {
+    updater::health::settled(&state.base);
+}
+
 fn setup_launcher(app: &AppHandle) -> Result<()> {
     let base = platform::base_dir(&shortcut::launcher_path(app)?, || Ok(app.path().app_config_dir()?))?;
     let _ = PANIC_LOG.set(base.join("logs").join("launcher-panic.log"));
     app.manage(Launcher::new(base));
     instance::enter(app)?;
-    if platform::UPDATES { updater::cleanup_old_launcher(); }
+    if platform::UPDATES {
+        updater::cleanup_old_launcher();
+        if go_back_after_failed_starts(app) { return Ok(()); }
+    }
     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
     quick_play::start(app, play)
 }
@@ -1190,6 +1219,7 @@ fn main() {
             check_update,
             previous_releases,
             install_update,
+            update_settled,
             open_logs,
             open_cache,
             list_mods,

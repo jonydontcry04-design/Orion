@@ -4,7 +4,7 @@ pub(crate) mod shortcut;
 mod desktop;
 #[cfg(not(test))]
 pub(crate) use desktop::{check_desktop, prefer_software_webview};
-pub(crate) use desktop::{open, startup_error};
+pub(crate) use desktop::{offer_previous, open, previous_failed, startup_error};
 pub(crate) mod checks;
 mod bus;
 mod hardware;

@@ -55,3 +55,40 @@ pub(crate) fn startup_error(app: &tauri::AppHandle, message: String) {
     show_window_error(&message);
     app.exit(1);
 }
+
+fn previous_message(spanish: bool, current: &str, previous: &str) -> String {
+    if spanish {
+        format!(
+            "Orion {current} no ha llegado a abrirse las últimas veces.\n\n¿Volver a Orion {previous}? Se descarga de GitHub y se \
+             comprueba antes de instalarlo. Puede tardar un minuto sin mostrar nada, y Orion se abre solo al terminar. \
+             Tus ajustes, partidas y la caché de shaders se conservan."
+        )
+    } else {
+        format!(
+            "Orion {current} did not manage to open the last few times.\n\nGo back to Orion {previous}? It is downloaded from \
+             GitHub and checked before it is installed. This can take a minute without showing anything, and Orion opens by \
+             itself when it is done. Your settings, saves and shader cache are kept."
+        )
+    }
+}
+
+fn spanish() -> bool {
+    crate::config::system_language().is_some_and(|language| language.to_ascii_lowercase().starts_with("es"))
+}
+
+/// Shown before any window exists, so the web page's texts are out of reach.
+pub(crate) fn offer_previous(current: &str, previous: &str) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONWARNING, MB_SETFOREGROUND, MB_YESNO, MessageBoxW};
+    use windows::core::{HSTRING, w};
+    let message = HSTRING::from(previous_message(spanish(), current, previous));
+    unsafe { MessageBoxW(None, &message, w!("Orion Launcher"), MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND) == IDYES }
+}
+
+pub(crate) fn previous_failed(error: &str) {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW};
+    use windows::core::{HSTRING, w};
+    let intro = if spanish() { "No se pudo volver a la versión anterior." } else { "Could not go back to the previous version." };
+    unsafe {
+        MessageBoxW(None, &HSTRING::from(format!("{intro}\n\n{error}")), w!("Orion Launcher"), MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+    }
+}

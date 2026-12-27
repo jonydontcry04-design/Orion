@@ -21,6 +21,7 @@ use zip::ZipArchive;
 
 use crate::config::Config;
 
+pub mod health;
 mod history;
 mod install;
 mod partial;
@@ -841,8 +842,23 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
             0,
             None,
         );
+        // A version chosen by hand is not watched: offering another one back
+        // could go round in circles.
+        if version.is_none() {
+            health::installed(base, CURRENT_VERSION, &info.latest_version)?;
+        }
         restart_with_clean_pack(&install_dir, &shaders, || crate::instance::restart(app, exe))
+    })
+    .inspect_err(|_| {
+        // Nothing was replaced. A failed way back keeps its note, so the
+        // next start offers it again.
+        if version.is_none() {
+            health::settled(base);
+        }
     })?;
+    if version.is_some() {
+        health::settled(base);
+    }
     drop(transaction);
     app.exit(0);
     Ok(info)

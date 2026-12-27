@@ -72,7 +72,7 @@ If the launcher reports a missing Microsoft Edge WebView2 Runtime, install or re
 
 To watch the opening videos, turn off **Settings → Game → Skip intro videos** before starting the game.
 
-**Changing version:** **Check for updates** and **Other versions** under **Settings → Launcher → Version** install a published Orion release over this one. You can also install a build by hand (run its `ORION-Setup.exe` over the same folder, or extract its ZIP). Game files, saves and caches stay in place. An older build may ignore newer settings, so keep a copy of custom settings and shaders.
+**Changing version:** **Check for updates** and **Other versions** under **Settings → Launcher → Version** install a published Orion release over this one. You can also install a build by hand (run its `ORION-Setup.exe` over the same folder, or extract its ZIP). Game files, saves and caches stay in place. An older build may ignore newer settings, so keep a copy of custom settings and shaders. If an update does not manage to open twice in a row, the next start offers to go back to the version it replaced.
 
 ### In-game settings and performance
 

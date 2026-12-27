@@ -1,0 +1,25 @@
+# Read by scripts/quality/run.mjs (cargo-deny). ORION is GPL-3.0-or-later: every licence
+# listed here can be combined with it. A dependency with another one stops the check.
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+
+[advisories]
+yanked = "warn"
+unmaintained = "all"
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+  "MIT", "MIT-0", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "Zlib", "BSL-1.0", "CC0-1.0", "0BSD", "Unlicense", "Unicode-3.0", "MPL-2.0",
+  "CDLA-Permissive-2.0", "GPL-3.0-or-later",
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

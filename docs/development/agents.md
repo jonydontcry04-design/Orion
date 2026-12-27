@@ -30,6 +30,12 @@ The report fetches up to 30 pages of 100 files, labels, linked issues and Action
 
 Inspect changes under `.github/` and incomplete file lists, including drafts in the JSON inventory. Pairwise shared paths, blob hashes, shader identifiers and open issues indicate `possibleOverlap` only. Review the actual diff for equivalence. Scope tags summarize metadata, including mixed or generic fixes. Keep both candidates for human review.
 
+## Ask a local model
+
+`node scripts/assist/local.mjs ask "question" --file path` or `--diff revision` asks a model on this PC through [Magnitude](https://github.com/magnitudedev/magnitude). It only reads files of the project that are not private, and returns text. Use it to find what a file says. Do not use it to judge code: it missed most of the faults planted for it. Treat the answer as a lead and never cite it as verification. It does not start while the game or a frame recorder runs. Measured accuracy is in [the ecosystem tests](../orion/ecosistema/ORION_ECOSISTEMA_PRUEBAS.md).
+
+Install the command-line build of a fixed version, turn `autoDownloadUpdates` off, pull one model that fits the card, and set `ORION_MAGNITUDE` if the launcher is not in its usual folder. Do not connect it to another agent's settings.
+
 ## Offline policy checks
 
 The disclosure checker and size and limits helpers are exercised only by [offline tests](../../evals/README.md). No action enforces those policies or writes to PRs. The [trust list](../../.github/VOUCHED.td) is input to policy tests only.

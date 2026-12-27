@@ -11,6 +11,8 @@ From the repository root in PowerShell, choose the checks that exercise the affe
 | Launcher | `.\scripts\check.ps1 -Scope Launcher` installs locked dependencies, runs frontend tests and builds the UI before Tauri tests. |
 | Packaging | `.\scripts\tests\build-release.ps1` uses temporary fixtures. |
 | Agent workflows | `node --test scripts/tests/pr-*.test.mjs evals/*.test.mjs` with Node 24. See [agent evaluations](../../evals/README.md). |
+| Dependencies, workflows, history or the page | `node scripts/quality/run.mjs` looks for keys, advisories, licences, unsafe workflows and broken pages. A new finding fails. An accepted one needs a written reason in `scripts/quality/baseline.json`. |
+| Whether tests would notice a fault | `node scripts/quality/faults.mjs larp-core` plants faults in a copy of the last commit. Minutes per small crate, so on request. |
 | Integrated candidate | `.\scripts\check.ps1` plus packaging and any relevant hardware checks. |
 
 Use the pinned toolchain and locked dependencies. Add `--offline` when dependencies are available. Keep separate Cargo targets per checkout. Check warnings, ignored tests and the actual binary identity. Check new files separately from tracked diffs.

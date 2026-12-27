@@ -72,7 +72,10 @@ pub(crate) struct Output {
 impl Output {
     pub(crate) fn message(&mut self, message: impl Into<String>) {
         self.status.message = message.into();
-        let _ = self.app.emit("process-status", &self.status);
+        // The final status is published after the launcher is back.
+        if !crate::resting::resting() {
+            let _ = self.app.emit("process-status", &self.status);
+        }
     }
 
     pub(super) fn lines(&mut self, lines: &[Line]) {
@@ -90,7 +93,7 @@ impl Output {
             .lock()
             .unwrap()
             .record(self.attempt, &events, self.status.crash.as_ref());
-        let _ = self.app.emit("process-log", &events);
+        crate::resting::log_lines(&self.app, &events);
     }
 
     pub(crate) fn note(&mut self, text: impl Into<String>) {

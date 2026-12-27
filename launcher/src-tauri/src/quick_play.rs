@@ -133,10 +133,7 @@ fn play_saved(app: &AppHandle) -> Reply<()> {
 }
 
 fn focus(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    crate::resting::bring_back(app);
 }
 
 fn act(app: &AppHandle, action: Action) {

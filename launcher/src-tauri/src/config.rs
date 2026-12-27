@@ -100,6 +100,8 @@ pub struct LaunchOptions {
     #[serde(rename = "perfOverlay", skip_serializing_if = "Option::is_none")]
     pub legacy_perf_overlay: Option<bool>,
     pub hide_pipeline_banner: bool,
+    /// Kept so older settings files and profiles still load. No longer read:
+    /// the launcher always hides while the game runs (`resting.rs`).
     pub auto_minimize: bool,
     pub auto_runtimes: bool,
     pub game_language: String,

@@ -140,3 +140,9 @@ fn stop_after_leader_exit_escalates_without_touching_another_group() {
     other.kill().unwrap();
     other.wait().unwrap();
 }
+
+/// The guest's window belongs to the wrapper. The runner goes by the game's
+/// first log lines instead.
+pub(crate) fn has_game_window(_: u32) -> bool {
+    false
+}

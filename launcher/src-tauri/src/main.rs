@@ -19,6 +19,7 @@ mod playtime;
 mod process;
 mod profiles;
 mod quick_play;
+mod resting;
 mod runtimes;
 mod save_import;
 mod settings;
@@ -1365,11 +1366,17 @@ async fn save_benchmark_report(app: AppHandle, png: Vec<u8>) -> Reply<bool> {
 }
 
 /// Tells the page when the window is minimised or back, so nothing in it
-/// animates while nobody can see it. Only a change is sent.
+/// animates while nobody can see it. Only a change is sent. During the game a
+/// launcher the player had opened again goes back to rest instead.
 fn note_minimized(window: &tauri::Window) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static AWAY: AtomicBool = AtomicBool::new(false);
     let Ok(away) = window.is_minimized() else { return };
+    // Hiding the window answers with another of these events, so the page must
+    // not be told of a minimised window that will never come back as one.
+    if away && resting::rest(tauri::Manager::app_handle(window)) {
+        return;
+    }
     if AWAY.swap(away, Ordering::Relaxed) != away {
         let _ = tauri::Emitter::emit(window, "orion-away", away);
     }

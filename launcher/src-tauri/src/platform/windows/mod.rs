@@ -1,5 +1,4 @@
 pub(crate) mod lease;
-pub(crate) mod quiet;
 pub(crate) mod instance;
 pub(crate) mod shortcut;
 mod desktop;

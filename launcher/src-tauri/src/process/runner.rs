@@ -124,6 +124,42 @@ impl std::fmt::Display for Cancelled {
 }
 impl std::error::Error for Cancelled {}
 
+/// When the launcher hides after a Play: once the game shows a window, or
+/// after a while in case that window is never recognised.
+struct RestWhen {
+    next_look: Instant,
+    latest: Instant,
+}
+
+impl RestWhen {
+    const LOOK: Duration = Duration::from_millis(500);
+    const LATEST: Duration = Duration::from_secs(45);
+
+    fn new(started: Instant) -> Self {
+        Self { next_look: started + Self::LOOK, latest: started + Self::LATEST }
+    }
+
+    fn due(&mut self, now: Instant, shown: impl FnOnce() -> bool) -> bool {
+        if now < self.next_look {
+            return false;
+        }
+        self.next_look = now + Self::LOOK;
+        now >= self.latest || shown()
+    }
+}
+
+#[test]
+fn the_launcher_hides_with_the_game_window_or_after_the_limit() {
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let mut when = RestWhen::new(start);
+    assert!(!when.due(at(499), || unreachable!()));
+    assert!(!when.due(at(500), || false));
+    assert!(!when.due(at(999), || unreachable!()));
+    assert!(when.due(at(1000), || true));
+    assert!(RestWhen::new(start).due(start + RestWhen::LATEST, || false));
+}
+
 /// Ends the attempt as failed if its worker thread panics before ending it,
 /// so the report does not show it still running.
 struct EndOnPanic {
@@ -310,17 +346,6 @@ impl Runner {
                 output.note(line);
             }
             let result = runner.run(&ctx, first, &config, &root, nvidia, &mut output);
-            #[cfg(windows)]
-            if kind == Kind::Play {
-                crate::platform::quiet::set(&output.app, false);
-            }
-            if kind == Kind::Play
-                && config.launch.auto_minimize
-                && let Some(window) = output.app.get_webview_window("main")
-            {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
             let cancelled = runner.active.lock().unwrap().cancelled;
             // A signal delivery or wait error is a failure even after Stop.
             output.status.cancelled =
@@ -476,11 +501,7 @@ impl Runner {
                 ensure_nvprofile(&config.paths.larp_exe, root, output);
             }
         }
-        let report = self.execute(
-            first,
-            output,
-            kind == Kind::Play && config.launch.auto_minimize,
-        )?;
+        let report = self.execute(first, output)?;
         if kind == Kind::Profile
             && report.exit.code() == Some(2)
             && !self.active.lock().unwrap().cancelled
@@ -492,7 +513,7 @@ impl Runner {
             output.message("Applying NVIDIA shader profile (UAC prompt)…");
             if run_nvprofile_elevated(&config.paths.larp_exe, root) {
                 let recheck = planned(ctx, config, root, kind, false)?;
-                return self.execute(recheck, output, false);
+                return self.execute(recheck, output);
             }
         }
         if self.should_translate(kind, &report, &config.launch.prepare_mode)? {
@@ -502,7 +523,7 @@ impl Runner {
             output.note("This runtime uses translate. Compatibility mode may leave the gameplay cache unchanged.");
             self.check_cancelled()?;
             let fallback = planned(ctx, config, root, kind, true)?;
-            let mut report = self.execute(fallback, output, false)?;
+            let mut report = self.execute(fallback, output)?;
             report.compatibility_mode = true;
             return Ok(report);
         }
@@ -536,7 +557,6 @@ impl Runner {
         &self,
         command: Command,
         output: &mut Output,
-        minimize_window: bool,
     ) -> Result<RunReport> {
         self.check_cancelled()?;
         let started = SystemTime::now()
@@ -561,20 +581,16 @@ impl Runner {
         let stdout = running.child.stdout.take().unwrap();
         let stderr = running.child.stderr.take().unwrap();
 
+        // Dropped on every way out of here: the launcher then comes back.
+        let _playing = (output.status.kind == Kind::Play)
+            .then(|| crate::resting::Playing::start(&output.app));
+        let mut rest = _playing.is_some().then(|| RestWhen::new(Instant::now()));
         if output.status.kind == Kind::Play {
             output.message(if !crate::platform::WRAPPED {
                 "Game running"
             } else {
                 "Starting the Linux runner"
             });
-            #[cfg(windows)]
-            crate::platform::quiet::set(&output.app, true);
-            if !crate::platform::WRAPPED
-                && minimize_window
-                && let Some(window) = output.app.get_webview_window("main")
-            {
-                let _ = window.minimize();
-            }
         } else if output.status.kind == Kind::Profile {
             output.message("Applying NVIDIA shader profile");
         } else if !output.status.message.starts_with("Translating") {
@@ -593,7 +609,10 @@ impl Runner {
         let mut exited_at = None;
         while exit.is_none() || !disconnected {
             let mut lines = Vec::new();
-            match receive.recv_timeout(Duration::from_millis(60)) {
+            // A line or the closed pipe wakes this at once. At rest the timeout
+            // only bounds how late an exit with the pipe still open is seen.
+            let idle = Duration::from_millis(if crate::resting::resting() { 500 } else { 60 });
+            match receive.recv_timeout(idle) {
                 Ok(line) => lines.push(line),
                 Err(mpsc::RecvTimeoutError::Disconnected) => disconnected = true,
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -625,9 +644,6 @@ impl Runner {
                         session.guest_started(Instant::now());
                     }
                     output.message("Game running");
-                    if minimize_window && let Some(window) = output.app.get_webview_window("main") {
-                        let _ = window.minimize();
-                    }
                 }
                 diagnostics.observe(output.status.kind, line, &lower);
                 if crate::platform::WRAPPED && output.status.kind == Kind::Shaders {
@@ -658,12 +674,22 @@ impl Runner {
             if let Some(message) = update {
                 output.message(message);
             }
+            if exit.is_none()
+                && let Some(when) = &mut rest
+                && when.due(Instant::now(), || {
+                    if crate::platform::WRAPPED { guest_started } else { crate::platform::has_game_window(pid) }
+                })
+            {
+                rest = None;
+                crate::resting::rest(&output.app);
+            }
             if exit.is_none() {
                 let cancelled = self.active.lock().unwrap().cancelled;
                 let polled = running.poll(cancelled);
                 // Finish at the last poll, before draining inherited pipes or returning an error.
                 if let Some(session) = &mut playtime
                     && session.observe(Instant::now(), &polled)
+                    && !crate::resting::resting()
                 {
                     let _ = output.app.emit("playtime-changed", ());
                 }
@@ -689,7 +715,7 @@ impl Runner {
                 break;
             }
             if disconnected && exit.is_none() {
-                thread::sleep(Duration::from_millis(60));
+                thread::sleep(idle);
             }
         }
         if crate::platform::WRAPPED

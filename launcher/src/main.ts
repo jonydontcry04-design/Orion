@@ -32,6 +32,7 @@ import {
 import { refreshPlaytime, refreshSaveSources } from './pages/saves'
 import {
   selectSettingsSection,
+  selectSettingsArea,
   drawSettingsTabContent,
   flushPendingWrites,
   handleSettingsShortcut,
@@ -103,6 +104,7 @@ import {
   type UpdateProgress,
 } from './types'
 import { arrowKeyItems, navigationIndex } from './ui'
+import { views } from './views'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import './mods.css'
@@ -112,7 +114,9 @@ import './shell.css'
 import './redesign.css'
 import './brand-dawn.css'
 import './orion.css'
+import './orion2.css'
 import { startOrionPlanet } from './orion-planet'
+import { refreshHomePlaytime } from './pages/home'
 
 const splashPlanet = document.getElementById('bs-planet')
 if (splashPlanet instanceof HTMLCanvasElement) startOrionPlanet(splashPlanet, { x: 0.5, y: 0.5, r: 0.3 })
@@ -166,6 +170,9 @@ function wireEvents(): void {
         startRemapCapture(button.dataset.remapCapture)
       } else if (button.dataset.remapCancel) {
         cancelRemapCapture()
+      } else if (button.dataset.settingsArea) {
+        state.capturingRemap = null
+        selectSettingsArea(button.dataset.settingsArea)
       } else if (button.dataset.jumpSettings || button.dataset.settingsTab) {
         state.capturingRemap = null
         selectSettingsSection((button.dataset.jumpSettings || button.dataset.settingsTab) as SettingsTab, selectTab, button.dataset.focusPath)
@@ -281,7 +288,10 @@ function wireEvents(): void {
       } else {
         target.value = state.config.activeProfile
         if (profileEditBlocked()) return
-        if (target.id === 'play-profile') selectTab('Settings')
+        if (target.id === 'play-profile') {
+          selectTab('Settings')
+          views.leaveOverview?.()
+        }
         showProfileEditor('create')
       }
     } else if (target.dataset.runnerField) {
@@ -433,7 +443,7 @@ function wireEvents(): void {
         return
       }
 
-      if (event.key === 'Escape' && document.querySelector('.action-menu:popover-open')) return
+      if (event.key === 'Escape' && document.querySelector('.action-menu:popover-open, .notif-panel:popover-open')) return
       const profileForm = el('new-profile')
       if (event.key === 'Escape' && profileForm && !profileForm.hidden) {
         event.preventDefault()
@@ -451,6 +461,7 @@ function wireEvents(): void {
         event.preventDefault()
         if (state.tab !== 'Settings') selectTab('Settings')
         else drawSettingsTabContent()
+        views.leaveOverview?.()
         el<HTMLInputElement>('setting-search')?.focus()
         return
       }
@@ -614,7 +625,10 @@ async function main(): Promise<void> {
   state.definitions = new Map(state.boot.definitions.map(def => [def.key, def]))
 
   await Promise.all([
-    listen('playtime-changed', () => { void refreshPlaytime() }),
+    listen('playtime-changed', () => {
+      void refreshPlaytime()
+      void refreshHomePlaytime()
+    }),
     listen<DiagnosticLogLine[]>('process-log', ({ payload }) => {
       for (const line of payload) ingestLogMetrics(line)
       appendLogs(payload, formatTimestamp())

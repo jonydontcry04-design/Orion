@@ -207,12 +207,6 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
-    key: 'autoMinimize',
-    label: 'Minimize Launcher While Playing',
-    description: 'Restores the launcher when you quit the game.',
-    control: 'toggle',
-  },
-  {
     key: 'gameDisplay',
     label: 'Game display',
     description: 'If the chosen display is disconnected, the game opens on the primary display.',
@@ -736,7 +730,7 @@ export const upscalingTabFields: string[] = [
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'steadierSound', 'weatherFix', 'rainFix']
+export const gameTabLaunchFields: string[] = ['gameLanguage', 'skipIntro', 'steadierSound', 'weatherFix', 'rainFix']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */

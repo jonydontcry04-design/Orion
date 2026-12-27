@@ -18,6 +18,7 @@ import {
 } from '../render'
 import { playWhenDone, shadersReady } from '../preparation'
 import { ShaderStats } from '../shaderStats'
+import { shownPath } from '../shown-path'
 import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
 import { esc } from '../ui'
@@ -166,7 +167,7 @@ function renderFactsBarInner(): string {
     fact('shaders', ready ? 'ok' : 'idle', t('Shaders'),
       preparing ? t('Preparing shaders') : ready ? t('Shaders ready') : t('Not checked'),
       preparing || ready ? 'data-tab="Logs"' : 'data-process="shaders"', preparing || ready ? t('Logs') : t('Prepare shaders')),
-    fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), state.config.paths.gameDir,
+    fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), shownPath(state.config.paths.gameDir),
       'data-jump-settings="launcher" data-focus-path="gameDir"', t('Change')),
     fact('runtimes', !checked ? 'idle' : pending.length ? 'warn' : 'ok', t('Runtimes'),
       checked ? t('{0}/{1} Verified', verified, recommended.length) : t('Not checked'), 'data-tab="Runtimes"', t('Show')),

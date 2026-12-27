@@ -20,6 +20,9 @@ type Views = {
   drawSettingsTabContent(): void
   syncSettingsCounts(): void
   refreshSettingsViewPreservingFocus(): void
+  /** Home cards and the notification centre read the same state as the pages. */
+  syncOverview?(): void
+  leaveOverview?(): void
 }
 
 let views: Views

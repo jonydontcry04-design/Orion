@@ -25,6 +25,7 @@ import {
   type SprintMode,
 } from '../types'
 import { esc, renderChoices, renderSwitch } from '../ui'
+import { shownPath } from '../shown-path'
 import { views } from '../views'
 import { invoke } from '@tauri-apps/api/core'
 
@@ -435,7 +436,7 @@ function renderKeybindsTab(bindingsOnly = true): string {
   if (bindingsOnly) return `${disabledNotice}
     <div class="kb-toolbar">
       <div class="kb-toolbar-meta">
-        <span id="kb-toolbar-path" class="kb-toolbar-path" title="${esc(state.bindingsSource?.path ?? '')}">${esc(state.bindingsSource?.path || 'bindings.ini')}${state.bindingsSource?.digest ? '' : tx(' (will be created on edit)')}</span>
+        <span id="kb-toolbar-path" class="kb-toolbar-path" title="${esc(shownPath(state.bindingsSource?.path ?? ''))}">${esc(shownPath(state.bindingsSource?.path || 'bindings.ini'))}${state.bindingsSource?.digest ? '' : tx(' (will be created on edit)')}</span>
         <span class="kb-toolbar-hint">${tx('Click any key to rebind with keyboard or mouse. Press Esc to cancel.')}</span>
       </div>
       <button type="button" class="btn sm ghost" data-action="reload-bindings" title="${tx('Reload bindings.ini from disk')}">

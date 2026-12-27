@@ -94,6 +94,8 @@ class LauncherState {
   autoScroll = true
   search = ''
   settingsTab: SettingsTab = 'graphics'
+  /** Performance is a view across sections, not a section of its own. */
+  settingsView: '' | 'performance' = ''
   changedOnly = false
   paletteOpen = false
   tokensOpen = false

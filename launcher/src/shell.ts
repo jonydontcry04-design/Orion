@@ -10,7 +10,9 @@ import { icons, pathsReady } from './controls'
 import { refreshDisplays } from './displays'
 import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback'
 import { setLanguage, t } from './i18n'
-import { initOrionHome, navIcons, orionMark, orionScene } from './orion-scene'
+import { initOrionHome, isOrionHome, navIcons, orionPlanetMark, setOrionHome } from './orion-scene'
+import { homeView, refreshHomePlaytime, updateHome } from './pages/home'
+import { mountOrionBar, orionBar, syncNotifications } from './topbar'
 import { updateCrashCard } from './pages/crash-card'
 import { refreshBindings } from './pages/keybinds'
 import { resetPlaytime } from './pages/settings-launcher-rows'
@@ -29,6 +31,7 @@ import {
   selectSettingsSection,
   syncSettingsCounts,
   settingsPage,
+  stepSettingsStop,
   toggleVramDetails,
 } from './pages/settings'
 import {
@@ -154,6 +157,9 @@ function getTopbarSubtitle(): string {
       if (state.process?.active && state.process.kind === 'play') {
         return t('Changes here apply the next time you start the game. Press F10 in game to change settings now.').replace('F10', (state.values?.menu_key ?? 'f10').toUpperCase())
       }
+      if (state.settingsView === 'performance' && !state.search && !state.changedOnly) {
+        return t('Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.')
+      }
       return state.settingsTab === 'advanced' && !state.search && !state.changedOnly
         ? t('For troubleshooting and testing. The defaults are best for most players.') : ''
     case 'Mods':
@@ -205,7 +211,21 @@ function updateSystemBadge(): void {
   }
 }
 
+// Any change of page, section or settings tab leaves Home, whatever asked for it.
+let shownView: string | undefined
+
+function syncOverview(): void {
+  if (isOrionHome()) updateHome()
+  syncNotifications()
+}
+
 function updateChrome(): void {
+  const view = [state.tab, state.subTab, state.settingsTab, state.settingsView].join('|')
+  if (view !== shownView) {
+    if (shownView !== undefined) setOrionHome(false)
+    shownView = view
+  }
+  if (isOrionHome()) updateHome()
   const profileSelect = el<HTMLSelectElement>('play-profile')
   const profileControls = el<HTMLFieldSetElement>('profile-controls')
   if (profileSelect) profileSelect.disabled = profileEditBlocked()
@@ -269,6 +289,7 @@ function updateChrome(): void {
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-action="install-dlss-fg"]')) {
     btn.disabled = isBusyProcess() || state.runtimeBusy || !!state.runtimeAuto?.active || !!state.setupBusy || state.updateInstalling || !state.config.paths.larpExe
   }
+  syncNotifications()
 }
 
 function setPaletteOpen(next: boolean): void {
@@ -498,8 +519,14 @@ export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
   if (event.ctrlKey && /^[1-4]$/.test(event.key)) {
     selectTab(primary[Number(event.key) - 1], true)
+    setOrionHome(false)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
+    if (state.tab === 'Settings' && el('area-general')) {
+      stepSettingsStop(event.key.toLowerCase() === 'q' ? -1 : 1, selectTab)
+      event.preventDefault()
+      return true
+    }
     const items = [...document.querySelectorAll<HTMLButtonElement>('.tab-track [role=tab]')]
     if (!items.length) return false
     const index = items.findIndex(item => item.getAttribute('aria-selected') === 'true')
@@ -1057,11 +1084,10 @@ function mountShell(): void {
   listenForClose()
   window.addEventListener('resize', fitShell)
   void document.fonts.ready.then(fitShell)
-  const brandMark = orionMark(38)
+  const brandMark = orionPlanetMark(84)
   closeDropdown(app)
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
-      ${orionScene()}
       <div class="titlebar" data-tauri-drag-region>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
@@ -1087,6 +1113,7 @@ function mountShell(): void {
           </div>
           <button type="button" class="nv nv-exit" data-action="win-close">${navIcons.Exit}<span>${tx('Exit')}</span></button>
         </nav>
+        ${orionBar()}
         <div class="grow" data-tauri-drag-region></div>
       </header>
       <div id="section-tabs" class="tabs" hidden></div>
@@ -1096,11 +1123,13 @@ function mountShell(): void {
           <div class="notice" id="notice" role="status" hidden></div>
           <div class="launch-notices">${launchNotices()}</div>
           ${renderLogActions()}
+          ${homeView()}
           <div id="pane" role="tabpanel"></div>
         </div>
       </main>
 
       ${actionbar()}
+      <p class="orion-foot"><b>Orion</b><bdi dir="ltr">v${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>Powered by passion</span></p>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 
@@ -1138,7 +1167,12 @@ function mountShell(): void {
   shellObserver.observe(app.querySelector('.top')!)
   shellObserver.observe(menu)
   fitShell()
-  initOrionHome(!state.firstRunPending)
+  mountOrionBar()
+  initOrionHome(!state.firstRunPending, home => {
+    if (!home) return
+    updateHome()
+    void refreshHomePlaytime()
+  })
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {
       const button = (event.target as Element).closest('button')
@@ -1190,6 +1224,8 @@ connectViews({
   drawSettingsTabContent,
   syncSettingsCounts,
   refreshSettingsViewPreservingFocus,
+  syncOverview,
+  leaveOverview: () => setOrionHome(false),
 })
 
 export {

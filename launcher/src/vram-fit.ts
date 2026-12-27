@@ -4,7 +4,7 @@ import {
   activeConsoleProfile, applyPreset, clearPresetHistory, consoleProfileEdit,
   graphicsPresets, matchesPreset, presetUndo, type GraphicsPreset,
 } from './graphics-presets'
-import { getLanguage } from './i18n'
+import { getLanguage, t } from './i18n'
 import { tx } from './render'
 import { state } from './state'
 import { views } from './views'
@@ -60,6 +60,12 @@ function number(value: number) {
 
 function reasonText({ key, params }: ConfigFit['reasons'][number]) {
   return tx(key, ...params.map(value => Number.isFinite(Number(value)) ? number(Number(value)) : value))
+}
+
+/** The same reasons as plain text, for lists outside the meter. */
+export function fitReasonLines(fit: ConfigFit): string[] {
+  return fit.reasons.map(({ key, params }) =>
+    t(key, ...params.map(value => Number.isFinite(Number(value)) ? number(Number(value)) : value)))
 }
 
 /** What uses VRAM, biggest first. PS5 Pro detail is part of the console choice. */

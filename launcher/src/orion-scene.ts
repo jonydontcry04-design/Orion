@@ -1,20 +1,35 @@
 // Orion shell art and home view. The artwork lives in src/assets.
 import { startOrionPlanet } from './orion-planet'
-import iconUrl from './assets/orion-icon.png'
 
 export function orionScene(): string {
   return `<div class="orion-scene" aria-hidden="true">
   <canvas class="orion-planet" id="orion-planet"></canvas>
   <div class="orion-scene-veil"></div>
-  <div class="orion-home">
-    <div class="orion-home-word">${'ORION'.split('').map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
-    <div class="orion-home-sub"><i></i><span>Game Launcher</span><i></i></div>
-  </div>
 </div>`
 }
 
-export function orionMark(size: number, cls = 'brand-mark'): string {
-  return `<img class="${cls}" src="${iconUrl}" width="${size}" height="${size}" alt="" draggable="false" data-tauri-drag-region>`
+/** The wordmark of the banner. Decorative: the banner itself is named. */
+export function orionLockup(): string {
+  return `<div class="orion-home" aria-hidden="true">
+    <div class="orion-home-word">${'ORION'.split('').map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
+    <div class="orion-home-sub"><i></i><span>Game Launcher</span><i></i></div>
+  </div>`
+}
+
+/** The planet of the banner as a small still mark: the ring passes behind the globe and in front of it. */
+export function orionPlanetMark(size: number, cls = 'brand-mark'): string {
+  const ring = 'M8 63C-4 50 22 30 50 22s52-4 44 12-34 32-58 36-26-1-28-7Z'
+  return `<svg class="${cls} planet-mark" width="${size}" height="${size}" viewBox="0 0 100 92" aria-hidden="true" data-tauri-drag-region>
+    <defs>
+      <radialGradient id="pm-globe" cx="0.66" cy="0.3" r="0.85"><stop offset="0" stop-color="#e9d5ff"/><stop offset="0.28" stop-color="#a855f7"/><stop offset="0.66" stop-color="#4c1d95"/><stop offset="1" stop-color="#12071f"/></radialGradient>
+      <linearGradient id="pm-ring" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7925e8"/><stop offset="0.5" stop-color="#f7f3ff"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+      <clipPath id="pm-front"><path d="M0 92V66L100 24V92Z"/></clipPath>
+    </defs>
+    <path d="${ring}" fill="none" stroke="url(#pm-ring)" stroke-width="3" opacity="0.6"/>
+    <circle cx="51" cy="46" r="27" fill="url(#pm-globe)"/>
+    <circle cx="51" cy="46" r="27" fill="none" stroke="#c69aff" stroke-opacity="0.55"/>
+    <path d="${ring}" fill="none" stroke="url(#pm-ring)" stroke-width="3.4" clip-path="url(#pm-front)"/>
+  </svg>`
 }
 
 const glyph = (d: string) => `<svg class="nv-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
@@ -34,22 +49,38 @@ export const navIcons: Record<string, string> = {
 
 let home: boolean | undefined
 let listening = false
+let changed: ((home: boolean) => void) | undefined
 
 function applyHome(): void {
   const frame = document.getElementById('app-frame')
+  const was = frame?.classList.contains('is-home')
   frame?.classList.toggle('is-home', !!home)
   frame?.querySelector('.nv-home')?.setAttribute('aria-pressed', String(!!home))
+  if (frame && was !== !!home) changed?.(!!home)
 }
 
-/** Home shows the artwork alone. Opening any page leaves it. */
-export function initOrionHome(startHome: boolean): void {
+export function isOrionHome(): boolean {
+  return !!home
+}
+
+/** Leave or enter Home from code: a shortcut or an action that opens a page. */
+export function setOrionHome(value: boolean): void {
+  if (home === value) return
+  home = value
+  applyHome()
+}
+
+/** Home shows the banner and the overview cards. Opening any page leaves it. */
+export function initOrionHome(startHome: boolean, onChange?: (home: boolean) => void): void {
   home ??= startHome
+  changed = onChange
   applyHome()
   const planet = document.getElementById('orion-planet')
-  if (planet instanceof HTMLCanvasElement) startOrionPlanet(planet)
+  // The planet sits at the left of the banner, clear of the wordmark.
+  if (planet instanceof HTMLCanvasElement) startOrionPlanet(planet, { x: 0.17, y: 0.5, r: 0.33 })
   if (listening) return
   listening = true
-  // The launcher goes still while the game runs: see quiet.rs.
+  // The launcher goes still while the game runs: see resting.rs.
   void import('@tauri-apps/api/event')
     .then(({ listen }) => Promise.all([
       listen<boolean>('orion-quiet', ({ payload }) => {
@@ -67,7 +98,7 @@ export function initOrionHome(startHome: boolean): void {
     const target = event.target instanceof Element ? event.target : null
     if (!target) return
     if (target.closest('.nv-home')) home = true
-    else if (target.closest('[data-tab], [data-sub], [data-action="rail-status"], .launch-notices button, .notice button')) home = false
+    else if (target.closest('[data-tab], [data-sub], [data-jump-settings], [data-leave-home], [data-action="rail-status"], .launch-notices button, .notice button')) home = false
     else return
     applyHome()
   }, true)

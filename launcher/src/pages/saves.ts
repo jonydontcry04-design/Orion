@@ -10,6 +10,7 @@ import { el, isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import type { SaveSource } from '../types'
 import { esc } from '../ui'
+import { shownPath } from '../shown-path'
 import { type Page, views } from '../views'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -143,7 +144,7 @@ function renderSaves(): string {
   const overview = state.saveOverview?.dataDir === dataDir ? state.saveOverview : undefined
   if (overview?.currentError && overview.currentError === overview.sourcesError && overview.currentError === overview.backupsError) {
     return `<section class="card save-current" id="saves-heading" tabindex="-1">
-      <bdi dir="ltr" class="runtime-detail save-path">${esc(dataDir)}</bdi>
+      <bdi dir="ltr" class="runtime-detail save-path">${esc(shownPath(dataDir))}</bdi>
       ${saveError(overview.currentError)}
       <button type="button" class="btn sm" data-jump-settings="launcher" data-focus-path="dataDir">${tx('Choose data folder')}</button>
     </section>`
@@ -165,13 +166,13 @@ function renderSaves(): string {
           <h3 class="runtime-title">${tx(src.label)}</h3>
         </div>
         <p class="runtime-detail">${src.slots ? esc(slotCount(src.slots)) : src.checked ? tx('No story saves yet.') : tx('Not checked: this folder is on a network or removable drive.')}</p>
-        <bdi dir="ltr" class="runtime-detail save-path">${esc(src.dataDir)}</bdi>
+        <bdi dir="ltr" class="runtime-detail save-path">${esc(shownPath(src.dataDir))}</bdi>
         ${src.slots ? `<p class="runtime-detail">${tx('Newest save {0}', saveDate(src.newest))}</p>` : ''}
         ${otherProfiles(src.otherProfiles)}
         ${older ? `<p class="runtime-detail save-warning">${tx('Older than your current saves')}</p>` : ''}
         ${result ? `<p class="runtime-files-note">${esc(backendText(result))}</p>` : ''}
       </div>
-      <div class="runtime-actions" role="group" aria-label="${esc(src.dataDir)}">
+      <div class="runtime-actions" role="group" aria-label="${esc(shownPath(src.dataDir))}">
         ${src.importable ? `<button type="button" class="btn sm primary" id="save-source-${index}" data-action="saves-import" ${attrs}>
           ${icons.download}<span>${tx('Import…')}</span>
         </button>` : ''}
@@ -196,7 +197,7 @@ function renderSaves(): string {
           ${current ? otherProfiles(current.otherProfiles) : ''}
         </div>
         <div class="runtime-actions">
-          <button type="button" class="btn ghost" data-action="saves-open" ${destination} title="${esc(current?.path || dataDir)}">${icons.folder}<span>${tx('Open folder')}</span></button>
+          <button type="button" class="btn ghost" data-action="saves-open" ${destination} title="${esc(shownPath(current?.path || dataDir))}">${icons.folder}<span>${tx('Open folder')}</span></button>
           <button type="button" class="btn" id="saves-backup" data-action="saves-backup" ${destination}${current?.slots || current?.otherProfiles ? disabled : ' disabled'}>${tx('Back up now')}</button>
         </div>
       </div>
@@ -224,7 +225,7 @@ function renderSaves(): string {
     </div>`
 }
 
-function playtimeLabel(seconds: number | null): string {
+export function playtimeLabel(seconds: number | null): string {
   if (seconds == null || !Number.isSafeInteger(seconds) || seconds < 60) return ''
   const minutes = Math.floor(seconds / 60)
   const unit = (value: number, unit: 'hour' | 'minute') =>

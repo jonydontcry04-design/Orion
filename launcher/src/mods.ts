@@ -1,6 +1,7 @@
 import { icons } from './controls'
 import { t } from './i18n'
 import { esc, renderSwitch } from './ui'
+import { shownPath } from './shown-path'
 
 type ModFile = { name: string; path: string; enabled: boolean; conflict: boolean }
 export type ModSource = { repo: string; version: string }
@@ -36,14 +37,14 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
     `<button type="button" class="btn ${style}" data-action="mods-open" data-folder="${kind}" id="mods-open-${kind}">${icons.folder}${esc(label)}</button>`
   function folder(kind: string, path: string, title: string) {
     return `<div class="mod-folder">
-      <div><strong>${esc(title)}</strong><bdi class="mod-path" dir="ltr">${esc(path)}</bdi></div>
+      <div><strong>${esc(title)}</strong><bdi class="mod-path" dir="ltr">${esc(shownPath(path))}</bdi></div>
       ${openButton(kind, t('Open folder'), 'ghost')}
     </div>`
   }
   function row(label: string, change: ModChange, checked: boolean, note = '', locked = false) {
     const key = encodeURIComponent(JSON.stringify(change))
     const path = change.kind === 'file' ? change.path : ''
-    return `<label class="mod-row"${path ? ` title="${esc(path)}"` : ''}><span><bdi>${esc(label)}</bdi>${note ? `<small>${esc(note)}</small>` : ''}</span>
+    return `<label class="mod-row"${path ? ` title="${esc(shownPath(path))}"` : ''}><span><bdi>${esc(label)}</bdi>${note ? `<small>${esc(note)}</small>` : ''}</span>
       ${renderSwitch('mod', key, label, checked, busy || locked)}</label>`
   }
   const disabled = nativeOff || list.noMods
@@ -115,7 +116,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
     <div class="mod-folder extra-folder">
       <div><strong>${esc(t('Extra mods folder'))}</strong>
         <p>${esc(t('Optional. Mods here load first.'))}</p>
-        ${extra && !list.folders.some(f => f.path === extra) ? `<bdi class="mod-path" dir="ltr">${esc(extra)}</bdi>` : ''}
+        ${extra && !list.folders.some(f => f.path === extra) ? `<bdi class="mod-path" dir="ltr">${esc(shownPath(extra))}</bdi>` : ''}
       </div>
       <div class="mod-buttons">
         ${extra ? `<button type="button" id="mods-clear" class="btn ghost" data-action="mods-clear" ${busy ? 'disabled' : ''}>${esc(t('Clear'))}</button>` : ''}

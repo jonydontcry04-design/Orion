@@ -24,6 +24,7 @@ import { renderDlssRuntimeCallouts } from './settings/presets'
 import { renderSection } from './settings/rows'
 import { filterRow, highlighted, searchTerms } from './settings/search'
 import { changedSettings } from './settings/defaults'
+import { areaOfSection, nextSettingsStop, performanceKeys, settingsAreas } from './settings/areas'
 import './settings/settings.css'
 
 export { resetActiveSettingsTab, resetSetting } from './settings/defaults'
@@ -125,6 +126,23 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
 
 function renderSettings(): string {
   return `<div class="settings-shell">
+    <div class="area-bar">
+      <div class="area-track" role="tablist" aria-label="${tx('Settings')}">
+        ${[['general', 'General', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx=".8"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx=".8"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx=".8"/><rect x="9.1" y="9.1" width="4.4" height="4.4" rx=".8"/></svg>'],
+          ['graphics', 'Graphics', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 13.5h4M8 11v2.5"/></svg>'],
+          ['performance', 'Performance', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l2.6-3.4"/><path d="M2.5 13.5h11"/></svg>'],
+          ['controls', 'Controls', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 5h6.8a3 3 0 0 1 3 3v1.6a1.9 1.9 0 0 1-3.4 1.2l-.7-.8H5.7l-.7.8A1.9 1.9 0 0 1 1.6 9.6V8a3 3 0 0 1 3-3Z"/><path d="M5.2 7v2M4.2 8h2M10.8 8h.1"/></svg>'],
+          ['advanced', 'Advanced', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"/></svg>']].map(([id, label, icon]) => `<button type="button" role="tab" class="area-tab" id="area-${id}"
+          aria-controls="settings-content" data-settings-area="${id}">${icon}<span>${tx(label)}</span></button>`).join('')}
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon">${icons.search}</span>
+        <input type="text" class="input" id="setting-search" value="${esc(state.search)}"
+          placeholder="${tx('Search in settings')}" autocomplete="off" spellcheck="false"
+          aria-label="${tx('Search settings')}" aria-keyshortcuts="/ Control+k Control+f">
+        <button type="button" class="search-clear" id="search-clear" data-action="clear-search" aria-label="${tx('Clear search')}">${icons.close}</button>
+      </div>
+    </div>
     <div class="tabs">
       <div class="tab-track" role="tablist" aria-label="${tx('Settings categories')}">
         <span class="ul"></span>
@@ -132,13 +150,6 @@ function renderSettings(): string {
           aria-controls="settings-content" data-settings-tab="${id}">${tx(label)}</button>`).join('')}
       </div>
       <div class="grow"></div>
-      <div class="search-wrap">
-        <span class="search-icon">${icons.search}</span>
-        <input type="text" class="input" id="setting-search" value="${esc(state.search)}"
-          placeholder="${tx('Find a setting')}" autocomplete="off" spellcheck="false"
-          aria-label="${tx('Search settings')}" aria-keyshortcuts="/ Control+k Control+f">
-        <button type="button" class="search-clear" id="search-clear" data-action="clear-search" aria-label="${tx('Clear search')}">${icons.close}</button>
-      </div>
       <button class="pf" popovertarget="settings-profile-bar" aria-label="${tx('Manage profiles')}" title="${tx('Settings profile')}">
         <bdi id="profile-caption">${esc(profileLabel(state.config.activeProfile))}</bdi>${icons.chevron}
       </button>
@@ -175,19 +186,35 @@ export function syncSettingsCounts(): void {
   const sections = settingsSections(state.definitions.values(), state.config?.linux ? pinKeys : [])
   const changed = changedSettings(sections)
   const filtering = !!state.search.trim() || state.changedOnly
+  // Performance gathers rows from several sections, so it has no section to reset.
+  const gathered = state.settingsView === 'performance'
   el('changed-count')!.textContent = `(${changed.size})`
   el('changed-filter')!.setAttribute('aria-pressed', String(state.changedOnly))
   el('search-clear')!.hidden = !state.search
   const reset = el<HTMLButtonElement>('reset-tab-btn')!
-  reset.hidden = filtering
+  reset.hidden = filtering || gathered
   const parent = parents[state.settingsTab]
+  const area = gathered ? 'performance' : areaOfSection(state.settingsTab)
+  for (const { id, sections: inside } of settingsAreas) {
+    const btn = el('area-' + id)
+    if (!btn) continue
+    btn.tabIndex = id === area ? 0 : -1
+    btn.setAttribute('aria-selected', String(id === area && !filtering))
+    // A tab with one section needs no second row of tabs.
+    if (id === area) {
+      const track = el('category-' + (parent ?? state.settingsTab))?.parentElement
+      if (track) track.hidden = inside.length < 2 && !filtering
+    }
+  }
   for (const { id, keys } of sections) {
     const count = keys.filter(key => changed.has(key)).length
     const btn = el('category-' + id)
     if (btn) {
       const active = id === (parent ?? state.settingsTab)
       btn.tabIndex = active ? 0 : -1
-      btn.setAttribute('aria-selected', String(active && !filtering))
+      btn.setAttribute('aria-selected', String(active && !filtering && !gathered))
+      btn.hidden = !filtering && areaOfSection(id) !== area
+      btn.toggleAttribute('disabled', btn.hidden)
     }
     const summary = el('summary-' + id)
     if (summary && id !== 'version') {
@@ -214,7 +241,8 @@ function drawVramCard(): void {
   if (!host) return
   const filtering = !!state.search.trim() || state.changedOnly
   const tab = parents[state.settingsTab] ?? state.settingsTab
-  const html = filtering || ['graphics', 'display', 'advanced'].includes(tab) ? renderFitBar(currentFit(), vramOpen) : ''
+  const html = filtering || state.settingsView === 'performance' || ['graphics', 'display', 'advanced'].includes(tab)
+    ? renderFitBar(currentFit(), vramOpen) : ''
   host.hidden = !html
   replaceContent(host, html)
   host.closest('.inspector')?.classList.toggle('vram-open', !!html && vramOpen)
@@ -232,6 +260,7 @@ export function revealSetting(key: string): void {
     if (!section) return
     state.search = ''
     state.changedOnly = false
+    state.settingsView = ''
     state.settingsTab = section.id
     drawSettingsTabContent()
   }
@@ -307,7 +336,9 @@ function drawSettingsTabContent(): void {
   const host = el('settings-content')
   if (!host) return
   const scroller = host.closest?.<HTMLElement>('.settings-scroll') ?? host
-  const viewKey = `${state.settingsTab}|${state.changedOnly ? '1' : '0'}|${state.search.trim()}`
+  // Search and "show changed" look across every section and take over from Performance.
+  const gathered = state.settingsView === 'performance' && !state.search.trim() && !state.changedOnly
+  const viewKey = `${state.settingsTab}|${state.changedOnly ? '1' : '0'}|${state.search.trim()}` + (gathered ? '|performance' : '')
   const sameView = host.dataset.viewKey === viewKey
   const prevScrollTop = scroller.scrollTop
   const prevRow = sameView ? host.querySelector<HTMLElement>('.setting-row.focused') : null
@@ -321,7 +352,7 @@ function drawSettingsTabContent(): void {
   const input = el<HTMLInputElement>('setting-search')
   if (input && input.value !== state.search) input.value = state.search
   const terms = searchTerms(state.search)
-  const filtering = terms.length > 0 || state.changedOnly
+  const filtering = terms.length > 0 || state.changedOnly || gathered
   const sections = settingsSections(state.definitions.values(), state.config?.linux ? pinKeys : [])
   const changed = state.changedOnly ? changedSettings(sections) : undefined
   const parent = parents[state.settingsTab]
@@ -345,7 +376,7 @@ function drawSettingsTabContent(): void {
       // A capture replaces its key pill with the prompt. Keep the row
       // mounted even if the player found it by searching for that pill.
       const capturing = state.capturingBind?.action === key
-      if (!capturing && ((changed && !changed.has(key)) ||
+      if (!capturing && ((gathered && !performanceKeys.has(key)) || (changed && !changed.has(key)) ||
           (terms.length && !filterRow(row, key, state.definitions.get(key), terms, section.label)))) {
         row.remove()
         continue
@@ -387,13 +418,13 @@ function drawSettingsTabContent(): void {
     fragment.append(empty)
   }
   host.setAttribute('role', filtering ? 'region' : 'tabpanel')
-  host.setAttribute('aria-labelledby', filtering ? 'setting-search' : parent ? 'breadcrumb' : 'category-' + state.settingsTab)
+  host.setAttribute('aria-labelledby', gathered ? 'area-performance' : filtering ? 'setting-search' : parent ? 'breadcrumb' : 'category-' + state.settingsTab)
   // Reopen disclosures before replaceContent restores the focused select.
   if (host.querySelector('.runner-pins[open]')) {
     const pins = fragment.querySelector<HTMLDetailsElement>('.runner-pins')
     if (pins) pins.open = true
   }
-  const fallback = terms.length ? 'setting-search' : filtering ? 'changed-filter' : 'category-' + state.settingsTab
+  const fallback = terms.length ? 'setting-search' : gathered ? 'area-performance' : filtering ? 'changed-filter' : 'category-' + state.settingsTab
   const top = !filtering && state.settingsTab === 'graphics'
   drawGraphicsTop(fit, top)
   const selected = replaceSettingsRows(host, fragment, fallback)
@@ -426,6 +457,7 @@ export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Se
   state.capturingBind = null
   state.search = ''
   state.changedOnly = false
+  state.settingsView = ''
   state.settingsTab = path ? 'launcher' : section
   el('settings-content')?.querySelector('.focused')?.classList.remove('focused')
   if (state.tab === 'Settings') {
@@ -437,6 +469,34 @@ export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Se
   el('settings-scroll')?.scrollTo(0, 0)
   if (path) focusPath(path)
   else document.querySelector<HTMLElement>('.setting-row.focused, .version-view button, .look[tabindex="0"]')?.focus({ preventScroll: true })
+}
+
+/** Q and E walk every section in tab order, with Performance in its place. */
+export function stepSettingsStop(step: number, selectTab: (tab: 'Settings') => void): void {
+  const stop = nextSettingsStop(state.settingsTab, state.settingsView, step)
+  if (stop === 'performance') selectSettingsArea(stop)
+  else selectSettingsSection(stop as SettingsTab, selectTab)
+}
+
+/** Open one of the five tabs: its current or first section, or the gathered Performance rows. */
+export function selectSettingsArea(id: string): void {
+  const area = settingsAreas.find(item => item.id === id)
+  if (!area) return
+  if (area.id === 'performance') {
+    state.capturingBind = null
+    state.search = ''
+    state.changedOnly = false
+    state.settingsView = 'performance'
+    drawSettingsTabContent()
+    el('canvas')?.scrollTo(0, 0)
+    el('settings-scroll')?.scrollTo(0, 0)
+  } else {
+    const current = parents[state.settingsTab] ?? state.settingsTab
+    const section = !state.settingsView && area.sections.includes(current) ? current : area.sections[0]
+    selectSettingsSection(section as SettingsTab, () => {})
+  }
+  // Keep the arrow keys on the tab row.
+  el('area-' + area.id)?.focus({ preventScroll: true })
 }
 
 export function handleSettingsShortcut(event: KeyboardEvent): boolean {

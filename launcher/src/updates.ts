@@ -69,6 +69,7 @@ function drawUpdateUi(): void {
   if (close) close.disabled = updateLocksClose()
   const info = state.updateInfo
   const available = !['manual', 'off'].includes(state.boot.platform?.updateMode ?? '') && info?.updateAvailable ? info : null
+  views?.syncOverview?.()
   const version = state.boot.appVersion
   const rail = el<HTMLButtonElement>('rail-update-btn')
   if (rail) {

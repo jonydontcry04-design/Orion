@@ -82,6 +82,7 @@ function updateTopbarLiveChip(): void {
   if (!status) return
   const [title, detail] = statusText()
   status.hidden = false
+  status.dataset.level = activityText() ? 'busy' : firstRunReady() && !gameFileWarning() ? 'ok' : 'warn'
   status.title = detail || title
   el('rail-status-text')!.textContent = title
   el('rail-status-detail')!.textContent = detail.replace(/\d+×\d+/g, size => '⁦' + size + '⁩')

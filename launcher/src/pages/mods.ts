@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import { esc } from '../ui'
+import { shownPath } from '../shown-path'
 import type { ModChecks, ModSource, ModUpdate } from '../mods'
 import { setNotice } from '../feedback'
 import { renderMods, type ModChange, type ModList } from '../mods'
@@ -168,7 +169,7 @@ function repositoryDialog(path: string, source?: ModSource | null): Promise<{ re
   dialog.setAttribute('aria-labelledby', 'mod-dialog-title')
   dialog.innerHTML = `<form method="dialog">
     <h2 id="mod-dialog-title">${esc(t('Link a repository'))}</h2>
-    <bdi class="mod-path" dir="ltr">${esc(path)}</bdi>
+    <bdi class="mod-path" dir="ltr">${esc(shownPath(path))}</bdi>
     <label><bdi>GitHub / Forgejo</bdi>
       <input name="repo" dir="ltr" required maxlength="240" autocomplete="off" autofocus spellcheck="false"
         placeholder="https://github.com/owner/repo" value="${esc(source?.repo ?? '')}"></label>

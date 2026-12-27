@@ -295,7 +295,6 @@ export const settingCopy: Record<string, SettingCopy> = {
   language: { label: 'Language' },
   uiScale: { label: 'Interface size' },
   theme: { label: 'Theme' },
-  autoMinimize: { label: 'While playing', description: 'The launcher comes back when you quit the game.' },
   rememberWindowState: { label: 'Remember window size' },
   playtime: {
     label: 'Total playtime',

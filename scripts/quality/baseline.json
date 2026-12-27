@@ -1,0 +1,24 @@
+{
+  "secrets": {
+    "secrets | generic-api-key | crates/larp-gpu/src/pipeline/manifest.rs@330ec3044": "Two made-up hexadecimal names in a unit test (0123... and fedc...). Not keys."
+  },
+  "deps": {
+    "deps | RUSTSEC-2026-0192 | engine: ttf-parser 0.25.1": "Unmaintained, with no known flaw. It reads the overlay font that ships with the engine, not files from outside. Replace it when the overlay changes.",
+    "deps | RUSTSEC-2026-0370 | launcher: zvariant 5.15.1": "Linux only, through the single-instance plugin. No maintained version is compatible with that plugin yet.",
+    "deps | RUSTSEC-2026-0371 | launcher: zbus_names 4.3.5": "Linux only, through the single-instance plugin. No maintained version is compatible with that plugin yet.",
+    "deps | RUSTSEC-2026-0372 | launcher: zvariant_derive 5.15.1": "Linux only, through the single-instance plugin. No maintained version is compatible with that plugin yet.",
+    "deps | RUSTSEC-2026-0724 | launcher: zbus 5.19.0": "Linux only. The plugin asks for zbus 5 and the fix is in 6. At worst a second start does not bring the first window forward. Update with the plugin.",
+    "deps | yanked | engine: pin-project-lite 0.2.18": "Kept on purpose. Another version changes the translator identity, and with it every prepared shader cache. Update together with the next cache change.",
+    "deps | yanked | engine: serde 1.0.229": "Kept on purpose. Another version changes the translator identity, and with it every prepared shader cache. Update together with the next cache change.",
+    "deps | yanked | engine: serde_core 1.0.229": "Kept on purpose. Another version changes the translator identity, and with it every prepared shader cache. Update together with the next cache change.",
+    "deps | yanked | engine: serde_derive 1.0.229": "Kept on purpose. Another version changes the translator identity, and with it every prepared shader cache. Update together with the next cache change."
+  },
+  "workflows": {
+    "workflows | adhoc-packages | .github/workflows/check.yml:jobs.check.steps.5.run": "The version is written out. A build machine has no pnpm to begin with.",
+    "workflows | adhoc-packages | .github/workflows/linux.yml:jobs.native-launcher.steps.2.run": "The version is written out. A build machine has no pnpm to begin with.",
+    "workflows | adhoc-packages | .github/workflows/quality.yml:jobs.quality.steps.2.run": "The version is written out. A build machine has no pnpm to begin with.",
+    "workflows | dangerous-triggers | .github/workflows/anti-malware-comments.yml:on.issue_comment": "The job checks out no code and puts no comment text into a script. Its token can only write issues, which is its purpose.",
+    "workflows | dangerous-triggers | .github/workflows/issue-logs-check.yml:on.issue_comment": "The job checks out no code and puts no comment text into a script. Its token can only write issues, which is its purpose."
+  },
+  "ui": {}
+}

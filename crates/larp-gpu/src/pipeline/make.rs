@@ -1379,7 +1379,15 @@ fn wait_for(p: &Arc<Pending>, frame: u64) {
         make_here(p);
     } else if p.made.get().is_none() {
         let _noted = crate::stall::doing(crate::stall::Doing::PipelineWait, frame);
-        wait_for_worker(p, frame, started, worker_wait_limit(p, startup));
+        let shared = crate::perf_flags::frame_wait_shared();
+        let limit = worker_wait_limit(p, startup, shared).map(|max| {
+            static FIRST: Mutex<Option<(u64, Instant)>> = Mutex::new(None);
+            if p.lasting() || !shared {
+                return max;
+            }
+            frame_wait_left(&mut FIRST.lock().unwrap_or_else(|e| e.into_inner()), frame, started, max)
+        });
+        wait_for_worker(p, frame, started, limit);
     }
     let waited = started.elapsed();
     crate::host::note_hitch_us(crate::host::HITCH_PSO_WAIT, waited.as_micros() as u64);
@@ -1449,12 +1457,28 @@ fn warning_due(elapsed: Duration, next: &mut Duration) -> bool {
     true
 }
 
-fn worker_wait_limit(p: &Pending, startup: bool) -> Option<Duration> {
+fn worker_wait_limit(p: &Pending, startup: bool, shared: bool) -> Option<Duration> {
     // Missing a cull leaves indirect draws reading another frame's counts.
     if startup || p.culls() {
         return None;
     }
-    Some(Duration::from_secs(if p.lasting() { 10 } else { 4 }))
+    Some(Duration::from_secs(match (p.lasting(), shared) {
+        (true, _) => 10,
+        (false, true) => 1,
+        (false, false) => 4,
+    }))
+}
+
+/// What is left of `max` for the draws of `frame`, counted from when the
+/// first of them began to wait. With a limit for each pipeline alone, one
+/// frame could wait for several in turn. From VODKA Continued (82bd68cd).
+fn frame_wait_left(first: &mut Option<(u64, Instant)>, frame: u64, now: Instant, max: Duration) -> Duration {
+    // A thread still recording an earlier frame shares the later one's time.
+    let began = match *first {
+        Some((of, began)) if of >= frame => began,
+        _ => first.insert((frame, now)).1,
+    };
+    max.saturating_sub(now.saturating_duration_since(began))
 }
 
 fn wait_for_worker(p: &Pending, frame: u64, started: Instant, limit: Option<Duration>) {
@@ -4548,9 +4572,30 @@ mod tests {
     }
 
     #[test]
+    fn the_draws_of_a_frame_share_one_wait() {
+        let (frame, first) = (7, &mut None);
+        let (now, max) = (Instant::now(), Duration::from_secs(1));
+        let at = |ms| now + Duration::from_millis(ms);
+        assert_eq!(frame_wait_left(first, frame, now, max), max);
+        assert_eq!(frame_wait_left(first, frame, at(400), max), Duration::from_millis(600));
+        assert_eq!(frame_wait_left(first, frame, at(4000), max), Duration::ZERO);
+        // The next frame has its own; one behind it does not start over.
+        assert_eq!(frame_wait_left(first, frame + 1, at(4000), max), max);
+        assert_eq!(frame_wait_left(first, frame, at(4500), max), Duration::from_millis(500));
+
+        // Nothing left: given up at once, and left to the workers.
+        let p = Pending::new(vec![test_shader("pixel", "0123456789abcdef")], None);
+        let started = Instant::now();
+        wait_for_worker(&p, frame, started, Some(Duration::ZERO));
+        assert!(started.elapsed() < Duration::from_millis(500));
+        assert!(p.slow.load(Ordering::Relaxed));
+    }
+
+    #[test]
     fn world_wait_is_bounded_and_marks_slow() {
         let p = Arc::new(Pending::new(vec![test_shader("pixel", "0123456789abcdef")], None));
-        assert_eq!(worker_wait_limit(&p, false), Some(Duration::from_secs(4)));
+        assert_eq!(worker_wait_limit(&p, false, true), Some(Duration::from_secs(1)));
+        assert_eq!(worker_wait_limit(&p, false, false), Some(Duration::from_secs(4)));
         let bound = Duration::from_millis(50);
         let started = Instant::now();
         wait_for_worker(&p, 42, started, Some(bound));
@@ -4565,7 +4610,9 @@ mod tests {
         assert!(p.made.get().is_none());
 
         let compute = Pending::new(vec![test_shader("compute", "0123456789abcdef")], None);
-        assert_eq!(worker_wait_limit(&compute, false), Some(Duration::from_secs(10)));
+        for shared in [true, false] {
+            assert_eq!(worker_wait_limit(&compute, false, shared), Some(Duration::from_secs(10)));
+        }
         wait_for_worker(&compute, 44, Instant::now(), Some(Duration::ZERO));
         assert!(compute.slow.load(Ordering::Relaxed));
     }
@@ -4576,7 +4623,7 @@ mod tests {
             let mut shader = test_shader(stage, "0123456789abcdef");
             Arc::get_mut(&mut shader).unwrap().cull = true;
             let p = Pending::new(vec![shader], None);
-            assert_eq!(worker_wait_limit(&p, false), None);
+            assert_eq!(worker_wait_limit(&p, false, true), None);
         }
     }
 
@@ -4585,7 +4632,7 @@ mod tests {
         let p = Pending::new(Vec::new(), None);
         let phases = PhasePreloads::default();
         phases.during(|| {
-            let limit = worker_wait_limit(&p, phases.enabled(false));
+            let limit = worker_wait_limit(&p, phases.enabled(false), true);
             assert_eq!(limit, None);
             // The waiter must stay until publication, even after a spurious wake.
             std::thread::scope(|scope| {

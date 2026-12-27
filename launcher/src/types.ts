@@ -56,6 +56,7 @@ export interface LaunchOptions {
   hidePipelineBanner: boolean
   autoMinimize: boolean
   autoRuntimes: boolean
+  updateCheck: boolean
   gameLanguage: string
   ultrawide: boolean
   disableNativeMods: boolean

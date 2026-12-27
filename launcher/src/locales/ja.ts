@@ -2458,4 +2458,6 @@ export default {
   "Over the VRAM budget": "VRAM の予算を超えています",
   "Profile": "プロファイル",
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "フレームレート、入力遅延、メモリに影響する設定を、グラフィックス、ディスプレイ、詳細から集めています。",
+  "Check for updates at startup": "起動時に更新を確認",
+  "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "OrionのGitHubリポジトリに新しいバージョンがあるか問い合わせます。承認するまで、ダウンロードもインストールも行いません。",
 } satisfies Record<string, string>

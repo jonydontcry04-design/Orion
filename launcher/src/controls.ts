@@ -207,6 +207,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'updateCheck',
+    label: 'Check for updates at startup',
+    description: 'Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.',
+    control: 'toggle',
+  },
+  {
     key: 'gameDisplay',
     label: 'Game display',
     description: 'If the chosen display is disconnected, the game opens on the primary display.',

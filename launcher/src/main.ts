@@ -669,7 +669,7 @@ async function main(): Promise<void> {
   void refreshBindings()
   const runtimes = state.config.paths.larpExe ? refreshRuntimes(false) : undefined
   drawUpdateUi()
-  if (state.boot.platform?.updateMode !== 'manual' && state.boot.platform?.updateMode !== 'off') window.setTimeout(() => {
+  if (state.config.launch.updateCheck && !['manual', 'off'].includes(state.boot.platform?.updateMode ?? '')) window.setTimeout(() => {
     void checkForUpdates(false)
   }, 1200)
 

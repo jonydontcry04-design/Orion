@@ -736,7 +736,7 @@ async fn import_runtime(
 
 #[tauri::command]
 async fn check_update() -> Reply<updater::UpdateInfo> {
-    upstream_updates_disabled()?;
+    platform::authorize_update()?;
     async_runtime::spawn_blocking(|| reply(updater::check()))
         .await
         .map_err(|error| error.to_string())?
@@ -744,7 +744,7 @@ async fn check_update() -> Reply<updater::UpdateInfo> {
 
 #[tauri::command]
 async fn previous_releases() -> Reply<Vec<updater::UpdateInfo>> {
-    upstream_updates_disabled()?;
+    platform::authorize_update()?;
     async_runtime::spawn_blocking(|| reply(updater::previous_releases()))
         .await
         .map_err(|error| error.to_string())?
@@ -757,7 +757,7 @@ async fn install_update(
     larp_exe: PathBuf,
     version: Option<String>,
 ) -> Reply<updater::UpdateInfo> {
-    upstream_updates_disabled()?;
+    platform::authorize_update()?;
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
         reply(freeze_for_update(&state, || {
@@ -1380,10 +1380,4 @@ fn note_minimized(window: &tauri::Window) {
     if AWAY.swap(away, Ordering::Relaxed) != away {
         let _ = tauri::Emitter::emit(window, "orion-away", away);
     }
-}
-
-/// Orion is a fork: an upstream release would replace it with VODKA, so the
-/// updater commands refuse before any request is made.
-fn upstream_updates_disabled() -> Reply<()> {
-    Err("Orion does not install upstream releases. Update it from its own source.".into())
 }

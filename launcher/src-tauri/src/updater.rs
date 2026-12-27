@@ -37,9 +37,13 @@ pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
     Some(std::str::from_utf8(stamp).ok()?.trim_end_matches(';').to_owned())
 }
 
-const RELEASE_HOST: &str = "git.gtahub.st";
-const RELEASE_API: &str = "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases";
-const RELEASE_PAGE: &str = "https://git.gtahub.st/skuza/vodka/releases";
+// Orion's own repository is the only source of releases. It is compiled in: no
+// setting, downloaded file or release text can point the updater elsewhere.
+const RELEASE_HOST: &str = "github.com";
+const RELEASE_API: &str = "https://api.github.com/repos/jonydontcry04-design/Orion/releases";
+const RELEASE_PAGE: &str = "https://github.com/jonydontcry04-design/Orion/releases";
+/// Where GitHub sends the download of a release file.
+const ATTACHMENTS: &str = "https://release-assets.githubusercontent.com/github-production-release-asset/";
 pub const ASSET_NAME: &str = "orion-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -59,6 +63,9 @@ pub struct UpdateInfo {
     pub asset_url: Option<String>,
     pub asset_size: Option<u64>,
     pub checksums_url: Option<String>,
+    /// The ZIP's SHA-256 by the release metadata, apart from the checksum file.
+    #[serde(skip)]
+    asset_sha256: Option<String>,
     /// Release metadata host, independent of the ZIP delivery endpoint.
     pub source: String,
 }
@@ -91,6 +98,9 @@ struct ReleaseAsset {
     browser_download_url: String,
     #[serde(default)]
     size: u64,
+    /// `sha256:<hex>`, computed by GitHub when the file was uploaded.
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -223,54 +233,64 @@ fn parse_checksum(contents: &str, filename: &str) -> Option<String> {
     None
 }
 
-fn allowed_update_url(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|url| is_release_host(&url))
-}
-
-fn is_release_host(url: &Url) -> bool {
-    url.scheme() == "https"
-        && url.port().is_none()
-        && url.username().is_empty()
-        && url.password().is_none()
-        && url.host_str() == Some(RELEASE_HOST)
-}
-
-// Forgejo redirects each asset to a numbered attachment on lucia.st (#2490).
-// This host may serve the requested file, but cannot supply release metadata.
-fn mirror_attachment(url: &Url) -> Option<(&str, &str)> {
-    let path = url
-        .as_str()
-        .strip_prefix("https://lucia.st/git/skuza/vodka/")?;
-    let (tag, rest) = path.split_once('/')?;
-    let (id, name) = rest.split_once('/')?;
-    if let Some((base, pre)) = tag.split_once('-') {
-        history::stable(base)?;
-        let (channel, number) = pre.split_once('.')?;
-        if !matches!(channel, "beta" | "rc")
-            || number.is_empty()
-            || !number.bytes().all(|b| b.is_ascii_digit())
-        {
-            return None;
-        }
+/// The tag and file of a release download on Orion's own page.
+fn release_file(url: &Url) -> Option<(&str, &str)> {
+    let path = url.as_str().strip_prefix(RELEASE_PAGE)?.strip_prefix("/download/")?;
+    let (tag, name) = path.split_once('/')?;
+    let version = parse_semver(tag)?;
+    let release = format!("v{}.{}.{}", version.major, version.minor, version.patch);
+    let known = if version.pre.is_empty() {
+        tag == release
     } else {
-        history::stable(tag)?;
+        let (channel, number) = version.pre.split_once('.')?;
+        tag == format!("{release}-{}", version.pre)
+            && matches!(channel, "beta" | "rc")
+            && !number.is_empty()
+            && number.bytes().all(|b| b.is_ascii_digit())
+    };
+    (known && matches!(name, CHECKSUMS_NAME | ASSET_NAME)).then_some((tag, name))
+}
+
+fn allowed_update_url(url: &str) -> bool {
+    Url::parse(url).is_ok_and(|url| release_file(&url).is_some())
+}
+
+/// The file name of a GitHub attachment. GitHub redirects every release file
+/// to a signed, short-lived address on this host, which serves the file and
+/// never release metadata.
+fn attachment(url: &Url) -> Option<String> {
+    let path = url.as_str().strip_prefix(ATTACHMENTS)?.split('?').next()?;
+    let (repository, id) = path.split_once('/')?;
+    let plain = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-');
+    if !repository.bytes().all(|b| b.is_ascii_digit()) || !plain(repository) || !plain(id) {
+        return None;
     }
-    (!id.is_empty()
-        && id.bytes().all(|b| b.is_ascii_digit())
-        && matches!(name, CHECKSUMS_NAME | ASSET_NAME))
-    .then_some((tag, name))
+    let mut names = url.query_pairs().filter(|(key, _)| key == "response-content-disposition");
+    let (_, disposition) = names.next()?;
+    if names.next().is_some() {
+        return None;
+    }
+    let name = disposition.strip_prefix("attachment; filename=")?;
+    matches!(name, CHECKSUMS_NAME | ASSET_NAME).then(|| name.to_owned())
+}
+
+fn is_release_metadata(url: &Url) -> bool {
+    url.as_str()
+        .strip_prefix(RELEASE_API)
+        .is_some_and(|rest| rest.starts_with(['/', '?']))
 }
 
 fn allowed_response_url(url: &Url) -> bool {
-    is_release_host(url) || mirror_attachment(url).is_some()
+    is_release_metadata(url) || release_file(url).is_some() || attachment(url).is_some()
 }
 
 fn allowed_redirect(previous: &[Url], next: &Url) -> bool {
-    // GTA Hub serves metadata directly. Only the requested attachment may redirect.
-    let ([original], Some((tag, name))) = (previous, mirror_attachment(next)) else {
+    // The API answers directly. Only a requested release file may redirect,
+    // once, and only to the attachment that carries the same name.
+    let [original] = previous else {
         return false;
     };
-    original.as_str() == format!("{}/download/{tag}/{name}", RELEASE_PAGE)
+    matches!((release_file(original), attachment(next)), (Some((_, asked)), Some(given)) if asked == given)
 }
 
 fn http_client(timeout: Duration) -> Result<Client> {
@@ -405,6 +425,11 @@ fn download_verified_zip(
     let sums_text = history::response_text(sums_resp, 64 * 1024).context("Reading SHA256SUMS.txt")?;
     let expected_hash = parse_checksum(&sums_text, ASSET_NAME)
         .with_context(|| format!("SHA256SUMS.txt did not contain a SHA-256 entry for {ASSET_NAME}"))?;
+
+    ensure!(
+        info.asset_sha256.as_ref().is_none_or(|digest| *digest == expected_hash),
+        "SHA256SUMS.txt does not match the release's own checksum for {ASSET_NAME}"
+    );
 
     emit_progress(
         app,
@@ -796,7 +821,7 @@ impl UpdateTarget<'_> {
     }
 }
 
-/// Resolve the selected tag again from GTA Hub before installing.
+/// Resolve the selected tag again from Orion's repository before installing.
 pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
     let info = match version {
         Some(tag) => history::rollback(tag)?,
@@ -850,17 +875,24 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
 #[cfg(test)]
 mod tests {
     #[test]
-    fn only_gtahub_can_supply_release_metadata_and_assets() {
-        assert!(allowed_update_url(RELEASE_API));
+    fn only_orions_repository_can_supply_release_metadata_and_assets() {
+        let metadata = url(&format!("{RELEASE_API}/latest"));
+        let file = url(&format!("{RELEASE_PAGE}/download/v1.0.0/{ASSET_NAME}"));
+        assert!(allowed_response_url(&metadata) && allowed_update_url(file.as_str()));
+        assert!(!allowed_update_url(metadata.as_str()), "metadata is never an asset");
         for origin in [
-            "https://git.vodka.build", "https://download.vodka.build",
+            "https://git.vodka.build", "https://download.vodka.build", "https://git.gtahub.st", "https://lucia.st",
             "https://github.com", "https://api.github.com", "https://objects.githubusercontent.com",
-            "https://git.gtahub.st:8443", "https://user@git.gtahub.st", "http://git.gtahub.st",
+            "https://release-assets.githubusercontent.com",
+            "https://github.com:8443", "https://user@github.com", "http://github.com",
         ] {
-            assert!(!allowed_update_url(origin));
-            assert!(!allowed_redirect(&[url(RELEASE_API)], &url(origin)));
+            assert!(!allowed_update_url(origin), "{origin}");
+            assert!(!allowed_response_url(&url(origin)), "{origin}");
+            assert!(!allowed_redirect(&[metadata.clone()], &url(origin)), "{origin}");
+            assert!(!allowed_redirect(&[file.clone()], &url(origin)), "{origin}");
         }
-        assert!(!allowed_redirect(&[url(RELEASE_API)], &url(RELEASE_PAGE)));
+        assert!(!allowed_redirect(&[metadata], &url(RELEASE_PAGE)));
+        assert!(!allowed_redirect(&[file.clone()], &file));
     }
 
     #[test]
@@ -1580,103 +1612,122 @@ mod tests {
         Url::parse(value).unwrap()
     }
 
+    /// A redirect as GitHub answers it, without its signature.
+    fn github_attachment(name: &str) -> String {
+        format!(
+            "{ATTACHMENTS}1512099415/73870ac3-abc5-451e-a9e9-7637fc4e61fc?sp=r&spr=https\
+             &rscd=attachment%3B+filename%3D{name}&response-content-disposition=attachment%3B%20filename%3D{name}\
+             &response-content-type=application%2Foctet-stream"
+        )
+    }
+
     #[test]
-    fn forgejo_redirects_only_to_the_requested_release_attachment() {
-        for (tag, id, name) in [
-            ("v0.7.7", "16108", CHECKSUMS_NAME),
-            ("v0.7.7", "16105", ASSET_NAME),
-            ("v0.7.6", "14986", CHECKSUMS_NAME),
-        ] {
-            let original = url(&format!(
-                "https://git.gtahub.st/skuza/vodka/releases/download/{tag}/{name}"
-            ));
-            let attachment = url(&format!(
-                "https://lucia.st/git/skuza/vodka/{tag}/{id}/{name}"
-            ));
-            assert!(allowed_update_url(original.as_str()));
-            assert!(!allowed_update_url(attachment.as_str()));
-            assert!(allowed_redirect(&[original], &attachment));
-            assert!(allowed_response_url(&attachment));
+    fn release_files_redirect_only_to_their_own_attachment() {
+        for tag in ["v1.0.0", "v2.0.0", "v2.1.0-beta.2", "v2.1.0-rc.10"] {
+            for (name, other) in [(CHECKSUMS_NAME, ASSET_NAME), (ASSET_NAME, CHECKSUMS_NAME)] {
+                let original = url(&format!("{RELEASE_PAGE}/download/{tag}/{name}"));
+                let target = url(&github_attachment(name));
+                assert!(allowed_update_url(original.as_str()));
+                assert!(!allowed_update_url(target.as_str()));
+                assert!(allowed_response_url(&target));
+                assert!(allowed_redirect(std::slice::from_ref(&original), &target));
+                assert!(!allowed_redirect(std::slice::from_ref(&original), &url(&github_attachment(other))));
+                assert!(!allowed_redirect(&[original.clone(), target.clone()], &target), "one hop only");
+                assert!(!allowed_redirect(&[target], &original));
+            }
         }
     }
 
     #[test]
-    fn mirror_prerelease_redirects_require_exact_packager_tags() {
-        for tag in ["v1.2.3-beta.2", "v1.2.3-rc.10"] {
-            let original = url(&format!("{}/download/{tag}/{ASSET_NAME}", RELEASE_PAGE));
-            let next = url(&format!("https://lucia.st/git/skuza/vodka/{tag}/1/{ASSET_NAME}"));
-            assert!(allowed_redirect(&[original], &next));
-        }
-        for tag in [
-            "1.2.3-beta.1", "v1.2.3-alpha.1", "v1.2.3-beta", "v1.2.3-rc.",
-            "v1.2.3-rc.1.2", "v1.2.3-beta.1+meta", "v1.2.3-rc.-1",
-        ] {
-            let next = url(&format!("https://lucia.st/git/skuza/vodka/{tag}/1/{ASSET_NAME}"));
-            assert!(!allowed_response_url(&next), "{tag}");
-        }
-    }
-
-    #[test]
-    fn mirror_redirect_cannot_switch_host_release_or_file() {
-        let previous = [url(
-            "https://git.gtahub.st/skuza/vodka/releases/download/v0.7.7/SHA256SUMS.txt",
-        )];
+    fn only_orions_own_release_files_are_downloaded() {
         for target in [
-            "http://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st.evil.example/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st@evil.example/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://user:pass@lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st:8443/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/other/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/bad/SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7//SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt/extra",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt?other",
+            "https://git.gtahub.st/skuza/vodka/releases/download/v1.0.0/orion-win64.zip",
+            "https://lucia.st/git/skuza/vodka/v1.0.0/1/orion-win64.zip",
+            "https://github.com/skuza-oss/vodka/releases/download/v1.0.0/orion-win64.zip",
+            "https://github.com/jonydontcry04-design/Orion-fork/releases/download/v1.0.0/orion-win64.zip",
+            "https://github.com.evil.example/jonydontcry04-design/Orion/releases/download/v1.0.0/orion-win64.zip",
+            "https://user@github.com/jonydontcry04-design/Orion/releases/download/v1.0.0/orion-win64.zip",
+            "https://github.com:8443/jonydontcry04-design/Orion/releases/download/v1.0.0/orion-win64.zip",
+            "http://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0/orion-win64.zip",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0/../../../../other/orion-win64.zip",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0/ORION-Setup.exe",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0/orion-win64.zip?other",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/1.0.0/orion-win64.zip",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0-alpha.1/orion-win64.zip",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0-rc.1.2/orion-win64.zip",
+            "https://github.com/jonydontcry04-design/Orion/releases/download/v1.0.0+local/orion-win64.zip",
         ] {
-            let next = url(target);
-            assert!(!allowed_redirect(&previous, &next), "{target}");
-            assert!(!allowed_response_url(&next), "{target}");
-        }
-        for target in [
-            "https://lucia.st/git/skuza/vodka/v0.7.6/14986/SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/16105/orion-win64.zip",
-            "https://github.com/skuza-oss/vodka/releases/download/v0.7.7/SHA256SUMS.txt",
-        ] {
-            assert!(!allowed_redirect(&previous, &url(target)), "{target}");
+            assert!(!allowed_update_url(target), "{target}");
+            assert!(!allowed_response_url(&url(target)), "{target}");
         }
     }
 
     #[test]
-    fn mirror_attachment_is_terminal_and_cannot_serve_metadata_or_github() {
-        let attachment = url("https://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt");
-        for original in [
+    fn attachments_cannot_change_host_path_or_name() {
+        let good = github_attachment(ASSET_NAME);
+        let original = [url(&format!("{RELEASE_PAGE}/download/v1.0.0/{ASSET_NAME}"))];
+        assert!(allowed_redirect(&original, &url(&good)));
+        for (from, to) in [
+            ("https://", "http://"),
+            ("githubusercontent.com/", "githubusercontent.com.evil.example/"),
+            ("githubusercontent.com/", "githubusercontent.com:8443/"),
+            ("https://", "https://user:pass@"),
+            ("release-assets.", "raw."),
+            ("github-production-release-asset/", "other/"),
+            ("1512099415/", "name/"),
+            ("fc?", "fc/extra?"),
+            ("&response-content-disposition=", "&other="),
+            ("&response-content-type=", "&response-content-disposition=attachment%3B%20filename%3Dother.exe&type="),
+        ] {
+            assert!(good.contains(from), "{from}");
+            let bad = good.replacen(from, to, 1);
+            assert!(!allowed_redirect(&original, &url(&bad)), "{bad}");
+            assert!(!allowed_response_url(&url(&bad)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn metadata_comes_only_from_orions_repository_and_never_redirects() {
+        let latest = url(&format!("{RELEASE_API}/latest"));
+        assert!(allowed_response_url(&latest));
+        assert!(allowed_response_url(&url(&format!("{RELEASE_API}?per_page=100"))));
+        assert!(!allowed_redirect(&[latest], &url(&github_attachment(CHECKSUMS_NAME))));
+        for other in [
+            "https://api.github.com/repos/skuza-oss/vodka/releases/latest",
+            "https://api.github.com/repositories/1512099415/releases/latest",
             "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases/latest",
-            "https://github.com/skuza-oss/vodka/releases/download/v0.7.7/SHA256SUMS.txt",
         ] {
-            assert!(!allowed_redirect(&[url(original)], &attachment));
+            assert!(!allowed_response_url(&url(other)), "{other}");
         }
-        let mirror =
-            url("https://git.gtahub.st/skuza/vodka/releases/download/v0.7.7/SHA256SUMS.txt");
-        assert!(!allowed_redirect(&[mirror.clone(), attachment], &mirror));
+        assert!(!allowed_response_url(&url(&format!("{RELEASE_API}-other/latest"))));
     }
 
-    /// Network: `cargo test -- --ignored mirror_release_is_usable`.
+    /// Network: `cargo test -- --ignored published_release_is_usable`.
     #[test]
-    #[ignore]
-    fn mirror_release_is_usable() {
-        let info = check().expect("mirror answers");
-        assert_eq!(info.source, "git.gtahub.st");
-        assert!(info.asset_url.as_deref().is_some_and(allowed_update_url));
-        assert!(info.checksums_url.as_deref().is_some_and(allowed_update_url));
-        println!("mirror latest v{} {:?}", info.latest_version, info.asset_url);
+    #[ignore = "Live read-only request to Orion's repository"]
+    fn published_release_is_usable() {
+        let info = check().expect("the repository answers");
+        assert_eq!(info.source, RELEASE_HOST);
+        println!("latest v{} {:?}", info.latest_version, info.asset_url);
 
-        let client = http_client(Duration::from_secs(20)).unwrap();
+        let client = http_client(Duration::from_secs(60)).unwrap();
         let sums = client.get(info.checksums_url.unwrap()).send().unwrap();
         assert!(sums.status().is_success());
         let text = history::response_text(sums, 64 * 1024).unwrap();
-        assert!(parse_checksum(&text, ASSET_NAME).is_some());
-        let zip = client.head(info.asset_url.unwrap()).send().unwrap();
-        assert!(zip.status().is_success());
-        assert!(allowed_response_url(zip.url()));
+        let expected = parse_checksum(&text, ASSET_NAME).expect("a checksum for the package");
+        assert_eq!(info.asset_sha256.as_deref(), Some(expected.as_str()));
+        let mut response = client.get(info.asset_url.unwrap()).send().unwrap();
+        assert!(response.status().is_success());
+        assert!(attachment(response.url()).is_some_and(|name| name == ASSET_NAME));
+        let mut hasher = Sha256::new();
+        let mut zip = tempfile::tempfile().unwrap();
+        let mut bytes = Vec::new();
+        response.read_to_end(&mut bytes).unwrap();
+        hasher.update(&bytes);
+        verify_checksum(hasher, &expected).unwrap();
+        zip.write_all(&bytes).unwrap();
+        zip.seek(SeekFrom::Start(0)).unwrap();
+        // The closed list of accepted files must know everything we publish.
+        install::unpack(zip, None).expect("the published package installs");
     }
 }

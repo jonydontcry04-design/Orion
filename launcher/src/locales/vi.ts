@@ -2480,4 +2480,6 @@ export default {
   "Over the VRAM budget": "Vượt ngân sách VRAM",
   "Profile": "Hồ sơ",
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "Các cài đặt ảnh hưởng đến tốc độ khung hình, độ trễ đầu vào và bộ nhớ, gom từ Đồ họa, Hiển thị và Nâng cao.",
+  "Check for updates at startup": "Kiểm tra bản cập nhật khi khởi động",
+  "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "Hỏi kho GitHub của Orion xem có phiên bản mới hơn không. Không có gì được tải xuống hoặc cài đặt cho đến khi bạn đồng ý.",
 } satisfies Record<string, string>

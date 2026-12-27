@@ -104,6 +104,8 @@ pub struct LaunchOptions {
     /// the launcher always hides while the game runs (`resting.rs`).
     pub auto_minimize: bool,
     pub auto_runtimes: bool,
+    /// Ask Orion's repository for a newer version when the launcher starts.
+    pub update_check: bool,
     pub game_language: String,
     pub ultrawide: bool,
     pub disable_native_mods: bool,
@@ -157,6 +159,7 @@ impl LaunchOptions {
             auto_minimize: defaults.auto_minimize,
             steadier_sound: defaults.steadier_sound,
             auto_runtimes: defaults.auto_runtimes,
+            update_check: defaults.update_check,
             gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
             gpu_crash_auto: defaults.gpu_crash_auto,
             game_display: defaults.game_display,
@@ -178,6 +181,7 @@ impl LaunchOptions {
             auto_minimize: local.auto_minimize,
             steadier_sound: local.steadier_sound,
             auto_runtimes: local.auto_runtimes,
+            update_check: local.update_check,
             gpu_crash_diagnostics: local.gpu_crash_diagnostics,
             gpu_crash_auto: local.gpu_crash_auto,
             game_display: local.game_display.clone(),
@@ -210,6 +214,7 @@ impl Default for LaunchOptions {
             hide_pipeline_banner: false,
             auto_minimize: true,
             auto_runtimes: true,
+            update_check: true,
             game_language: "auto".into(),
             ultrawide: false,
             disable_native_mods: false,
@@ -1053,14 +1058,16 @@ mod tests {
     }
 
     #[test]
-    fn auto_runtimes_defaults_on_and_round_trips_without_forking_default() {
+    fn automatic_downloads_and_checks_default_on_and_round_trip_without_forking_default() {
         let mut config: Config = serde_json::from_str(r#"{"launch":{"autoMinimize":false}}"#).unwrap();
-        assert!(config.launch.auto_runtimes);
+        assert!(config.launch.auto_runtimes && config.launch.update_check);
         config.launch.auto_runtimes = false;
+        config.launch.update_check = false;
         let saved = serde_json::to_value(&config).unwrap();
         assert_eq!(saved["launch"]["autoRuntimes"], false);
+        assert_eq!(saved["launch"]["updateCheck"], false);
         let mut restored: Config = serde_json::from_value(saved).unwrap();
-        assert!(!restored.launch.auto_runtimes);
+        assert!(!restored.launch.auto_runtimes && !restored.launch.update_check);
         assert!(!restored.migrate_profiles());
     }
 

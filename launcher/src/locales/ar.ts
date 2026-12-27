@@ -2302,4 +2302,6 @@ export default {
   "Over the VRAM budget": "تجاوز حد VRAM",
   "Profile": "الملف الشخصي",
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "إعدادات تغيّر معدل الإطارات وتأخير الإدخال والذاكرة، مجموعة من الرسومات والعرض ومتقدم.",
+  "Check for updates at startup": "التحقق من التحديثات عند بدء التشغيل",
+  "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "يسأل مستودع Orion على GitHub عمّا إذا كان هناك إصدار أحدث. لا يُنزَّل أي شيء ولا يُثبَّت حتى توافق.",
 } satisfies Record<string, string>

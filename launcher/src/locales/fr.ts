@@ -2531,4 +2531,6 @@ export default {
   "Over the VRAM budget": "Budget VRAM dépassé",
   "Profile": "Profil",
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "Réglages qui influent sur la fréquence d’images, le délai d’entrée et la mémoire, réunis depuis Graphismes, Affichage et Avancé.",
+  "Check for updates at startup": "Rechercher les mises à jour au démarrage",
+  "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "Demande au dépôt GitHub d’Orion s’il existe une version plus récente. Rien n’est téléchargé ni installé sans votre accord.",
 } satisfies Record<string, string>

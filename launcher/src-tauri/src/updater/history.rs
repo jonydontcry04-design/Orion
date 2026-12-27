@@ -39,6 +39,10 @@ fn fetch<T: DeserializeOwned>(suffix: &str) -> Result<T> {
         .send()
         .with_context(|| format!("Checking {name} for releases"))?;
     ensure!(
+        response.status() != reqwest::StatusCode::NOT_FOUND,
+        "{name} has no published Orion release here"
+    );
+    ensure!(
         response.status().is_success(),
         "{name} returned HTTP {}",
         response.status()
@@ -87,6 +91,13 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
         (1..=MAX_RELEASE_ZIP).contains(&zip.size) && (1..=65536).contains(&sums.size),
         "Invalid release asset size"
     );
+    let asset_sha256 = zip.digest.as_deref().map(|digest| {
+        digest
+            .strip_prefix("sha256:")
+            .filter(|hash| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+            .map(str::to_ascii_lowercase)
+            .context("Unexpected release checksum format")
+    }).transpose()?;
     let latest_version = tag[1..].to_owned();
     Ok(UpdateInfo {
         current_version: CURRENT_VERSION.to_owned(),
@@ -101,6 +112,7 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
         asset_url: Some(zip.browser_download_url.clone()),
         asset_size: Some(zip.size),
         checksums_url: Some(sums.browser_download_url.clone()),
+        asset_sha256,
         source: RELEASE_HOST.to_owned(),
     })
 }
@@ -134,7 +146,7 @@ fn eligible(releases: Vec<ReleaseMetadata>) -> Vec<UpdateInfo> {
 }
 
 pub fn previous_releases() -> Result<Vec<UpdateInfo>> {
-    Ok(eligible(fetch("?limit=100")?))
+    Ok(eligible(fetch("?per_page=100")?))
 }
 
 // The checksum authenticates the ZIP against the release metadata. Check the
@@ -212,6 +224,7 @@ mod tests {
                 .map(|name| ReleaseAsset {
                     name: name.into(),
                     size: 42,
+                    digest: None,
                     browser_download_url: format!("{}/download/{tag}/{name}", RELEASE_PAGE),
                 })
                 .into(),
@@ -259,16 +272,24 @@ mod tests {
     }
 
     #[test]
-    fn mirror_must_match_requested_tag_and_all_urls() {
+    fn release_must_match_requested_tag_and_all_urls() {
         let tag = "v0.5.0";
         assert!(info(fixture(tag), Some(tag)).is_ok());
         assert!(info(fixture(tag), Some("v0.5.1")).is_err());
         let mut bad = fixture(tag);
-        bad.assets[1].browser_download_url = format!("https://git.vodka.build/skuza/vodka/releases/download/{tag}/{CHECKSUMS_NAME}");
+        bad.assets[1].browser_download_url = format!("https://git.gtahub.st/skuza/vodka/releases/download/{tag}/{CHECKSUMS_NAME}");
         assert!(info(bad, Some(tag)).is_err());
         let mut dup = fixture(tag);
         dup.assets.push(fixture(tag).assets.remove(0));
         assert!(info(dup, Some(tag)).is_err());
+        let mut digest = fixture(tag);
+        digest.assets[0].digest = Some(format!("sha256:{}", "AB".repeat(32)));
+        assert_eq!(info(digest, None).unwrap().asset_sha256, Some("ab".repeat(32)));
+        for unknown in ["", "sha256:", "sha512:00", &"ab".repeat(32)] {
+            let mut bad = fixture(tag);
+            bad.assets[0].digest = Some(unknown.to_owned());
+            assert!(info(bad, None).is_err(), "{unknown}");
+        }
     }
 
     #[test]
@@ -293,7 +314,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://git.gtahub.st/skuza/vodka/releases/tag/v0.5.0"
+                "html_url":format!("{RELEASE_PAGE}/tag/v0.5.0")
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;
@@ -308,10 +329,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Live read-only request to GTA Hub"]
-    fn gtahub_history_and_exact_tags_are_usable() {
+    #[ignore = "Live read-only request to Orion's repository"]
+    fn published_history_and_exact_tags_are_usable() {
         let history = previous_releases().unwrap();
-        let first = history.first().expect("no eligible versions");
+        // Nothing is older than the first release: compare the latest then.
+        let first = history.into_iter().next().map_or_else(|| release(None), Ok).unwrap();
         let tag = format!("v{}", first.latest_version);
         let exact = release(Some(&tag)).unwrap();
         assert_eq!(first.asset_url, exact.asset_url);

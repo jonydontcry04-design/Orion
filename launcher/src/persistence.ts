@@ -45,6 +45,7 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
     'autoMinimize',
     'steadierSound',
     'autoRuntimes',
+    'updateCheck',
     'gpuCrashDiagnostics',
     'gpuCrashAuto',
     'gameDisplay',

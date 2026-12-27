@@ -6,12 +6,12 @@ Orion is a personal fork of [VODKA](https://git.gtahub.st/skuza/vodka) by **skuz
 
 ## What Orion is, and is not
 
-- **What changes from upstream:** the name, the colours and the logo; the programs are `orion.exe` and `orion-launcher.exe`; the launcher's own updater is switched off; plus the fixes recorded in this repository's Git history, starting from upstream commit 330ec30 (2026-12-23).
-- **Where it comes from:** Orion's only official page is its GitHub repository, [jonydontcry04-design/Orion](https://github.com/jonydontcry04-design/Orion); builds are published under its Releases. There is no other website, chat or update server. A build is the pair `ORION-Setup.exe` / `orion-win64.zip` with its `SHA256SUMS.txt`, made from this source with `scripts\build-release.ps1`. Check the hash before running anything, and treat a copy from anywhere else as untrusted.
+- **What changes from upstream:** the name, the colours and the logo; the programs are `orion.exe` and `orion-launcher.exe`; the launcher's updater reads only this project's own GitHub releases; plus the fixes recorded in this repository's Git history, starting from upstream commit 330ec30 (2026-12-23).
+- **Where it comes from:** Orion has no website and no chat. Releases are published only in its GitHub repository. A build is the pair `ORION-Setup.exe` / `orion-win64.zip` with its `SHA256SUMS.txt`, made from this source with `scripts\build-release.ps1`. Check the hash before running anything, and treat a copy from anywhere else as untrusted.
 - **Not signed:** the programs and the installer carry no code signature. Windows SmartScreen will warn about an unknown publisher; the hash in `SHA256SUMS.txt` is the only check of origin.
-- **No automatic updates:** **Check for updates** and **Other versions** do nothing in Orion. To change version, install another Orion build by hand; settings, saves and caches stay in place.
+- **Updates ask first:** the launcher asks Orion's GitHub repository for a newer version when it starts and on **Check for updates**. It downloads and installs only after you accept, and only a package whose SHA-256 matches the release. **Settings → Launcher → Check for updates at startup** turns the check at startup off. The checksum comes from the same release, so it detects a damaged or mixed download, not a compromised repository.
 - **Tested on one machine:** an AMD Radeon RX 7600 (8 GB) with a Ryzen 7 5700X on Windows 11. Nothing here has been run by Orion on NVIDIA or Intel cards, on Windows 10 or on Linux. Statements below about those come from upstream.
-- **Status:** first release (1.0.0). Run on one PC only (Windows 11, an AMD card with 8 GB); other hardware is untested.
+- **Status:** release candidate, not a stable release. `docs/orion/` holds the test reports and the list of what is still open.
 
 ## Upstream project (VODKA): not Orion channels
 
@@ -43,7 +43,7 @@ Everything from here on is the upstream README, adapted only where a program or 
 
 ## Quick start
 
-For a per-user Windows installation, download `ORION-Setup.exe` and `SHA256SUMS.txt` from the same build. Compare the installer hash using `Get-FileHash -Algorithm SHA256 .\ORION-Setup.exe` before running it. The installer is not signed, so Windows will warn about an unknown publisher. It installs for the current user only, by default into `%LOCALAPPDATA%\ORION`; choose another dedicated folder if you prefer. Uninstalling removes the installed files and keeps your settings, saves and caches.
+For a per-user Windows installation, download `ORION-Setup.exe` and `SHA256SUMS.txt` from the same build. Compare the installer hash using `Get-FileHash -Algorithm SHA256 .\ORION-Setup.exe` before running it. The installer is not signed, so Windows will warn about an unknown publisher. It installs for the current user only, by default into `%LOCALAPPDATA%\ORION`; choose another dedicated folder if you prefer. Uninstalling removes the installed files and keeps your settings, saves and caches (see `docs/orion/14-instalador.md`).
 
 For a portable installation, take `orion-win64.zip` and `SHA256SUMS.txt` from the same build. Compare the listed hash with the output of `Get-FileHash -Algorithm SHA256 .\orion-win64.zip`, then extract the ZIP to a writable folder outside your game directory.
 
@@ -72,7 +72,7 @@ If the launcher reports a missing Microsoft Edge WebView2 Runtime, install or re
 
 To watch the opening videos, turn off **Settings → Game → Skip intro videos** before starting the game.
 
-**Changing version:** the launcher's updater is switched off in Orion, so **Check for updates** and **Other versions** under **Settings → Launcher → Version** do nothing. Install another Orion build by hand (run its `ORION-Setup.exe` over the same folder, or extract its ZIP). Game files, saves and caches stay in place. An older build may ignore newer settings, so keep a copy of custom settings and shaders.
+**Changing version:** **Check for updates** and **Other versions** under **Settings → Launcher → Version** install a published Orion release over this one. You can also install a build by hand (run its `ORION-Setup.exe` over the same folder, or extract its ZIP). Game files, saves and caches stay in place. An older build may ignore newer settings, so keep a copy of custom settings and shaders.
 
 ### In-game settings and performance
 
@@ -265,7 +265,7 @@ The five effects below **Motion blur** are experimental and default to **On**.
 
 ## Performance
 
-> **Upstream measurements, not reproduced on Orion.** These figures were taken by upstream on its own builds and an RTX 3070. Orion has not repeated them.
+> **Upstream measurements, not reproduced on Orion.** These figures were taken by upstream on its own builds and an RTX 3070. Orion's own measurements, on a Radeon RX 7600, are in `docs/orion/`.
 
 Measured on an **RTX 3070 8 GB** + **Ryzen 5 7600 (6C/12T)**, Xbox Series S preset, **1920×1080**, **DLSS Quality (Preset K)**, **Hardware Ray Tracing ON**, **Native / Frame Generation OFF**, 8 subrender workers, warm caches:
 

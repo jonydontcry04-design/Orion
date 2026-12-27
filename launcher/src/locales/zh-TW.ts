@@ -2531,4 +2531,6 @@ export default {
   "Over the VRAM budget": "超出 VRAM 預算",
   "Profile": "設定檔",
   "Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.": "影響畫格率、輸入延遲和記憶體的設定，彙整自畫面、顯示和進階。",
+  "Check for updates at startup": "啟動時檢查更新",
+  "Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.": "向 Orion 的 GitHub 儲存庫查詢是否有新版本。在你同意之前，不會下載或安裝任何內容。",
 } satisfies Record<string, string>

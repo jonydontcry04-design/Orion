@@ -189,7 +189,7 @@ function showUpdate(): void {
   dialog.innerHTML = `
     <h2 id="version-title">${tx('Orion {0} is available', info.latestVersion)}${esc(size)}</h2>
     <p>${tx('Installed v{0}', info.currentVersion)}</p>
-    <p>${tx('Orion will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'git.gtahub.st')}</p>
+    <p>${tx('Orion will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'github.com')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
     <p>${tx('Your settings, saves and shader cache are kept.')}</p>
     <div class="version-actions">

@@ -6,7 +6,7 @@ import { renderNoticeActions, setNotice } from '../feedback'
 import { t } from '../i18n'
 import { saveConfig } from '../persistence'
 import { shadersReady } from '../preparation'
-import { el, isBusyProcess, tx } from '../render'
+import { el, isBusyProcess, renderFieldByKey, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { shownPath } from '../shown-path'
@@ -230,6 +230,7 @@ export function renderFirstRunSetup(): string {
       ${shaderStep()}
     </ol>
     ${state.boot?.platform?.runnerChoices.length ? renderRunnerSetup() : ''}
+    <div class="setup-downloads">${renderFieldByKey('autoRuntimes')}</div>
     ${pcNote()}
   </section>`
 }
@@ -242,6 +243,8 @@ async function finishSetup(): Promise<void> {
     // A fully auto-detected installation may never have needed a config write.
     if (state.boot.firstRun) await saveConfig()
     state.firstRunPending = false
+    // The choice made above now applies: start the downloads it allows.
+    state.runtimeAuto?.changed()
     saves = undefined
     redrawSetup('topbar-launch')
   } catch {

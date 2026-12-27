@@ -38,6 +38,8 @@ function fixture() {
       setTimeout(fn) { return state.timer = fn },
       clearTimeout(timer) { if (state.timer === timer) state.timer = undefined },
     },
+    renderFieldByKey: key => `<field ${key}>`,
+    runtimeAuto: { changed() { state.allowed = !state.firstRunPending } },
     invoke(cmd, args) { calls.push([cmd, args]) },
   }
   script.runInNewContext(state)
@@ -57,6 +59,7 @@ test('first install keeps optional steps on Play without blocking it or requirin
   assert.match(html, /Source &lt;1&gt;/)
   assert.doesNotMatch(html, /later from Saves/)
   assert.match(html, /data-tab="System"/)
+  assert.match(html, /<field autoRuntimes>/)
   assert.doesNotMatch(html, /choose-core|setup-prepare|Version |minutes/)
   await s.click('skip')
   assert.match(s.renderFirstRunSetup(), /Skipped\./)
@@ -64,8 +67,10 @@ test('first install keeps optional steps on Play without blocking it or requirin
   s.prepare = async kind => { s.process = { kind, active: true } }
   await s.click('prepare')
   assert.match(s.renderFirstRunSetup(), /Preparation continues after setup/)
+  assert.equal(s.allowed, undefined)
   await s.click('finish')
   assert.equal(s.showFirstRun(), false)
+  assert.equal(s.allowed, true)
   assert.equal(s.process.active, true)
   assert.deepEqual(s.calls.map(([command]) => command), ['save_config'])
 })

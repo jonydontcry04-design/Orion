@@ -183,6 +183,8 @@ export interface UpdateInfo {
   assetUrl: string | null
   assetSize: number | null
   checksumsUrl: string | null
+  needsVersion?: string | null
+  shadersAgain?: boolean
   source?: string
 }
 

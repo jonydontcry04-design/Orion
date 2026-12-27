@@ -11,12 +11,18 @@ const script = new Script(launcherScript(handlers.map(node => node.getText().rep
   { filename: 'launcher:quick-play' })
 
 async function open(startupStatus, duringLoad = [], { updateCheck = false, updateMode } = {}) {
-  const listeners = new Map(), notices = [], chrome = [], timers = [], checks = []
-  let mounted = false
+  const listeners = new Map(), notices = [], chrome = [], timers = [], checks = [], frames = []
+  let mounted = false, settled = 0
   const state = {
     app: {}, installDropdowns() {},
     async listen(name, handler) { listeners.set(name, handler) },
+    requestAnimationFrame(run) { frames.push(run) },
     async invoke(name) {
+      if (name === 'update_settled') {
+        assert.ok(mounted)
+        settled++
+        return
+      }
       assert.equal(name, 'bootstrap')
       assert.ok(listeners.has('process-status'))
       return { config: { paths: {}, launch: { updateCheck } }, platform: { updateMode, messages: [] }, definitions: [], configPath: 'private-config-path', startupStatus }
@@ -39,6 +45,11 @@ async function open(startupStatus, duringLoad = [], { updateCheck = false, updat
   script.runInNewContext(state)
   await state.main()
   for (const run of timers) run()
+  // The page counts as working after its second frame, once.
+  frames.shift()()
+  assert.equal(settled, 0)
+  frames.shift()()
+  assert.deepEqual([settled, frames.length], [1, 0])
   return { chrome, notices, checks, send: payload => listeners.get('process-status')({ payload }) }
 }
 

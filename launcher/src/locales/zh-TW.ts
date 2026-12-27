@@ -2101,6 +2101,8 @@ export default {
   "You can change settings while shaders are prepared.": "預先編譯著色器時也可以變更設定。",
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
+  "Install Orion {0} first: this version cannot be updated directly.": "請先安裝 Orion {0}：此版本無法直接更新。",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "設定和存檔都會保留。此次更新後將重新準備所有著色器。",
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 影格生成",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "由系統管理，但 {1} 只剩 {0} GB 可用空間。Windows 需要約 20 GB 可用空間來擴充分頁檔，否則遊戲可能因 os error 1455 當機。",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "已在 {0} 設定由系統管理的分頁檔。重新啟動 Windows 後生效。",

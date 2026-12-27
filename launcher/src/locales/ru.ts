@@ -2114,6 +2114,8 @@ export default {
   "You can change settings while shaders are prepared.": "Во время подготовки шейдеров можно менять настройки.",
   "You're up to date": "У вас последняя версия",
   "Your settings, saves and shader cache are kept.": "Настройки, сохранения и кэш шейдеров останутся на месте.",
+  "Install Orion {0} first: this version cannot be updated directly.": "Сначала установите Orion {0}: эту версию нельзя обновить напрямую.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "Настройки и сохранения останутся на месте. После этого обновления все шейдеры будут подготовлены заново.",
   "{0} {1} + {0} FG 2×": "{0} «{1}» + генерация кадров {0} 2×",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "Управляется системой, но на {1} свободно только {0} ГБ. Windows нужно около 20 ГБ свободного места, чтобы увеличивать файл подкачки, иначе игра может завершиться с ошибкой os error 1455.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "Настроен файл подкачки на {0} с размером по выбору системы. Перезагрузите Windows, чтобы применить его.",

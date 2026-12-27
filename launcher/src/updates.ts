@@ -191,10 +191,12 @@ function showUpdate(): void {
     <p>${tx('Installed v{0}', info.currentVersion)}</p>
     <p>${tx('Orion will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'github.com')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
-    <p>${tx('Your settings, saves and shader cache are kept.')}</p>
+    <p>${info.needsVersion ? tx('Install Orion {0} first: this version cannot be updated directly.', info.needsVersion)
+      : info.shadersAgain ? tx('Your settings and saves are kept. All shaders are prepared again after this update.')
+      : tx('Your settings, saves and shader cache are kept.')}</p>
     <div class="version-actions">
       <button class="btn" type="button" autofocus>${tx('Cancel')}</button>
-      <button class="btn primary" type="button">${tx('Update & Restart')}</button>
+      <button class="btn primary" type="button"${info.needsVersion ? ' disabled' : ''}>${tx('Update & Restart')}</button>
     </div>`
   const [cancel, next] = dialog.querySelectorAll('button')
   dialog.onkeydown = guardRepeat

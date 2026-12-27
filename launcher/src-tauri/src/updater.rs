@@ -24,6 +24,7 @@ use crate::config::Config;
 pub mod health;
 mod history;
 mod install;
+mod manifest;
 mod partial;
 pub use history::previous_releases;
 
@@ -52,6 +53,7 @@ const RELEASE_PAGE: &str = "https://github.com/jonydontcry04-design/Orion/releas
 const ATTACHMENTS: &str = "https://release-assets.githubusercontent.com/github-production-release-asset/";
 pub const ASSET_NAME: &str = "orion-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
+pub const MANIFEST_NAME: &str = "orion-release.json";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MAX_RELEASE_ZIP: u64 = 256 * 1024 * 1024;
@@ -69,6 +71,12 @@ pub struct UpdateInfo {
     pub asset_url: Option<String>,
     pub asset_size: Option<u64>,
     pub checksums_url: Option<String>,
+    #[serde(skip)]
+    manifest_url: Option<String>,
+    /// The release cannot replace this version directly: install this one first.
+    pub needs_version: Option<String>,
+    /// None of the prepared shaders can be reused after this update.
+    pub shaders_again: bool,
     /// The ZIP's SHA-256 by the release metadata, apart from the checksum file.
     #[serde(skip)]
     asset_sha256: Option<String>,
@@ -254,7 +262,7 @@ fn release_file(url: &Url) -> Option<(&str, &str)> {
             && !number.is_empty()
             && number.bytes().all(|b| b.is_ascii_digit())
     };
-    (known && matches!(name, CHECKSUMS_NAME | ASSET_NAME)).then_some((tag, name))
+    (known && matches!(name, CHECKSUMS_NAME | ASSET_NAME | MANIFEST_NAME)).then_some((tag, name))
 }
 
 fn allowed_update_url(url: &str) -> bool {
@@ -277,7 +285,7 @@ fn attachment(url: &Url) -> Option<String> {
         return None;
     }
     let name = disposition.strip_prefix("attachment; filename=")?;
-    matches!(name, CHECKSUMS_NAME | ASSET_NAME).then(|| name.to_owned())
+    matches!(name, CHECKSUMS_NAME | ASSET_NAME | MANIFEST_NAME).then(|| name.to_owned())
 }
 
 fn is_release_metadata(url: &Url) -> bool {
@@ -343,7 +351,11 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
 }
 
 pub fn check() -> Result<UpdateInfo> {
-    history::release(None)
+    let mut info = history::release(None)?;
+    if info.update_available {
+        manifest::read(&mut info)?;
+    }
+    Ok(info)
 }
 
 fn emit_progress(app: &AppHandle, stage: &str, message: impl Into<String>, bytes: u64, total: Option<u64>) {
@@ -802,11 +814,19 @@ impl UpdateTarget<'_> {
 /// Resolve the selected tag again from Orion's repository before installing.
 pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
     let info = match version {
-        Some(tag) => history::rollback(tag)?,
+        Some(tag) => {
+            let mut info = history::rollback(tag)?;
+            manifest::read(&mut info)?;
+            info
+        }
         None => check()?,
     };
     if version.is_none() && !info.update_available {
         bail!("Orion v{} is already up to date", info.current_version);
+    }
+    // Going back is a choice made by hand and has no intermediate step.
+    if version.is_none() && let Some(first) = &info.needs_version {
+        bail!("Install Orion v{first} before v{}", info.latest_version);
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
@@ -1618,7 +1638,7 @@ mod tests {
     #[test]
     fn release_files_redirect_only_to_their_own_attachment() {
         for tag in ["v1.0.0", "v2.0.0", "v2.1.0-beta.2", "v2.1.0-rc.10"] {
-            for (name, other) in [(CHECKSUMS_NAME, ASSET_NAME), (ASSET_NAME, CHECKSUMS_NAME)] {
+            for (name, other) in [(CHECKSUMS_NAME, ASSET_NAME), (ASSET_NAME, MANIFEST_NAME), (MANIFEST_NAME, CHECKSUMS_NAME)] {
                 let original = url(&format!("{RELEASE_PAGE}/download/{tag}/{name}"));
                 let target = url(&github_attachment(name));
                 assert!(allowed_update_url(original.as_str()));

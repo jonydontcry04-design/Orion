@@ -91,6 +91,13 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
         (1..=MAX_RELEASE_ZIP).contains(&zip.size) && (1..=65536).contains(&sums.size),
         "Invalid release asset size"
     );
+    let manifest_url = if manifest::expected(&stable(tag).context("Expected a stable release")?) {
+        let file = asset(MANIFEST_NAME)?;
+        ensure!((1..=65536).contains(&file.size), "Invalid release asset size");
+        Some(file.browser_download_url.clone())
+    } else {
+        None
+    };
     let asset_sha256 = zip.digest.as_deref().map(|digest| {
         digest
             .strip_prefix("sha256:")
@@ -112,6 +119,9 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
         asset_url: Some(zip.browser_download_url.clone()),
         asset_size: Some(zip.size),
         checksums_url: Some(sums.browser_download_url.clone()),
+        manifest_url,
+        needs_version: None,
+        shaders_again: false,
         asset_sha256,
         source: RELEASE_HOST.to_owned(),
     })
@@ -282,6 +292,17 @@ mod tests {
         let mut dup = fixture(tag);
         dup.assets.push(fixture(tag).assets.remove(0));
         assert!(info(dup, Some(tag)).is_err());
+        // Every release after the first one carries its manifest.
+        assert!(info(fixture(tag), None).unwrap().manifest_url.is_none());
+        let mut later = fixture("v2.0.0");
+        assert!(info(fixture("v2.0.0"), None).is_err());
+        later.assets.push(ReleaseAsset {
+            name: MANIFEST_NAME.into(),
+            size: 42,
+            digest: None,
+            browser_download_url: format!("{RELEASE_PAGE}/download/v2.0.0/{MANIFEST_NAME}"),
+        });
+        assert!(info(later, None).unwrap().manifest_url.is_some());
         let mut digest = fixture(tag);
         digest.assets[0].digest = Some(format!("sha256:{}", "AB".repeat(32)));
         assert_eq!(info(digest, None).unwrap().asset_sha256, Some("ab".repeat(32)));

@@ -1872,6 +1872,8 @@ export default {
   "You can change settings while shaders are prepared.": "Podczas przygotowywania shaderów możesz zmieniać ustawienia.",
   "You're up to date": "Masz najnowszą wersję",
   "Your settings, saves and shader cache are kept.": "Ustawienia, zapisy gry i pamięć podręczna shaderów zostaną zachowane.",
+  "Install Orion {0} first: this version cannot be updated directly.": "Najpierw zainstaluj Orion {0}: tej wersji nie można zaktualizować bezpośrednio.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "Ustawienia i zapisy gry zostaną zachowane. Po tej aktualizacji wszystkie shadery zostaną przygotowane ponownie.",
   "{0} {1} + {0} FG 2×": "{0} {1} + generowanie klatek {0} 2×",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "Zarządzany przez system, ale na {1} zostało tylko {0} GB wolnego miejsca. Windows potrzebuje około 20 GB, aby powiększyć plik stronicowania, inaczej gra może się zamknąć z błędem os error 1455.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "Skonfigurowano plik stronicowania zarządzany przez system na {0}. Uruchom ponownie Windows, aby go zastosować.",

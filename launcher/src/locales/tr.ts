@@ -1872,6 +1872,8 @@ export default {
   "You can change settings while shaders are prepared.": "Shader'lar hazırlanırken ayarları değiştirebilirsiniz.",
   "You're up to date": "En son sürümü kullanıyorsunuz",
   "Your settings, saves and shader cache are kept.": "Ayarlarınız, oyun kayıtlarınız ve shader önbelleği korunur.",
+  "Install Orion {0} first: this version cannot be updated directly.": "Önce Orion {0} sürümünü yükleyin: bu sürüm doğrudan güncellenemez.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "Ayarlarınız ve oyun kayıtlarınız korunur. Bu güncellemeden sonra tüm shader'lar yeniden hazırlanır.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "Sistem tarafından yönetiliyor, ancak {1} üzerinde yalnızca {0} GB boş alan var. Windows'un disk belleği dosyasını büyütmek için yaklaşık 20 GB boş alana ihtiyacı var, aksi halde oyun os error 1455 hatasıyla çökebilir.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "{0} üzerinde sistem tarafından yönetilen bir disk belleği dosyası ayarlandı. Uygulamak için Windows'u yeniden başlatın.",

@@ -1872,6 +1872,8 @@ export default {
   "You can change settings while shaders are prepared.": "يمكنك تعديل الإعدادات أثناء تجهيز المظللات.",
   "You're up to date": "لديك أحدث إصدار",
   "Your settings, saves and shader cache are kept.": "سيُحتفظ بإعداداتك وملفات الحفظ وذاكرة التخزين المؤقت للمظللات.",
+  "Install Orion {0} first: this version cannot be updated directly.": "ثبّت Orion {0} أولًا: لا يمكن تحديث هذا الإصدار مباشرة.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "سيُحتفظ بإعداداتك وملفات الحفظ. سيُعاد تحضير جميع المظللات بعد هذا التحديث.",
   "{0} {1} + {0} FG 2×": "{0} {1} + توليد الإطارات بتقنية {0} 2×",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "يديره النظام، لكن المساحة الحرة على {1} هي {0} GB فقط. يحتاج Windows إلى نحو 20 GB من المساحة الحرة لتكبير ملف ترحيل الصفحات، وإلا فقد تتعطل اللعبة بالخطأ os error 1455.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "تم إعداد ملف ترحيل صفحات يديره النظام على {0}. أعد تشغيل Windows لتطبيقه.",

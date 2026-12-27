@@ -2076,6 +2076,8 @@ export default {
   "You can change settings while shaders are prepared.": "셰이더를 준비하는 동안 설정을 변경할 수 있습니다.",
   "You're up to date": "최신 버전입니다",
   "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
+  "Install Orion {0} first: this version cannot be updated directly.": "먼저 Orion {0}을(를) 설치하세요. 이 버전은 바로 업데이트할 수 없습니다.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "설정과 저장 데이터는 유지됩니다. 이 업데이트 후 모든 셰이더를 다시 준비합니다.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "시스템 관리이지만 {1}에 남은 공간이 {0} GB뿐입니다. Windows가 페이징 파일을 늘리려면 약 20 GB의 여유 공간이 필요하며, 부족하면 게임이 os error 1455로 종료될 수 있습니다.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "{0}에 시스템 관리 페이징 파일을 설정했습니다. 적용하려면 Windows를 다시 시작하세요.",

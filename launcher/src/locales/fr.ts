@@ -2101,6 +2101,8 @@ export default {
   "You can change settings while shaders are prepared.": "Vous pouvez modifier les paramètres pendant la préparation des shaders.",
   "You're up to date": "Vous avez la dernière version",
   "Your settings, saves and shader cache are kept.": "Vos paramètres, vos sauvegardes et le cache de shaders seront conservés.",
+  "Install Orion {0} first: this version cannot be updated directly.": "Installez d'abord Orion {0} : cette version ne peut pas être mise à jour directement.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "Vos paramètres et vos sauvegardes seront conservés. Tous les shaders seront préparés à nouveau après cette mise à jour.",
   "{0} {1} + {0} FG 2×": "{0} {1} + génération d’images {0} 2×",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "Géré par le système, mais seulement {0} Go libres sur {1}. Windows a besoin d’environ 20 Go libres pour agrandir le fichier de pagination, sinon le jeu peut planter avec l’erreur os error 1455.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "Un fichier de pagination géré par le système est configuré sur {0}. Redémarrez Windows pour l’activer.",

@@ -1825,6 +1825,8 @@ export default {
   "You can change settings while shaders are prepared.": "Bạn có thể đổi cài đặt trong khi shader đang được chuẩn bị.",
   "You're up to date": "Bạn đã dùng bản mới nhất",
   "Your settings, saves and shader cache are kept.": "Cài đặt, save và bộ nhớ đệm shader của bạn sẽ được giữ lại.",
+  "Install Orion {0} first: this version cannot be updated directly.": "Hãy cài Orion {0} trước: không thể cập nhật trực tiếp phiên bản này.",
+  "Your settings and saves are kept. All shaders are prepared again after this update.": "Cài đặt và save của bạn sẽ được giữ lại. Toàn bộ shader sẽ được chuẩn bị lại sau bản cập nhật này.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} FG 2×",
   "System managed, but only {0} GB free on {1}. Windows needs about 20 GB free to grow the pagefile, or the game can crash with os error 1455.": "Do hệ thống quản lý, nhưng {1} chỉ còn trống {0} GB. Windows cần khoảng 20 GB trống để mở rộng pagefile, nếu không game có thể crash với os error 1455.",
   "Configured with a system-managed pagefile on {0}. Restart Windows to apply it.": "Đã cấu hình pagefile do hệ thống quản lý trên {0}. Hãy khởi động lại Windows để áp dụng.",

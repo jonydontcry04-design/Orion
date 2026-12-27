@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\..\release-check.ps1"
 
 $fixtureAdapter = @'
+import json
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(SCRIPTS / "tests/evidence"))
@@ -11,6 +12,10 @@ CASES = {x["id"]: x for x in proof.read(Path(f.__file__).with_name("cases.json")
 ID = "aaaaaaaaaaaa-20261216112233"
 SHADOW = "191ecaed66eea3b1.compute.dxil"
 
+def describe(dist, **other):
+    package = dict(name=ZIP, size=(dist / ZIP).stat().st_size, sha256=proof.sha(dist / ZIP))
+    (dist / "orion-release.json").write_text(json.dumps(dict(package=dict(package, **other))), "utf-8")
+
 def pack(dist):
     root = dist / "orion-win64"
     with zipfile.ZipFile(dist / ZIP, "w") as archive:
@@ -18,6 +23,7 @@ def pack(dist):
             archive.write(file, file.relative_to(root).as_posix())
     (dist / "SHA256SUMS.txt").write_text("".join(
         f"{proof.sha(dist / name)}  {name}\n" for name in (ZIP, SETUP)), "ascii")
+    describe(dist)
     return dist / ZIP
 
 def distribution(dist):
@@ -240,6 +246,11 @@ class Release(Offline):
             with self.assertRaises(ValueError):
                 inspect()
         sumsfile.write_bytes(correct)
+        for bad in [dict(sha256="0" * 64), dict(size=1), dict(name="other.zip")]:
+            describe(dist, **bad)
+            with self.assertRaises(ValueError):
+                inspect()
+        describe(dist)
         for name in [*TOOLS, "shader-replace/nvidia-od/" + SHADOW]:
             file = folder / name
             data = file.read_bytes()

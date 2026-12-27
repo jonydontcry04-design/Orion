@@ -143,6 +143,7 @@ version = "1.2.3"
     Set-FixtureFile $pdb $symbols
     Set-FixtureFile $runtime $id
     Set-FixtureFile 'target/launcher/release/larp-launcher.exe' $id
+    Set-FixtureFile 'launcher/src-tauri/src/updater/manifest.rs' 'const SHADER_CACHE: &str = "TEST-1";'
     $native = Join-Path $target 'linux launcher'
     $header = [byte[]]::new(64)
     $header[0] = 127
@@ -422,6 +423,11 @@ public class ManifestFixture {
     if (Test-Path -LiteralPath $setup) { throw 'Stale installer survived.' }
     $sums = [IO.File]::ReadAllText((Join-Path $fixture 'dist\SHA256SUMS.txt')).Trim()
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  orion-win64.zip") { throw 'Incorrect sums.' }
+    $described = [IO.File]::ReadAllText((Join-Path $fixture 'dist\orion-release.json')) | ConvertFrom-Json
+    if ($described.schema -ne 1 -or $described.version -ne '1.2.3' -or $described.minimumVersion -ne '1.0.0' -or
+        $described.shaderCache -ne 'TEST-1' -or $described.package.name -ne 'orion-win64.zip' -or
+        $described.package.size -ne (Get-Item -LiteralPath $zip).Length -or
+        $described.package.sha256 -ne (Get-FileHash -LiteralPath $zip).Hash) { throw 'Incorrect release manifest.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/Archivo-OFL.txt').Open())

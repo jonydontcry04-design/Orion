@@ -151,6 +151,8 @@ def sums(dist, release):
         seen[name] = proof.sha(proof.local(dist, name))
         require(seen[name] == match[1].lower(), "checksum mismatch " + name)
     require(names == seen.keys(), "missing checksum entry")
+    package = proof.read(proof.local(dist, "orion-release.json"))["package"]
+    require(package == dict(name=ZIP, size=(dist / ZIP).stat().st_size, sha256=seen[ZIP]), "stale release manifest")
     return seen
 
 def build_id(data):

@@ -97,7 +97,7 @@ export function renderFitBar(fit: ConfigFit, open = false): string {
   const spread = Math.min(uncertainty, scale - fit.estimated_gb)
   return `<section class="fit-meter ${fit.verdict}${open ? ' open' : ''}" aria-label="${tx('Approx. VRAM fit')}">
     <button type="button" id="vram-toggle" data-action="toggle-vram" aria-expanded="${open}" aria-controls="vram-uses"
-      title="${tx('Show what uses VRAM')}" aria-label="${tx('VRAM')} · ${range}">
+      title="${tx('Show what uses VRAM')}" aria-description="${range}">
       <strong>${tx('VRAM')}</strong>
       <span class="fit-range">${tx('{0} of {1} GB', '\u0000', number(fit.budget_gb)).replace('\u0000', `<b>${low}–${high}</b>`)}</span>
       ${icons.chevron}

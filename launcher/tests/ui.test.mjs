@@ -81,8 +81,11 @@ test('arrow keys in the primary navigation reach only its tabs, never Exit or th
   const read = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8')
   assert.equal(arrowKeyItems('tablist'), 'button[role="tab"]:not(:disabled)')
   assert.equal(arrowKeyItems('radiogroup'), 'button[role="radio"]:not(:disabled)')
-  // The primary tab list really does hold buttons that are not tabs: this is what the rule guards.
-  const nav = read('shell.ts').split('<nav class="nav" role="tablist"')[1].split('</nav>')[0]
+  // The bar holds buttons that are not tabs, and its tab list holds only tabs.
+  const nav = read('shell.ts').split('<nav class="nav" aria-label')[1].split('</nav>')[0]
+  const tabs = nav.split('role="tablist"')[1].split('</div>')[0]
+  assert.match(tabs, /role="tab" data-tab/)
+  assert.doesNotMatch(tabs, /win-close|orion-link|nv-home/)
   assert.match(nav, /data-action="win-close"/)
   assert.match(nav, /data-action="orion-link"/)
   // Two links of Orion's own: its repository and its support page, each opened by name.

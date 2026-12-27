@@ -150,7 +150,7 @@ function renderSettings(): string {
           aria-controls="settings-content" data-settings-tab="${id}">${tx(label)}</button>`).join('')}
       </div>
       <div class="grow"></div>
-      <button class="pf" popovertarget="settings-profile-bar" aria-label="${tx('Manage profiles')}" title="${tx('Settings profile')}">
+      <button class="pf" popovertarget="settings-profile-bar" title="${tx('Settings profile')}">
         <bdi id="profile-caption">${esc(profileLabel(state.config.activeProfile))}</bdi>${icons.chevron}
       </button>
       <div popover id="settings-profile-bar">${renderProfileControls()}</div>

@@ -157,6 +157,8 @@
   box-shadow: 0 0 12px var(--neon);
 }
 :root[data-theme="ember"] .slab { display: none; }
+/* Holds only the tabs, for screen readers. It has no box of its own. */
+.nav-tabs { display: contents; }
 :root[data-theme="ember"] .nv-ic { display: block; width: 22px; height: 22px; flex: none; }
 :root[data-theme="ember"] .nv {
   display: flex;
@@ -437,12 +439,11 @@
   @keyframes orion-edge { 50% { border-color: #f0abfc; box-shadow: inset 0 0 44px rgb(232 121 249 / 0.5); } }
   :root[data-theme="ember"] .brand .brand-mark { animation: orion-mark 6s ease-in-out infinite; }
   @keyframes orion-mark { 50% { filter: drop-shadow(0 0 16px rgb(232 121 249 / 1)); transform: rotate(-4deg) scale(1.05); } }
-  :root[data-theme="ember"] .top .nav > .nv { animation: orion-nav-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-  :root[data-theme="ember"] .top .nav > .nv:nth-child(3) { animation-delay: 60ms; }
-  :root[data-theme="ember"] .top .nav > .nv:nth-child(4) { animation-delay: 120ms; }
-  :root[data-theme="ember"] .top .nav > .nv:nth-child(5) { animation-delay: 180ms; }
-  :root[data-theme="ember"] .top .nav > .nv:nth-child(6) { animation-delay: 240ms; }
-  :root[data-theme="ember"] .top .nav > .nv:nth-child(7) { animation-delay: 300ms; }
+  :root[data-theme="ember"] .top .nav .nv { animation: orion-nav-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  :root[data-theme="ember"] .top .nav-tabs > .nv:nth-child(1) { animation-delay: 60ms; }
+  :root[data-theme="ember"] .top .nav-tabs > .nv:nth-child(2) { animation-delay: 120ms; }
+  :root[data-theme="ember"] .top .nav-tabs > .nv:nth-child(3) { animation-delay: 180ms; }
+  :root[data-theme="ember"] .top .nav-tabs > .nv:nth-child(4) { animation-delay: 240ms; }
   @keyframes orion-nav-in { from { opacity: 0; transform: translateX(-22px); } }
   .app-frame.is-home .orion-home-word span { animation: orion-letter 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards; animation-delay: calc(var(--i) * 80ms + 120ms); }
   @keyframes orion-letter { from { opacity: 0; transform: translateY(40px) scale(1.5); filter: blur(12px) brightness(3); } }

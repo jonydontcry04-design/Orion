@@ -1098,13 +1098,15 @@ function mountShell(): void {
 
       <header class="top" data-tauri-drag-region>
         <div class="brand" data-tauri-drag-region>${brandMark}<b class="orion-word" data-word="Orion" data-tauri-drag-region>Orion</b><span class="brand-sub" data-tauri-drag-region>Game Launcher</span></div>
-        <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
+        <nav class="nav" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           <button type="button" class="nv nv-home" aria-pressed="false">${navIcons.Home}<span>${tx('Home')}</span></button>
+          <div class="nav-tabs" role="tablist" aria-label="${tx('Primary views')}">
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
             aria-selected="${id === primaryTab()}">${navIcons[id] ?? ''}<span>${tx(id)}</span>
             ${id === 'System' ? '<span class="badge" id="nav-badge-system" aria-hidden="true" hidden></span>' : ''}
           </button>`).join('')}
+          </div>
           <div class="orion-links" role="group" aria-label="Orion">
             ${(['Repository', 'Support'] as const).map(id => {
               const label = { Support: tx('Support Orion'), Repository: tx('Orion repository') }[id]

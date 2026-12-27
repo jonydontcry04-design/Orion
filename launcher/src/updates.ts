@@ -34,7 +34,7 @@ function releaseSummary(info: UpdateInfo): string {
 
 function updateMenu(): string {
   return `<button type="button" class="rail-update-btn" id="rail-update-btn" popovertarget="update-menu"
-      aria-label="${tx('Orion version')}"></button>
+      title="${tx('Orion version')}"></button>
     <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('Orion update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
       ${state.boot.platform?.updateMode === 'off' ? `
@@ -77,9 +77,10 @@ function drawUpdateUi(): void {
     rail.classList.toggle('has-update', !!available && !state.updateInstalling)
     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
       : available ? t('Update v{0}', available.latestVersion) : ['manual', 'off'].includes(state.boot.platform?.updateMode ?? '') ? t('Updates') : t('Check for updates')
-    rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>`
+    rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi> <span class="rail-update-label">${esc(label)}</span>`
     rail.title = `Orion v${version} · ${label}`
-    rail.setAttribute('aria-label', rail.title)
+    // The words on the button, in their order: what voice control listens for.
+    rail.setAttribute('aria-label', `v${version} ${label}`)
   }
   const review = el<HTMLButtonElement>('menu-update')
   if (review) {

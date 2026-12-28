@@ -5166,6 +5166,11 @@ fn at_slice<T>(w: &[u64], from: usize, count: usize) -> &[T] {
 /// Makes the calls of a stream on `list`: how many, and whether the last
 /// one closed it. A recording let go of passes its calls over (all but
 /// its reset and close, and the upload blocks it took).
+///
+/// Kept out of line: inlined into the worker, a fat-LTO build with a
+/// profile did not finish in an hour (LLVM loops in LICM). It runs once
+/// per chunk.
+#[inline(never)]
 fn translate(list: This, stream: &[u64], recording: &Recording) -> (u64, bool) {
     let mut progress = Progress { calls: 0, skip: recording.abandoned.load(Acquire), counts: ChunkCounts::default() };
     let mut commands = commands(stream);

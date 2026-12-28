@@ -92,19 +92,20 @@ VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later. Third-party notices are in t
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
 
-!insertmacro MUI_LANGUAGE "English"
+; The first one is used where Windows is in neither.
 !insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "English"
 
 LangString WelcomeTitle ${LANG_ENGLISH} "Install ${APP_NAME} ${VERSION}"
 LangString WelcomeTitle ${LANG_SPANISH} "Instalar ${APP_NAME} ${VERSION}"
 LangString WelcomeText ${LANG_ENGLISH} "This wizard installs ${APP_NAME} and its launcher into your user folder (no administrator rights needed).$\r$\n$\r$\nAn existing installation is updated in place. Your saves, settings, mods and downloaded runtimes are kept.$\r$\n$\r$\nAfter installation, launch ${APP_NAME} from your Desktop or Start Menu shortcut to set up your files."
-LangString WelcomeText ${LANG_SPANISH} "Este asistente instala ${APP_NAME} y su launcher en tu carpeta de usuario (no necesita permisos de administrador).$\r$\n$\r$\nSi ya hay una instalación, se actualiza en el mismo sitio. Se conservan tus partidas, ajustes, mods y componentes descargados.$\r$\n$\r$\nAl terminar, abre ${APP_NAME} desde el acceso directo del Escritorio o del menú Inicio para configurar tus archivos."
+LangString WelcomeText ${LANG_SPANISH} "Este asistente instala ${APP_NAME} y su launcher en tu carpeta de usuario (no necesita permisos de administrador).$\r$\n$\r$\nSi ya hay una instalación, se actualiza en el mismo lugar. Se conservan tus partidas, ajustes, mods y componentes descargados.$\r$\n$\r$\nAl terminar, abre ${APP_NAME} desde el acceso directo del Escritorio o del menú Inicio para configurar tus archivos."
 LangString RunText ${LANG_ENGLISH} "Launch ${APP_NAME}"
 LangString RunText ${LANG_SPANISH} "Abrir ${APP_NAME}"
 LangString Unsupported ${LANG_ENGLISH} "${APP_NAME} needs 64-bit Windows 10 or later."
 LangString Unsupported ${LANG_SPANISH} "${APP_NAME} necesita Windows 10 de 64 bits o posterior."
 LangString SetupRunning ${LANG_ENGLISH} "Another ${APP_NAME} Setup is already running."
-LangString SetupRunning ${LANG_SPANISH} "Ya hay otro instalador de ${APP_NAME} en marcha."
+LangString SetupRunning ${LANG_SPANISH} "Ya hay otro instalador de ${APP_NAME} abierto."
 LangString AppRunning ${LANG_ENGLISH} "${APP_NAME} is running from this folder. Close the game and the launcher, then try again."
 LangString AppRunning ${LANG_SPANISH} "${APP_NAME} está en ejecución desde esta carpeta. Cierra el juego y el launcher e inténtalo de nuevo."
 LangString NotWritable ${LANG_ENGLISH} "Setup cannot write to this folder. Choose a folder inside your user profile, or one you have permission to change."
@@ -114,9 +115,9 @@ LangString Duplicate ${LANG_SPANISH} "${APP_NAME} ya está instalado en:$\r$\n$0
 LangString Repairing ${LANG_ENGLISH} "A previous installation in this folder did not finish. Setup is repairing it."
 LangString Repairing ${LANG_SPANISH} "Una instalación anterior en esta carpeta no llegó a terminar. El instalador la está reparando."
 LangString NoWebView ${LANG_ENGLISH} "The Microsoft Edge WebView2 Runtime was not found. The ${APP_NAME} launcher needs it to open its window. Install it from Microsoft and start ${APP_NAME} again."
-LangString NoWebView ${LANG_SPANISH} "No se ha encontrado Microsoft Edge WebView2 Runtime. El launcher de ${APP_NAME} lo necesita para abrir su ventana. Instálalo desde Microsoft y vuelve a abrir ${APP_NAME}."
+LangString NoWebView ${LANG_SPANISH} "No se encontró Microsoft Edge WebView2 Runtime. El launcher de ${APP_NAME} lo necesita para abrir su ventana. Instálalo desde Microsoft y vuelve a abrir ${APP_NAME}."
 LangString KeptData ${LANG_ENGLISH} "Your saves, settings, caches, mods and downloaded runtimes were not removed."
-LangString KeptData ${LANG_SPANISH} "No se han eliminado tus partidas, ajustes, cachés, mods ni componentes descargados."
+LangString KeptData ${LANG_SPANISH} "No se eliminaron tus partidas, ajustes, cachés, mods ni componentes descargados."
 
 ; Shows a message, or only records the exit code when silent, then stops.
 !macro Refuse TEXT CODE

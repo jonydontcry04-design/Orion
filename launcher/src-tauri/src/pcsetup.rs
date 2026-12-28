@@ -561,6 +561,9 @@ pub(crate) struct Facts {
     /// LUID of the card shown by PC Setup (low part, high part).
     #[cfg(windows)]
     pub(crate) luid: Option<(u32, i32)>,
+    /// The same card in the device list, for its memory window.
+    #[cfg(windows)]
+    pub(crate) pci: Option<String>,
     /// The card shown can make the runtime's host device. False for the
     /// fallback named when no adapter can, whose own DXR tier says nothing
     /// about the game.

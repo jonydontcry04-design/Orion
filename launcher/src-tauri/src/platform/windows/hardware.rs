@@ -9,6 +9,8 @@ pub(super) struct Adapter {
     pub vendor: u32,
     pub vram: usize,
     pub umd: Option<u64>,
+    /// The card in the device list (`super::bar::pci_id`).
+    pub(super) pci: Option<String>,
 }
 
 // Keep setup, launch and diagnostics in the same DXGI preference order.
@@ -60,6 +62,7 @@ pub(super) fn adapters() -> Vec<Adapter> {
                     vendor: desc.VendorId,
                     vram: desc.DedicatedVideoMemory,
                     umd,
+                    pci: Some(super::bar::pci_id(desc.VendorId, desc.DeviceId, desc.SubSysId, desc.Revision)),
                 })
             })
             .collect()
@@ -149,6 +152,7 @@ mod tests {
             vendor,
             vram: 8 << 30,
             umd,
+            pci: None,
         }
     }
 

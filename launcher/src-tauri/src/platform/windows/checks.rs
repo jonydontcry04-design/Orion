@@ -124,6 +124,7 @@ fn adapter_facts(
         facts.host_usable = usable;
         facts.gpu = card.gpu;
         facts.vendor = card.vendor;
+        facts.pci = card.pci;
         facts.vram_gb = card.vram as f64 / (1u64 << 30) as f64;
         facts.luid = Some((card.luid.LowPart, card.luid.HighPart));
         if card.vendor == 0x10de {
@@ -679,6 +680,10 @@ pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &
     let procs = processes();
     let mut checks = vec![check_gpu(&facts)];
     checks.extend(check_driver(&facts));
+    checks.extend(super::bar::check(
+        facts.pci.as_deref().and_then(super::bar::aperture),
+        (facts.vram_gb * (1u64 << 30) as f64) as u64,
+    ));
     checks.extend(check_dxr(&facts, setup_runner(&config.paths.larp_exe).ok()));
     checks.extend(check_preset(&facts, console, texture));
     checks.push(check_pagefile());
@@ -786,6 +791,7 @@ mod tests {
             vendor,
             vram: 8 << 30,
             umd,
+            pci: None,
         };
         let second = || card(2, 0x10de, Some((32u64 << 48) | (15 << 16) | 7242));
         let discrete = |_: &super::super::hardware::Adapter| super::super::dxr::HostFit::Discrete;
@@ -819,6 +825,7 @@ mod tests {
             vendor,
             vram: 8 << 30,
             umd: Some((32u64 << 48) | (15 << 16) | 7242),
+            pci: None,
         };
         let fits = |table: &'static [(u32, HostFit)]| {
             move |c: &super::super::hardware::Adapter| table.iter().find(|(id, _)| *id == c.luid.LowPart).unwrap().1

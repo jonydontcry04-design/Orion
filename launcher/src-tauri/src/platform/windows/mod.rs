@@ -6,6 +6,7 @@ pub(crate) mod dll_search;
 pub(crate) use desktop::{offer_previous, open, previous_failed, startup_error};
 pub(crate) mod checks;
 mod approval;
+mod bar;
 mod driver_cache;
 mod dxr;
 mod launch;

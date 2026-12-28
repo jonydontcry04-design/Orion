@@ -103,6 +103,13 @@ try {
     const { page, context, where } = await open(language, SIZES[0])
     for (const tab of ['Home', 'Settings', 'System']) { await go(page, tab); await layout(page, `${tab} ${where}`) }
     if (language === 'ar') expect(await page.evaluate(() => getComputedStyle(document.documentElement).direction) === 'rtl', 'right-to-left', where)
+    if (language === 'es') {
+      await page.locator('#network-measure').click()
+      const shown = await page.locator('.network-row').first().waitFor({ timeout: 4000 }).then(() => true, () => false)
+      expect(shown, 'connection-check', where, 'the measurement shows no result')
+      await layout(page, `Connection check ${where}`)
+      await page.locator('#network-section').screenshot({ path: join(opt.out, 'connection-es.png') })
+    }
     await context.close()
   }))
   // The keyboard alone reaches several controls and the focused one is marked.

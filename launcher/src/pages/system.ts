@@ -591,15 +591,11 @@ function renderNetwork(): string {
       ${report ? '' : `<p class="runtime-detail">${tx('Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.')}</p>`}
       <div role="status">
         ${state.networkError ? `<p class="runtime-detail">${tx('The connection could not be measured: {0}', backendText(state.networkError))}</p>` : ''}
-        ${report ? networkRows(report).map(row => `<article class="runtime-row network-row">
-          <div class="runtime-info">
-            <div class="runtime-title-line">
-              ${row.detail ? '' : `<span class="dot ${row.tone === 'info' ? 'hollow' : row.tone === 'bad' ? 'danger' : row.tone}"></span>`}
-              <h3 class="runtime-title">${esc(row.title)}</h3>
-            </div>
-            ${row.detail ? `<p class="runtime-detail">${esc(row.detail)}</p>` : ''}
-          </div>
-        </article>`).join('') : ''}
+        ${report ? networkRows(report).map(row => row.detail
+          ? `<article class="runtime-row network-row"><div class="runtime-info">
+              <h3 class="runtime-title">${esc(row.title)}</h3><p class="runtime-detail">${esc(row.detail)}</p>
+            </div></article>`
+          : `<p class="network-finding"><span class="dot ${row.tone === 'info' ? 'hollow' : row.tone === 'bad' ? 'danger' : row.tone}"></span><span>${esc(row.title)}</span></p>`).join('') : ''}
       </div>
     </section>`
 }

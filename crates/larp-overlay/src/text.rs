@@ -110,6 +110,12 @@ impl Pen {
     }
 }
 
+/// Whether every face can draw `c`.
+#[cfg(test)]
+pub(crate) fn has_glyph(c: char) -> bool {
+    [Face::Regular, Face::SemiBold, Face::Bold, Face::Heading].iter().all(|f| f.font().glyph_id(c).0 != 0)
+}
+
 /// The width `text` takes, in design units. Digits are all equally wide,
 /// so a changing figure does not move what stands beside it.
 pub fn measure(text: &str, style: TextStyle) -> f32 {

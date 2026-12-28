@@ -876,6 +876,68 @@ mod tests {
         assert!(expected.is_empty(), "missing rows: {expected:?}");
     }
 
+    /// Every tab in Mexican Spanish: no text without a translation, and none
+    /// too long for its place, whatever a row is set to.
+    #[test]
+    fn the_whole_menu_reads_in_spanish_and_fits() {
+        use larp_overlay::SettingsView;
+        use larp_overlay::settings::{Control, Info, Row, Setting as Shown};
+        let mut english = std::collections::BTreeSet::new();
+        let mut cut = std::collections::BTreeSet::new();
+        for tab in Tab::ALL {
+            for group in groups(tab) {
+                let mut said = vec![tab.name().to_owned(), group.title.to_owned(), group.note.unwrap_or_default().to_owned()];
+                for &item in group.items {
+                    let (label, about) = match item {
+                        Item::Option(key) => (words(key).label, words(key).about),
+                        Item::Control(id) => controls::words(id),
+                        Item::Pad(at) => (pad_words(at).label, pad_words(at).about),
+                    };
+                    let controls = match item {
+                        Item::Option(key) => {
+                            let def = definitions().find(|d| d.key == key).unwrap();
+                            def.choices.iter().map(|c| {
+                                let value = choice(key, c.text).into_owned();
+                                match kind(def) {
+                                    Kind::Slider => Control::Slider { value, fraction: 0.5 },
+                                    Kind::Fixed => Control::Fixed(value),
+                                    Kind::Switch => Control::Switch(true),
+                                    Kind::Stepper => Control::Stepper { value, index: 1, count: 3 },
+                                }
+                            }).collect()
+                        }
+                        Item::Control(id) => vec![controls::control(id, None, false)],
+                        Item::Pad(_) => vec![Control::Button("Reset".into())],
+                    };
+                    said.extend([label.to_owned(), about.to_owned()]);
+                    for control in controls {
+                        if let Control::Slider { value, .. } | Control::Fixed(value) | Control::Stepper { value, .. }
+                            | Control::Button(value) = &control
+                        {
+                            said.push(value.clone());
+                        }
+                        let view = SettingsView {
+                            version: String::new(), tabs: Tab::ALL.map(|t| t.name().to_owned()).into(), tab: 0,
+                            limiter: None, fps: None, vram: Some(Default::default()), selected: 0, scroll: 0.0,
+                            rows: vec![Row::Setting(Shown {
+                                label: label.into(), control, changed: true, tag: Some("Next start".into()),
+                            })],
+                            info: Info {
+                                title: label.into(), notice: None, about: about.into(), reset: true,
+                                facts: vec![("Applies".into(), "Now".into()), ("Default".into(), "Off".into())],
+                            },
+                            status: None, hints: vec![], hover: None,
+                        };
+                        cut.extend(view.in_spanish().cut());
+                    }
+                }
+                english.extend(said.into_iter().filter(|s| larp_overlay::lang::spanish(s).is_none()));
+            }
+        }
+        assert!(english.is_empty(), "without Spanish: {english:#?}");
+        assert!(cut.is_empty(), "cut: {cut:#?}");
+    }
+
     /// One of the Controller tab's: what a button presses, or a DualSense
     /// Edge's back button.
     fn buttons(def: &Setting) -> bool {

@@ -29,6 +29,11 @@ pub fn version() -> &'static str {
     VERSION.get().map_or("", String::as_str)
 }
 
+/// The panels' language (`LARP_LANG`). Before the first of them shows.
+pub fn set_language(language: Option<&str>) {
+    larp_overlay::lang::start(language);
+}
+
 static PANEL_PERCENT: AtomicU32 = AtomicU32::new(100);
 
 /// Resize the F9 panel on its next drawing, within 75% to 200%.

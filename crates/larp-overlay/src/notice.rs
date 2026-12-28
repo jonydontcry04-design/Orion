@@ -223,7 +223,7 @@ fn progress(headline: &str, detail: Option<&str>, done: Option<(u64, u64)>, warn
         // The bar under the headline, what it counts under the bar.
         layout.meter = Some((Rect::new(PAD, y + 2.0, WIDTH, 5.0), ready as f32 / total as f32));
         y += 14.0;
-        let counts = format!("{} of {} pipelines ready", count(ready), count(total));
+        let counts = crate::lang::tr(&format!("{} of {} pipelines ready", count(ready), count(total)));
         paragraph(&mut layout, &counts, Tone::Muted, &mut y);
     }
     layout.line(left, ROW, text::fit(headline, TITLE, (right - left).max(0.0)), TITLE, Tone::Normal);

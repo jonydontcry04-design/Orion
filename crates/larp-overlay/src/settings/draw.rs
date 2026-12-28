@@ -1,5 +1,6 @@
 use super::layout::*;
 use super::{Control, Row, Setting, SettingsView, Target, SIZE};
+use crate::lang::word;
 use crate::text::{baseline, fit, measure, Face, TextStyle};
 use crate::widgets::{self, ButtonLook, Stepper};
 use crate::{Canvas, Picture, Point, Rect, Rgb, Theme, Vram};
@@ -49,7 +50,7 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     let style = TextStyle::new(Face::SemiBold, 15.0);
     let y = CLOSE.center().y;
     let x = CLOSE.x + 10.0;
-    let width = text(c, x, y, "Close", style, if hover { t.fg } else { t.muted });
+    let width = text(c, x, y, word("Close"), style, if hover { t.fg } else { t.muted });
     widgets::key_cap(c, t, Point::new(x + width + 8.0, y), "Esc");
 }
 
@@ -195,8 +196,8 @@ fn card(c: &mut Canvas, t: &Theme, rect: Rect) {
 
 fn vram_suffix(target: Option<u64>, budget: u64) -> String {
     let (limit, label) = match target {
-        Some(n) if n > 0 => (n, "target"),
-        _ if budget > 0 => (budget, "budget"),
+        Some(n) if n > 0 => (n, word("target")),
+        _ if budget > 0 => (budget, word("budget")),
         _ => return " GiB".into(),
     };
     format!(" / {:.1} GiB {label}", limit as f64 / 1_073_741_824.0)
@@ -221,7 +222,7 @@ fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
     card(c, t, VRAM);
     let y = VRAM.y + 24.0;
     let bold = TextStyle::new(Face::Bold, BODY.size);
-    text(c, BAR.x, y, "VRAM used", bold, t.fg);
+    text(c, BAR.x, y, word("VRAM used"), bold, t.fg);
     let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
     let suffix = vram_suffix(memory.target, memory.budget);
     let x = BAR.right() - measure(&suffix, BODY);
@@ -260,7 +261,7 @@ fn info(c: &mut Canvas, t: &Theme, view: &SettingsView) {
         y += FACT_HEIGHT;
     }
     if let Some(rect) = layout.reset {
-        widgets::button(c, t, rect, RESET, ButtonLook::Plain, view.hover == Some(Target::Reset), false);
+        widgets::button(c, t, rect, word(RESET), ButtonLook::Plain, view.hover == Some(Target::Reset), false);
     }
 }
 

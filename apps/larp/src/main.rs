@@ -350,6 +350,7 @@ fn main() -> Result<()> {
         .is_ok_and(|cli| cli.command.starts_title())
         .then(larp_hle::modules::xmem::reserve_low4g_cushion);
     larp_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
+    larp_gpu::overlay::set_language(std::env::var("LARP_LANG").ok().as_deref());
     larp_core::logging::init();
     larp_gpu::startup::phase("logging ready");
     struct LogFlushGuard;

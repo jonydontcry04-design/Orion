@@ -2,6 +2,7 @@
 //! until visible_rows translates them for both drawing and pointer input.
 
 use super::{Control, Info, Row, Setting, SettingsView, Target, SIZE};
+use crate::lang::word;
 use crate::text::{fit, measure, wrap, Face, TextStyle};
 use crate::{widgets, Point, Rect};
 
@@ -154,7 +155,7 @@ pub(super) fn control_rect(control: &Control, middle: f32) -> Rect {
     match control {
         Control::Switch(_) => place(VALUE_RIGHT, 46.0, 26.0),
         // Reserve the widest readout so the track stays put during a drag.
-        Control::Slider { .. } => place(VALUE_RIGHT - measure("4000 nits", VALUE).ceil() - VALUE_GAP, 164.0, 24.0),
+        Control::Slider { .. } => place(VALUE_RIGHT - measure("Desactivado", VALUE).ceil() - VALUE_GAP, 164.0, 24.0),
         Control::Key { text, .. } => {
             place(RIGHT, (measure(text, VALUE) + 24.0).clamp(120.0, CONTROL_WIDTH), BUTTON_HEIGHT)
         }
@@ -178,9 +179,9 @@ pub(super) const PAD_GAP: f32 = 5.0;
 /// What a [`Control::Pad`] says instead of pictures.
 pub(super) fn pad_text(buttons: &[u8], listening: bool) -> &'static str {
     if listening {
-        "Press a button"
+        word("Press a button")
     } else if buttons.is_empty() {
-        "None"
+        word("None")
     } else {
         ""
     }
@@ -216,6 +217,47 @@ pub(super) fn label(setting: &Setting, control: Rect) -> Label {
     let tag = tag_width.map(|w| Rect::new(x + TAG_GAP, y - 10.0, w, 20.0));
     let dot = setting.changed.then(|| Point::new(tag.map_or(x, |r| r.right()) + DOT_GAP + DOT_RADIUS, y));
     Label { text, tag, dot }
+}
+
+/// What of `view` is shown cut or left out for want of room.
+pub(super) fn cut(view: &SettingsView) -> Vec<String> {
+    let mut cut = Vec::new();
+    let mut check = |text: &str, style, room: f32| {
+        if measure(text, style) > room {
+            cut.push(text.to_owned());
+        }
+    };
+    for (i, rect) in tabs(view) {
+        check(&view.tabs[i], TAB, rect.width - 10.0);
+    }
+    for row in &view.rows {
+        let Row::Setting(setting) = row else { continue };
+        let control = control_rect(&setting.control, 0.0);
+        let label = label(setting, control);
+        if label.text != setting.label {
+            check(&setting.label, LABEL, 0.0);
+        }
+        if let (Some(tag), Some(rect)) = (&setting.tag, label.tag) {
+            check(&tag.text, TAG, rect.width - 8.0);
+        }
+        match &setting.control {
+            Control::Slider { value, .. } => check(value, VALUE, slider_value(control).width),
+            Control::Stepper { value, .. } => check(value, VALUE, widgets::stepper_parts(control).value.width),
+            Control::Key { text, .. } | Control::Button(text) | Control::Fixed(text) => {
+                check(text, VALUE, control.width - 8.0);
+            }
+            Control::Switch(_) | Control::Pad { .. } => {}
+        }
+    }
+    let card = InfoCard::new(view);
+    let whole = |text: &str, style, lines: usize| wrap(text, style, INNER, 99).len() <= lines;
+    if !whole(&view.info.title, TITLE, card.title.len()) {
+        cut.push(view.info.title.clone());
+    }
+    if !whole(&view.info.about, BODY, card.about.len()) {
+        cut.push(view.info.about.clone());
+    }
+    cut
 }
 
 pub(super) const DOT_RADIUS: f32 = 3.5;
@@ -317,7 +359,7 @@ impl InfoCard {
         };
         let end = about_y + about.len() as f32 * NOTE_HEIGHT;
         let facts_y = end + BEFORE_FACTS;
-        let reset = reset.then(|| Rect::new(SIDE + INSET, end + facts_height, button_width(RESET), BUTTON_HEIGHT));
+        let reset = reset.then(|| Rect::new(SIDE + INSET, end + facts_height, button_width(word(RESET)), BUTTON_HEIGHT));
         let rect = Rect::new(SIDE, y, CARD_WIDTH, end + facts_height + reset_height + BOTTOM - y);
         Self { rect, title, notice, about, title_y, notice_y, about_y, facts_y, fact_count, reset }
     }

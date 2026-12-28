@@ -129,6 +129,11 @@ impl SettingsView {
         draw::panel(self, theme, scale, opacity)
     }
 
+    /// The texts the panel has no room to show whole.
+    pub fn cut(&self) -> Vec<String> {
+        layout::cut(self)
+    }
+
     /// What is at `at`, in design units from the panel's top left corner.
     pub fn target(&self, at: Point) -> Option<Target> {
         layout::target(self, at)

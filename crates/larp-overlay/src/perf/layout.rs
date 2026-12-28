@@ -1,4 +1,5 @@
 use super::{Cpu, FrameGeneration, FrameWarp, Full, Lows, PerfView, Pipelines, Vram};
+use crate::lang::{tr, word};
 use crate::text::{self, Face, TextStyle};
 use crate::{Pool, Rect, Size, count};
 
@@ -105,12 +106,12 @@ impl<'a> Layout<'a> {
     }
 
     fn line(&mut self, gap: f32, label: &'static str, value: String, warn: bool) {
-        self.push(gap, ROW, Block::Line { label, value, warn });
+        self.push(gap, ROW, Block::Line { label: word(label), value: tr(&value), warn });
     }
 
     fn meter(&mut self, label: &'static str, value: String, fraction: Option<f32>, warn: bool) {
         let gap = if matches!(self.blocks.last(), Some((_, Block::Meter { .. }))) { 3.0 } else { 11.0 };
-        self.push(gap, ROW, Block::Meter { label, value, fraction, warn });
+        self.push(gap, ROW, Block::Meter { label: word(label), value, fraction, warn });
     }
 
     fn resources(&mut self, full: &'a Full) {

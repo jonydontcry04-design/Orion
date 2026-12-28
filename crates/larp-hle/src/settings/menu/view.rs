@@ -85,7 +85,7 @@ pub(super) fn build(s: &mut State) -> SettingsView {
         hints: hints(s.menu.rebind.is_some(), s.menu.pad_rebind.is_some()),
         hover: s.menu.hover,
         rows,
-    };
+    }.translated();
     view.scroll = view.scroll.min(view.scroll_most());
     if std::mem::take(&mut s.menu.reveal) && item.is_some() {
         view.scroll = view.scroll_to(selected);

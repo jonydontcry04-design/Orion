@@ -299,6 +299,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_HDR_REFRESH",
     "LARP_COLOR_FILTER",
     "LARP_OVERLAY_THEME",
+    // The panels' words.
+    "LARP_LANG",
     "LARP_SHARPENING",
     "LARP_SHARPENER",
     "LARP_SHARPEN_RCAS_TILE",

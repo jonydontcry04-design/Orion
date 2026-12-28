@@ -1,6 +1,7 @@
 import type { DiagnosticStatus } from './api/diagnostics'
 import type { CurrentSaves, SaveBackup } from './api/saves'
 import { type ModList } from './mods'
+import type { NetworkReport } from './network-check'
 import { ShaderStats } from './shaderStats'
 import {
   type Bindings,
@@ -122,6 +123,9 @@ class LauncherState {
   setupChecks: SetupCheck[] = []
   recheckCore = false
   setupLoading = false
+  networkBusy = false
+  networkReport: NetworkReport | null = null
+  networkError = ''
   setupRevision = 0
   passedChecksOpen = false
   setupBusy: string | null = null

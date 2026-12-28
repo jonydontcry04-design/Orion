@@ -13,6 +13,7 @@ mod hardware_seen;
 mod instance;
 mod memory;
 mod mods;
+mod network;
 mod pcsetup;
 mod platform;
 mod playtime;
@@ -1182,6 +1183,7 @@ fn main() {
             platform::import_launcher_settings,
             hardware_info,
             hardware_changes,
+            network::measure_network,
             displays::game_displays,
             check_path,
             is_bundled_shader_dir,

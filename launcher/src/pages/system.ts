@@ -4,6 +4,7 @@ import { icons } from '../controls'
 import { setNotice } from '../feedback'
 import { applyPresetSettings, consoleProfileEdit } from '../graphics-presets'
 import { t } from '../i18n'
+import { networkLink, type NetworkReport, networkRows } from '../network-check'
 import { saveConfig } from '../persistence'
 import {
   compactGpuName,
@@ -575,6 +576,58 @@ function renderSetupRow(check: SetupCheck): string {
     </article>`
 }
 
+function renderNetwork(): string {
+  const report = state.networkReport
+  const link = report && networkLink(report)
+  return `
+    <section id="network-section" aria-labelledby="network-heading">
+      <div class="card-head">
+        <h2 class="card-title" id="network-heading">${tx('Connection check')}</h2>
+        ${link ? `<span class="runtime-tag">${esc(link)}</span>` : ''}
+        <button type="button" class="btn sm" id="network-measure" data-action="network-measure"${state.networkBusy ? ' disabled' : ''}>
+          ${icons.refresh}<span>${state.networkBusy ? tx('Measuring…') : tx('Measure connection')}</span>
+        </button>
+      </div>
+      ${report ? '' : `<p class="runtime-detail">${tx('Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.')}</p>`}
+      <div role="status">
+        ${state.networkError ? `<p class="runtime-detail">${tx('The connection could not be measured: {0}', backendText(state.networkError))}</p>` : ''}
+        ${report ? networkRows(report).map(row => `<article class="runtime-row network-row">
+          <div class="runtime-info">
+            <div class="runtime-title-line">
+              ${row.detail ? '' : `<span class="dot ${row.tone === 'info' ? 'hollow' : row.tone === 'bad' ? 'danger' : row.tone}"></span>`}
+              <h3 class="runtime-title">${esc(row.title)}</h3>
+            </div>
+            ${row.detail ? `<p class="runtime-detail">${esc(row.detail)}</p>` : ''}
+          </div>
+        </article>`).join('') : ''}
+      </div>
+    </section>`
+}
+
+function redrawNetwork(): void {
+  const section = el('network-section')
+  if (!section) return
+  const focused = document.activeElement?.id === 'network-measure'
+  section.outerHTML = renderNetwork()
+  if (focused) el('network-measure')?.focus()
+}
+
+async function measureNetwork(): Promise<void> {
+  if (state.networkBusy) return
+  state.networkBusy = true
+  state.networkError = ''
+  redrawNetwork()
+  try {
+    state.networkReport = await invoke<NetworkReport>('measure_network')
+  } catch (error) {
+    state.networkReport = null
+    state.networkError = String(error)
+  } finally {
+    state.networkBusy = false
+    redrawNetwork()
+  }
+}
+
 function renderSetup(): string {
   const fixable = state.setupChecks.filter(isBulkSetupFix)
   const recommendations = state.setupChecks.filter(check => check.id !== 'setup' || !state.boot?.platform?.runnerChoices.length)
@@ -607,6 +660,7 @@ function renderSetup(): string {
           ${passed.map(renderSetupRow).join('')}
         </details>` : ''}
       </section>
+      ${renderNetwork()}
       </div>
       <aside class="side-card">
         <h2>${tx('Need help?')}</h2>
@@ -671,6 +725,7 @@ async function runSetupAction(name: string, triggerBtn?: HTMLButtonElement): Pro
 export {
   drawRuntimeProgress,
   installRuntimeIds,
+  measureNetwork,
   openRuntimeFolder,
   refreshPcChecks,
   refreshRuntimes,

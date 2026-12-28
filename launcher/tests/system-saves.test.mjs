@@ -3,9 +3,17 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { launcherScript, statements } from './launcher-source.mjs'
+import { registerHooks } from 'node:module'
 import { t } from '../src/i18n.ts'
 
-const names = ['esc', 'tx', 'renderSetup', 'renderHardware', 'renderSetupRow', 'renderRuntimeRow', 'renderRuntimes',
+registerHooks({
+  resolve(specifier, context, next) {
+    return next(specifier.startsWith('.') && !specifier.endsWith('.ts') ? specifier + '.ts' : specifier, context)
+  },
+})
+const { networkLink, networkRows } = await import('../src/network-check.ts')
+
+const names = ['esc', 'tx', 'renderSetup', 'renderNetwork', 'renderHardware', 'renderSetupRow', 'renderRuntimeRow', 'renderRuntimes',
   'renderRuntimeBadgeHtml', 'runtimeDot', 'runSetupAction', 'applySetupFix', 'reviewSetupChange', 'applyAllSetupFixes', 'compactGpuName', 'formatBytes', 'larpRootDir',
   'isBulkSetupFix', 'confirmSaveImport', 'confirmUseFolder', 'confirmSaveRestore', 'slotCount', 'saveDate']
 const functions = statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name.text))
@@ -23,7 +31,7 @@ function fixture() {
     setupChecks: [check('ok', 'passed'), check('info', 'note'),
       { ...check('warn', 'driver'), detail: 'Version 550.12. Older than 555.55: update.', fix: 'Update' },
       { ...check('bad', 'problem'), admin: true, reboot: true, fix: 'Fix' }],
-    setupResults: {}, icons: { search: '<i-search>', revert: '<i-revert>', refresh: '<i-refresh>' }, backendText: String, getLanguage: () => 'en',
+    setupResults: {}, networkReport: null, networkError: '', networkBusy: false, networkRows, networkLink, icons: { search: '<i-search>', revert: '<i-revert>', refresh: '<i-refresh>' }, backendText: String, getLanguage: () => 'en',
     renderSetupGuide: check => check.guide ? `<details class="setup-guide" data-guide="${check.guide}"></details>` : '',
     t,
     selectedRuntimes: () => ({ recommended: packages.slice(0, 1), optional: packages.slice(1), verified: 1, pending: [] }),
@@ -212,4 +220,20 @@ test('PC fixes wait for automatic install cleanup only when taking the installat
   }
   await s.reviewSetupChange('pagefile', false)
   assert.deepEqual(calls, ['pc_setup_preview pagefile', 'pc_setup_apply pagefile'])
+})
+
+test('the connection check offers one measurement and shows its result in place', () => {
+  const s = fixture()
+  assert.match(s.renderNetwork(), /data-action="network-measure">[^]*Measure connection/)
+  s.networkBusy = true
+  assert.match(s.renderNetwork(), /data-action="network-measure" disabled>[^]*Measuring…/)
+  s.networkBusy = false
+  s.networkError = '<b>'
+  assert.match(s.renderNetwork(), /could not be measured: &lt;b&gt;/)
+  s.networkError = ''
+  s.networkReport = { adapter: { medium: 'cable', linkMbps: 1000 }, router: null, internet: [], names: [], findings: ['noConnection'] }
+  const html = s.renderNetwork()
+  assert.match(html, /Cable, 1000 Mbps/)
+  assert.match(html, /class="dot danger"[^]*No connection\./)
+  assert.doesNotMatch(html, /changes nothing/)
 })

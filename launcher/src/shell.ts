@@ -38,6 +38,7 @@ import {
   installRuntimeIds,
   refreshPcChecks,
   refreshRuntimes,
+  measureNetwork,
   runSetupAction,
   systemPage,
 } from './pages/system'
@@ -986,6 +987,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'open-link':
       await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
+      break
+    case 'network-measure':
+      await measureNetwork()
       break
     case 'setup-recheck':
     case 'setup-pagefile':

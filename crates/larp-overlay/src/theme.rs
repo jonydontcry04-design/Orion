@@ -90,14 +90,14 @@ impl Theme {
     }
 
     pub const EMBER: Self = Self {
-        bg: Rgb::hex(0x06040b),
-        panel: Rgb::hex(0x0d0817),
+        bg: Rgb::hex(0x08050d),
+        panel: Rgb::hex(0x100a19),
         surface: Rgb::hex(0x150d24),
         hover: Rgb::hex(0x1f1335),
         line: Rgb::hex(0x2a1a45),
         line_strong: Rgb::hex(0x4a2c7a),
-        fg: Rgb::hex(0xf3eefb),
-        muted: Rgb::hex(0xa79bb8),
+        fg: Rgb::hex(0xf7f3ff),
+        muted: Rgb::hex(0xa49aad),
         subtle: Rgb::hex(0x6f6580),
         accent: Rgb::hex(0xa855f7),
         on_accent: Rgb::hex(0x12041f),

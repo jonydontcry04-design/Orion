@@ -258,8 +258,9 @@ impl Default for Theme {
 }
 
 pub(crate) use crate::platform::system_language;
+/// ORION starts in Mexican Spanish; "auto" stays available for whoever wants the system language.
 fn default_language() -> String {
-    "auto".into()
+    "es".into()
 }
 
 // Shared with the importer's validation hints.
@@ -1220,16 +1221,17 @@ mod tests {
     }
 
     #[test]
-    fn launcher_language_follows_windows_unless_explicitly_chosen() {
+    fn launcher_starts_in_spanish_unless_another_language_is_chosen() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("launcher-config.json");
         for (json, expected) in [
-            ("{}", "auto"),
+            ("{}", "es"),
+            (r#"{"language":"auto"}"#, "auto"),
             (r#"{"language":"en"}"#, "en"),
             (r#"{"language":"ar"}"#, "ar"),
             (r#"{"language":"ja"}"#, "ja"),
             (r#"{"language":"vi"}"#, "vi"),
-            (r#"{"language":"unknown"}"#, "auto"),
+            (r#"{"language":"unknown"}"#, "es"),
         ] {
             fs::write(&path, json).unwrap();
             let config = Config::load(dir.path()).unwrap();
@@ -1326,7 +1328,7 @@ mod tests {
         .unwrap();
         let loaded = Config::load(dir.path()).unwrap();
         loaded.validate().unwrap();
-        assert_eq!(loaded.language, "auto");
+        assert_eq!(loaded.language, "es");
         assert_eq!(loaded.launch.console, "series-s");
         assert_eq!(loaded.launch.resolution, DEFAULT);
         assert_eq!(loaded.launch.prepare_mode, "full");

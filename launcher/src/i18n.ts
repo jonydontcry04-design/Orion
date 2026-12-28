@@ -6,7 +6,7 @@ export const LAUNCHER_LANGUAGES: readonly [Language, string][] = [
   ['ar', 'العربية'],
   ['zh-CN', '简体中文'],
   ['zh-TW', '繁體中文'],
-  ['es', 'Español'],
+  ['es', 'Español (México)'],
   ['pt-BR', 'Português (Brasil)'],
   ['fr', 'Français'],
   ['de', 'Deutsch'],

@@ -29,7 +29,7 @@ pub(super) fn busy_message(tag: &str) -> &'static str {
     match locale.split('-').next().unwrap_or_default() {
         "ar" => "لا يمكن فتح Orion لأن الجلسة قيد الاستخدام. أغلق اللعبة وأي مشغّل آخر ثم أعد المحاولة. إذا كانا مغلقين، فأعد تشغيل الكمبيوتر.",
         "de" => "Die Orion-Sitzung ist belegt. Schließe das Spiel und andere Launcher-Fenster und versuche es erneut. Ist alles geschlossen, starte den PC neu.",
-        "es" => "La sesión de Orion está en uso. Cierra el juego y cualquier otro lanzador e inténtalo de nuevo. Si ya están cerrados, reinicia el equipo.",
+        "es" => "La sesión de Orion está en uso. Cierra el juego y cualquier otro launcher e inténtalo de nuevo. Si ya están cerrados, reinicia el equipo.",
         "fr" => "La session Orion est occupée. Fermez le jeu et les autres lanceurs, puis réessayez. Si tout est fermé, redémarrez le PC.",
         "it" => "La sessione di Orion è in uso. Chiudi il gioco e le altre finestre del launcher e riprova. Se è già tutto chiuso, riavvia il PC.",
         "ja" => "Orion のセッションは使用中です。ゲームと他のランチャーを閉じて、もう一度お試しください。すでに閉じている場合は PC を再起動してください。",

@@ -51,6 +51,13 @@ struct UpscaleVersion {
     version: u32,
 }
 
+/// `ffxOverrideVersion`: the version of the effect to make, by its id.
+#[repr(C)]
+struct OverrideVersion {
+    header: Header,
+    id: u64,
+}
+
 /// `ffxApiMessage`.
 type Message = unsafe extern "C" fn(kind: u32, text: *const u16);
 
@@ -82,6 +89,7 @@ struct DispatchUpscale {
 const _: () = {
     assert!(std::mem::size_of::<ffx::Resource>() == 0x30);
     assert!(std::mem::size_of::<CreateUpscale>() == 0x30);
+    assert!(std::mem::size_of::<OverrideVersion>() == 0x18);
     assert!(std::mem::offset_of!(DispatchUpscale, jitter) == 0x168);
     assert!(std::mem::offset_of!(DispatchUpscale, sharpness) == 0x18C);
     assert!(std::mem::offset_of!(DispatchUpscale, reset) == 0x198);
@@ -130,6 +138,28 @@ static RUNNING: Mutex<Option<String>> = Mutex::new(None);
 pub fn version() -> Option<String> {
     let running = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).clone();
     running.or_else(|| if ready() { ffx::versions(ffx::CREATE_UPSCALE).into_iter().next().map(|v| v.1) } else { None })
+}
+
+/// The offered version `asked` names, by its first numbers: "3.1" is 3.1.6
+/// and never 3.10. The list is newest first.
+fn chosen<'a>(asked: &str, offered: &'a [(u64, String)]) -> Option<&'a (u64, String)> {
+    let asked = asked.trim();
+    offered.iter().find(|(_, name)| {
+        !asked.is_empty() && name.strip_prefix(asked).is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
+/// `LARP_FSR_VERSION`: the FSR version to run instead of the newest this
+/// card has. One not offered is said, and the newest runs.
+fn override_version() -> Option<u64> {
+    let asked = std::env::var("LARP_FSR_VERSION").ok().filter(|v| !v.trim().is_empty())?;
+    let offered = ffx::versions(ffx::CREATE_UPSCALE);
+    let found = chosen(&asked, &offered);
+    match found {
+        Some((_, name)) => tracing::info!(asked, version = name, "FSR: the version asked for with LARP_FSR_VERSION"),
+        None => tracing::warn!(asked, "FSR: this card is not offered the version asked for; the newest runs"),
+    }
+    found.map(|v| v.0)
 }
 
 /// The runtime's context. Destroyed when the last share goes: the title's
@@ -261,6 +291,12 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let mut version_desc = UpscaleVersion { header: Header::new(ffx::CREATE_UPSCALE_VERSION), version: version.unwrap_or(0) };
     if version.is_some() {
         backend.header.next = &mut version_desc.header;
+    }
+    let id = override_version();
+    let mut override_desc = OverrideVersion { header: Header::new(ffx::OVERRIDE_VERSION), id: id.unwrap_or(0) };
+    if id.is_some() {
+        override_desc.header.next = backend.header.next;
+        backend.header.next = &mut override_desc.header;
     }
     let mut create = CreateUpscale {
         header: Header { kind: ffx::CREATE_UPSCALE, next: &mut backend.header },
@@ -535,6 +571,17 @@ pub(crate) fn report(frames: f64) -> String {
 
 #[cfg(test)]
 mod history_tests;
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn a_version_is_asked_for_by_its_first_numbers() {
+        let offered = [(9, "4.1.2"), (7, "3.10.0"), (5, "3.1.6"), (2, "2.3.4")].map(|(id, name)| (id, name.to_owned()));
+        let id = |asked| super::chosen(asked, &offered).map(|v| v.0);
+        assert_eq!((id("4"), id("4.1.2"), id("3.1"), id(" 3.1.6 ")), (Some(9), Some(9), Some(5), Some(5)));
+        assert_eq!((id("3"), id("5"), id("3.1.60"), id("")), (Some(7), None, None, None));
+    }
+}
 
 #[cfg(test)]
 mod dispatch_tests {

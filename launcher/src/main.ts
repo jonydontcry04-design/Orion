@@ -105,6 +105,7 @@ import {
 } from './types'
 import { arrowKeyItems, navigationIndex } from './ui'
 import { views } from './views'
+import { offerBar } from './bios-advice'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import './mods.css'
@@ -677,7 +678,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(() => requestAnimationFrame(() => { void invoke('update_settled').catch(() => {}) }))
 
   // Keep the Play checklist visible while recommendations load in the background.
-  void refreshSetup()
+  void refreshSetup().then(offerBar)
 
   const hardware = detectHardware().catch(error => setNotice(error, true))
   void hardware.then(noteHardwareChanges)

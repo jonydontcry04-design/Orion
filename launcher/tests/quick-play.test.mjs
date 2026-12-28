@@ -34,7 +34,7 @@ async function open(startupStatus, duringLoad = [], { updateCheck = false, updat
     async checkForUpdates(manual) { checks.push(manual) },
     mountShell() {}, startBootSplash() {}, playBrandIntro() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {},
     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
-    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSetup() {},
+    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, async refreshSetup() {}, async offerBar() {},
     async detectHardware() {}, async noteHardwareChanges() {}, resetLiveMetrics() {},
     setNotice(text, error, actions) { notices.push({ text, error, actions }) },
     updateChrome() {

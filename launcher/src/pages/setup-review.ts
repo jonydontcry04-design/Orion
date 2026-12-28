@@ -170,6 +170,15 @@ const guides: Record<string, { intro?: string, steps: string[] }> = {
       'Restart Windows, then press Recheck all.',
     ],
   },
+  'bar-bios': {
+    intro: 'Only you can change this, in the BIOS of the motherboard. If Windows uses BitLocker, have the recovery key at hand first. If a setting is missing, leave it: the game works without it.',
+    steps: [
+      'Restart the PC and open the BIOS: press Delete or F2 as it starts, or the key your motherboard shows.',
+      'Turn on Above 4G Decoding, then Re-Size BAR Support. Some boards call it Smart Access Memory or Clever Access Memory.',
+      'If the board asks for it, turn off CSM. Leave every other setting as it is.',
+      'Save, exit and start Orion again. The Resizable BAR row then says On.',
+    ],
+  },
   'dxr-recheck': {
     steps: [
       'Install the latest graphics driver and restart Windows.',
@@ -195,13 +204,20 @@ const guides: Record<string, { intro?: string, steps: string[] }> = {
   },
 }
 
-export function renderSetupGuide(check: SetupCheck): string {
-  const guide = check.guide ? guides[check.guide] : undefined
+/** The steps alone, for a dialog that already has a heading. */
+export function renderSetupSteps(key: string): string {
+  const guide = guides[key]
   if (!guide) return ''
+  return `${guide.intro ? `<p>${tx(guide.intro)}</p>` : ''}
+    <ol>${guide.steps.map(step => `<li>${tx(step)}</li>`).join('')}</ol>`
+}
+
+export function renderSetupGuide(check: SetupCheck): string {
+  const steps = check.guide ? renderSetupSteps(check.guide) : ''
+  if (!steps) return ''
   return `<details class="setup-guide">
     <summary>${icons.info}<span>${tx('How to fix it yourself')}</span></summary>
-    ${guide.intro ? `<p>${tx(guide.intro)}</p>` : ''}
-    <ol>${guide.steps.map(step => `<li>${tx(step)}</li>`).join('')}</ol>
+    ${steps}
   </details>`
 }
 

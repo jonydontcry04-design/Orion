@@ -16,7 +16,7 @@ function load(path) {
 }
 
 const { greetingKey, clockParts, msToNextMinute, prefersHour12 } = load('greeting.ts')
-const { buildNotifications, sortNotifications, highestLevel, NotificationCentre } = load('notifications.ts')
+const { barAdvice, buildNotifications, sortNotifications, highestLevel, NotificationCentre } = load('notifications.ts')
 const { settingsAreas, areaOfSection, settingsStops, nextSettingsStop, performanceKeys } = load('pages/settings/areas.ts')
 
 test('the greeting follows the local hour', () => {
@@ -93,6 +93,47 @@ test('each source gets its level', () => {
   assert.equal(buildNotifications({ vram: { verdict: 'over', title: 'Over' } })[0].id, 'vram:over')
   assert.deepEqual(buildNotifications({}), [])
   assert.deepEqual(buildNotifications({ notice: { text: '', error: false }, checks: [] }), [])
+})
+
+test('Resizable BAR is offered only with steps for this PC, once per start and never as a fault', () => {
+  const row = { id: 'pcie', status: 'info', title: 'Resizable BAR', guide: 'bar-bios' }
+  assert.equal(barAdvice([{ id: 'gpu' }, row]), row)
+  assert.equal(barAdvice([{ ...row, guide: null }]), undefined, 'on, unsupported or legacy start')
+  assert.equal(barAdvice([{ id: 'dxr', guide: 'bar-bios' }]), undefined)
+  assert.equal(buildNotifications({ checks: [row] })[0].level, 'info')
+
+  // The dialog itself: what stops it, and what its answers do.
+  const run = async ({ checks = [row], stored = null, first = false, busy = false, other = false, hide = false, open = false } = {}) => {
+    const seen = { asked: 0, tabs: [], saved: [] }
+    const deps = {
+      './confirm': { confirmAction: async (_title, body) => { seen.asked++; seen.body = body; return open } },
+      './i18n': { t: key => key }, './notifications': { barAdvice },
+      './pages/setup-review': { renderSetupSteps: key => `<ol data-key="${key}"></ol>` },
+      './render': { isBusyProcess: () => busy, tx: key => key },
+      './shell': { selectTab: tab => seen.tabs.push(tab) },
+      './state': { state: { setupChecks: checks, firstRunPending: first, starting: false } },
+    }
+    const { outputText } = ts.transpileModule(src('bios-advice.ts'), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    })
+    const module = { exports: {} }
+    new Function('module', 'exports', 'require', 'document', 'localStorage', outputText)(
+      module, module.exports, name => deps[name],
+      { querySelector: query => query === 'dialog[open]' ? (other ? {} : null) : { checked: hide } },
+      { getItem: () => stored, setItem: (...pair) => seen.saved.push(pair) })
+    await module.exports.offerBar()
+    return seen
+  }
+  return (async () => {
+    const later = await run()
+    assert.deepEqual([later.asked, later.tabs, later.saved], [1, [], []])
+    assert.match(later.body, /data-key="bar-bios"/)
+    assert.deepEqual((await run({ open: true })).tabs, ['Setup'])
+    assert.deepEqual((await run({ hide: true })).saved, [['orion.bar-advice.hidden', '1']])
+    for (const quiet of [{ checks: [] }, { stored: '1' }, { first: true }, { busy: true }, { other: true }]) {
+      assert.equal((await run(quiet)).asked, 0, JSON.stringify(quiet))
+    }
+  })()
 })
 
 test('notifications are ordered critical, warning, information and keep source order inside a level', () => {

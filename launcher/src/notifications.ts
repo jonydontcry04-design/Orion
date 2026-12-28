@@ -24,7 +24,7 @@ export interface AppNotification {
 export interface NotificationSources {
   crash?: { id: string; title: string; detail?: string; action?: NotificationAction }
   gameFiles?: { title: string; action?: NotificationAction }
-  checks?: { id: string; status: 'bad' | 'warn'; title: string; detail?: string; action?: NotificationAction }[]
+  checks?: { id: string; status: 'bad' | 'warn' | 'info'; title: string; detail?: string; action?: NotificationAction }[]
   runtimes?: { title: string; action?: NotificationAction }
   vram?: { verdict: 'tight' | 'over'; title: string; detail?: string; action?: NotificationAction }
   saveError?: { title: string; detail?: string }
@@ -54,7 +54,7 @@ export function buildNotifications(sources: NotificationSources): AppNotificatio
   if (gameFiles) items.push({ id: 'gamefiles', level: 'critical', title: gameFiles.title, action: gameFiles.action })
   for (const check of checks ?? []) {
     items.push({
-      id: 'check:' + check.id, level: check.status === 'bad' ? 'critical' : 'warning',
+      id: 'check:' + check.id, level: check.status === 'bad' ? 'critical' : check.status === 'info' ? 'info' : 'warning',
       title: check.title, detail: check.detail, action: check.action,
     })
   }
@@ -72,6 +72,11 @@ export function buildNotifications(sources: NotificationSources): AppNotificatio
   // Two sources can describe one thing. The first, more specific entry stays.
   const seen = new Set<string>()
   return sortNotifications(items.filter(item => !seen.has(item.id) && seen.add(item.id)))
+}
+
+/** The row that says this PC can have Resizable BAR and has it off. */
+export function barAdvice<T extends { id: string; guide?: string | null }>(checks: readonly T[]): T | undefined {
+  return checks.find(check => check.id === 'pcie' && check.guide === 'bar-bios')
 }
 
 /** The list and which entries the player has seen. Kept in memory for this session only. */

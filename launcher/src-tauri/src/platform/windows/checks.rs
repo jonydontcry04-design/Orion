@@ -683,6 +683,8 @@ pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &
     checks.extend(super::bar::check(
         facts.pci.as_deref().and_then(super::bar::aperture),
         (facts.vram_gb * (1u64 << 30) as f64) as u64,
+        &crate::hardware::architecture(Some(&facts.gpu)),
+        super::bar::uefi(),
     ));
     checks.extend(check_dxr(&facts, setup_runner(&config.paths.larp_exe).ok()));
     checks.extend(check_preset(&facts, console, texture));

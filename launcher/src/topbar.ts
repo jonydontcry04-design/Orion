@@ -4,7 +4,7 @@ import { icons } from './controls'
 import { clockParts, greetingKey, msToNextMinute, prefersHour12 } from './greeting'
 import { getLanguage, t } from './i18n'
 import {
-  buildNotifications, NotificationCentre, type AppNotification, type NotificationAction, type NotificationSources,
+  barAdvice, buildNotifications, NotificationCentre, type AppNotification, type NotificationAction, type NotificationSources,
 } from './notifications'
 import { gameFileWarning } from './pages/play'
 import { el, selectedRuntimes, tx } from './render'
@@ -66,9 +66,9 @@ function sources(): NotificationSources {
     if (files) result.gameFiles = { title: files, action: open('Open System', { tab: 'Setup' }) }
   }
   result.checks = state.setupChecks
-    .filter(check => (check.status === 'bad' || check.status === 'warn') && check.id !== 'gamefiles')
+    .filter(check => (check.status === 'bad' || check.status === 'warn' || check === barAdvice(state.setupChecks)) && check.id !== 'gamefiles')
     .map(check => ({
-      id: check.id, status: check.status as 'bad' | 'warn', title: t(check.title),
+      id: check.id, status: check.status as 'bad' | 'warn' | 'info', title: t(check.title),
       detail: check.detail && check.detail !== check.title ? backendText(check.detail) : undefined,
       action: open('Open System', { tab: 'Setup' }),
     }))

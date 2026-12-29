@@ -13,6 +13,8 @@ export const runnerLabels = {
   protonPrefix: 'Proton prefix',
   winePrefix: 'Wine prefix',
   fsr: 'FSR runtime folder',
+  crossover: 'CrossOver application',
+  bottle: 'CrossOver bottle',
 }
 export type RunnerPath = keyof typeof runnerLabels
 export const pinKeys = ['frame_rate', 'display_mode', 'upscaler', 'upscaler_mode', 'frame_generation'] as const
@@ -28,7 +30,7 @@ function selectField(id: string, label: string, value: string, choices: string[]
     <div class="setting-control-cell"><div class="select-wrap">
       <select id="runner-${id}" class="select-native" data-runner-field="${id}"${runnerBlocked() ? ' disabled' : ''}>
         ${choices.map(option => `<option value="${esc(option)}"${option === value ? ' selected' : ''}>${esc(
-          option === 'proton' ? 'Proton (umu)' : option === 'wine' ? 'Wine' : option ? formatChoiceLabel(option) : t('Inherit')
+          option === 'proton' ? 'Proton (umu)' : option === 'wine' ? 'Wine' : option === 'crossover' ? 'CrossOver' : option ? formatChoiceLabel(option) : t('Inherit')
         )}</option>`).join('')}
       </select><span class="select-chevron">${icons.chevron}</span>
     </div></div>
@@ -48,18 +50,18 @@ export function renderPins(): string {
 }
 
 function runnerPath(key: RunnerPath, options: LinuxOptions): string {
-  const value = options[key]
+  const value = options[key] ?? ''
   const hints = state.boot.platform.prefixes
   const initial = state.boot.config.linux
   const hint = (key === 'protonPrefix' && !initial?.protonPrefix && hints?.[0]) ||
-    (key === 'winePrefix' && !initial?.winePrefix && hints?.[1]) || t('Auto')
+    (key === 'winePrefix' && !initial?.winePrefix && hints?.[1]) || (key === 'bottle' ? '' : t('Auto'))
   const disabled = runnerBlocked() ? ' disabled' : ''
   return `<div class="setting-row is-path-row">
     <label class="setting-label" for="runner-${key}">${tx(runnerLabels[key])}</label>
     <div class="path-input-group">
       <input id="runner-${key}" class="input" dir="ltr" spellcheck="false" data-runner-field="${key}"
         value="${esc(value)}" placeholder="${esc(hint)}" title="${esc(value || hint)}"${disabled}>
-      <button type="button" class="btn sm" data-runner-action="${key}"${disabled}>${icons.folder}${tx('Browse')}</button>
+      ${key === 'bottle' ? '' : `<button type="button" class="btn sm" data-runner-action="${key}"${disabled}>${icons.folder}${tx('Browse')}</button>`}
     </div>
   </div>`
 }
@@ -113,10 +115,13 @@ export function renderRunnerSetup(): string {
   const facts = state.boot.platform
   if (!options || !facts.runnerChoices.length) return ''
   const disabled = runnerBlocked() ? ' disabled' : ''
-  const paths: RunnerPath[] = [options.runner, options.runner === 'wine' ? 'winePrefix' : 'protonPrefix', 'fsr']
-  return `<section class="runner-setup" aria-label="${tx('Linux setup')}">
+  const mac = facts.runnerChoices.includes('crossover')
+  const paths: RunnerPath[] = options.runner === 'crossover' ? ['crossover', 'bottle']
+    : [options.runner, options.runner === 'wine' ? 'winePrefix' : 'protonPrefix', ...(mac ? [] : ['fsr' as const])]
+  return `<section class="runner-setup" aria-label="${mac ? tx('macOS setup') : tx('Linux setup')}">
+    ${mac ? `<p class="runtime-detail" id="runner-experimental">${tx('Playing on macOS is experimental. It needs Apple silicon and your own CrossOver or Wine with D3DMetal 4.0 beta 3 or newer. Orion does not include them.')}</p>` : ''}
     ${selectField('runner', 'Runner', options.runner, facts.runnerChoices)}
-    <details id="runner-paths"${options.runner === 'wine' || requiredSetupFailure() ? ' open' : ''}>
+    <details id="runner-paths"${options.runner !== 'proton' || requiredSetupFailure() ? ' open' : ''}>
       <summary>${tx('Runner paths')}</summary>
       ${paths.map(key => runnerPath(key, options)).join('')}
     </details>

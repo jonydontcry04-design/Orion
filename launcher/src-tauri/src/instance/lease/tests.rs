@@ -65,7 +65,7 @@ fn surviving_child_excludes_play_update_and_new_owner_after_supervisor_crash() {
     };
     if let Some(role) = std::env::var_os(ROLE) {
         let dir = PathBuf::from(std::env::var_os(DIR).unwrap());
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         if role == "helper" {
             fs::write(dir.join("helper-ready"), []).unwrap();
             wait_until(|| dir.join("helper-exit").exists());
@@ -73,7 +73,7 @@ fn surviving_child_excludes_play_update_and_new_owner_after_supervisor_crash() {
             return;
         }
         if role == "child" {
-            #[cfg(target_os = "linux")]
+            #[cfg(unix)]
             {
                 use std::os::unix::process::CommandExt;
                 // Model a persistent Wine server that leaves the runner group.

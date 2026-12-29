@@ -336,7 +336,9 @@ impl SettingsProfile {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct Config {
-    #[cfg(target_os = "linux")]
+    /// The options of a host that runs the engine through a runner: Linux,
+    /// which named the key, and macOS.
+    #[cfg(unix)]
     pub(crate) linux: crate::platform::Options,
     pub paths: Paths,
     pub launch: LaunchOptions,
@@ -357,7 +359,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            #[cfg(target_os = "linux")]
+            #[cfg(unix)]
             linux: Default::default(),
             paths: Paths::default(),
             launch: LaunchOptions::default(),
@@ -617,7 +619,7 @@ impl Config {
     pub fn load(base: &Path) -> Result<Self> {
         match Self::read_saved(base)? {
             Some(mut config) => {
-                #[cfg(target_os = "linux")]
+                #[cfg(unix)]
                 crate::platform::Environment::capture().populate(&mut config)?;
                 let beside = env::current_exe()
                     .ok()
@@ -676,7 +678,7 @@ impl Config {
 
     pub fn save(&self, base: &Path) -> Result<()> {
         self.validate()?;
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         let saved = &crate::platform::for_storage(self);
         #[cfg(windows)]
         let saved = self;
@@ -686,7 +688,7 @@ impl Config {
     }
 
     pub fn validate(&self) -> Result<()> {
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         self.linux.overrides()?;
         let options = &self.launch;
         ensure!(

@@ -29,6 +29,7 @@ const kept = {
     [/^Controller capture stopped:$/, 'the browser console'],
   ],
   native: [
+    [/^Library\/Application Support\//, 'a folder of macOS'],
     [/^\\{1,2}(?:Processor Information|GPU Engine|GPU Adapter Memory)\(/, 'names of Windows counters'],
     [/instance\/startup\.rs|platform\/windows\/desktop\.rs/, 'dialogs with their own texts, Spanish among them'],
     [/^(?:program files(?: \(x86\))?|2 levels down|true, false|Ultra (?:quality|performance)|shader cache errors\.|mesh pipeline checks unsupported on this device\.|0\/0 shaders \(.*)$/, 'values and what the core\'s output is read by'],

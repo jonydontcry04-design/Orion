@@ -39,7 +39,7 @@ function updateMenu(): string {
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
       ${state.boot.platform?.updateMode === 'off' ? `
       <p>${tx('This build has no update server. Install a newer Orion package to update.')}</p>` : state.boot.platform?.updateMode === 'manual' ? `
-      <p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
+      <p>${state.boot.platform.archive.endsWith('.dmg') ? tx('Download {0} and replace Orion in the Applications folder.', state.boot.platform.archive) : state.boot.platform.archive.endsWith('.deb') ? tx('Download {0} and install it over this version.', state.boot.platform.archive) : tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>

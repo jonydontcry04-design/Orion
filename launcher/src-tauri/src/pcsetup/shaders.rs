@@ -246,7 +246,9 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             "shaders",
             title,
             Status::Bad,
-            if crate::platform::WRAPPED {
+            if cfg!(target_os = "macos") {
+                "The engine folder has no shader-replace folder. Extract the complete orion-win64.zip there."
+            } else if crate::platform::WRAPPED {
                 "Missing shader-replace folder. Extract the complete Linux archive or select a shader folder."
             } else {
                 "Missing shader-replace folder next to orion.exe. Extract the full orion-win64.zip archive (including shader-replace) into one folder."
@@ -286,7 +288,9 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             "shaders",
             title,
             Status::Bad,
-            if crate::platform::WRAPPED {
+            if cfg!(target_os = "macos") {
+                "The engine folder has no shader-replace folder. Extract the complete orion-win64.zip there."
+            } else if crate::platform::WRAPPED {
                 "The shader-replace folder has no Orion shader files. Restore shader-replace from the matching Linux archive."
             } else {
                 "The shader-replace folder has no Orion shader files. Extract shader-replace again from the complete release archive."
@@ -682,7 +686,7 @@ mod tests {
 
         #[cfg(windows)]
         let msg = apply("shaders", &cfg, temp.path()).unwrap();
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         let msg = clean_shaders(&cfg, temp.path()).unwrap();
         assert!(msg.contains("Removed 2"), "{msg}");
         assert!(

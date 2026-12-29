@@ -168,7 +168,7 @@ pub(super) fn prepare_command_for_gpu(
     )
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub(crate) fn dry_check(mut config: Config) -> Result<String> {
     config.validate()?;
     let ctx = LaunchContext::new(&mut config, Kind::Play)?;
@@ -298,6 +298,8 @@ fn build_for_adapter(
         anyhow::bail!(
             "Missing shader-replace folder. Extract the complete Linux archive or fix Settings → Advanced → Overrides → Shader replacements folder."
         );
+        #[cfg(target_os = "macos")]
+        anyhow::bail!("The engine folder has no shader-replace folder. Extract the complete orion-win64.zip there.");
         #[cfg(windows)]
         anyhow::bail!(
             "Missing 'shader-replace' folder next to orion.exe ({}). Extract the full orion-win64.zip archive (including the shader-replace folder) into one folder, not just the .exe files.",

@@ -656,7 +656,7 @@ function renderSetup(): string {
           ${passed.map(renderSetupRow).join('')}
         </details>` : ''}
       </section>
-      ${renderNetwork()}
+      ${state.boot?.platform?.runnerChoices.length ? '' : renderNetwork()}
       </div>
       <aside class="side-card">
         <h2>${tx('Need help?')}</h2>

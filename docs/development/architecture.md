@@ -5,6 +5,7 @@ Start at the observable failure. Distinguish the launcher's child process, the r
 | Concern | Start here | Check alongside it |
 | --- | --- | --- |
 | Launch and configuration | [Frontend](../../launcher/src) and [Tauri backend](../../launcher/src-tauri/src) | Child arguments and environment in process.rs, standalone CLI in apps/larp/src, persisted defaults and every translation |
+| Systems | [Platform modules](../../launcher/src-tauri/src/platform): `windows`, `linux`, `macos`, and `unix` for what the last two share | The other systems still compile, runner options, hidden features, [Linux](../../linux) and [macOS](../../macos) packaging |
 | Game startup | [Application](../../apps/larp/src) and [loader](../../crates/larp-loader/src) | Supported image checks, patch refusal and normal teardown |
 | Controls | [GameInput](../../crates/larp-hle/src/modules/gameinput.rs) and its mnk module | [Prompt inversion](../../crates/larp-game/src/prompts.rs), seat and layout, held input, focus changes, physical controllers |
 | Settings and F10 | [Game settings](../../crates/larp-game/src/settings.rs) and [F10 tabs and labels](../../crates/larp-hle/src/settings/menu/catalog.rs) | [Launcher labels](../../launcher/src/pages/settings/copy.ts), localization, defaults, serialization, live versus restart-only changes |

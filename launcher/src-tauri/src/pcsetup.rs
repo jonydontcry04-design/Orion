@@ -533,6 +533,7 @@ impl Check {
 /// Recommended console profile and texture detail for a card with
 /// `vram_gb` GB: Series S up to 10 GB, textures two levels down up to 6 GB
 /// (suggested, never forced: the Setup tab applies it on request).
+#[cfg_attr(target_os = "macos", allow(dead_code))] // a Mac with a chip from Apple has no VRAM to go by
 pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> {
     if vram_gb <= 0.0 {
         None
@@ -545,6 +546,7 @@ pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> 
     }
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 #[derive(Debug, Default)]
 pub(crate) struct Facts {
     #[cfg(windows)]
@@ -576,6 +578,7 @@ pub(crate) struct Facts {
     pub(crate) ram_gb: f64,
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn check_preset(facts: &Facts, console: &str, texture: &str) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";

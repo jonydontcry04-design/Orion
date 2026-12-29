@@ -177,7 +177,7 @@ mod tests {
     fn wrapped_setup_and_sleep_are_excluded_even_when_the_game_crashes() {
         #[cfg(windows)]
         use std::os::windows::process::ExitStatusExt;
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         use std::os::unix::process::ExitStatusExt;
 
         let temp = tempfile::tempdir().unwrap();

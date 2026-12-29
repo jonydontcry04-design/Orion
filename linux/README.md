@@ -4,6 +4,15 @@ Windows and Linux share one Tauri desktop launcher. On Linux, run the native `or
 
 You need an x86-64-v3 CPU with AVX2, a current 64-bit Vulkan driver, a supported GPU and your own game files. Check `vulkaninfo --summary` for the hardware GPU before troubleshooting Orion. A software renderer is unsuitable. The community reported gameplay on NVIDIA with GE-Proton 11-17 in [#204](https://github.com/skuza-oss/vodka/pull/204). That report covers an earlier build. Other drivers, GPUs and releases need testing.
 
+**Orion's own state:** this version was not run on Linux. The launcher was type-checked for Linux from Windows, and the packagers have tests that pass. The reports below come from upstream and from earlier builds.
+
+| Package | What it is |
+| --- | --- |
+| `orion-linux-x86_64.tar.gz` | The launcher with everything beside it, in a folder you choose. |
+| `orion-linux-amd64.deb` | For Ubuntu 22.04, Debian 12 and newer. See [Debian package](#debian-package). |
+
+There is no AppImage. Tauri's builder for it downloads helper programs without checking a hash, and one of them has no fixed version. The image would also carry its own copy of WebKitGTK, which nobody here could test.
+
 ## Desktop quick start
 
 Use a graphical Linux session with GTK 3, WebKitGTK 4.1, desktop fonts and `xdg-utils` for opening folders and links. On Ubuntu 22.04 the runtime packages include `libgtk-3-0` and `libwebkit2gtk-4.1-0`. Keep the launcher, `orion.exe`, `linux/` and `shader-replace/` together.
@@ -30,6 +39,12 @@ Use **Saves** to import existing saves, back up current progress or restore a ba
 Settings live in `$XDG_CONFIG_HOME/orion/launcher-config.json` (usually `~/.config/orion/launcher-config.json`), with launcher logs under `logs/` in the same directory. For portable settings, create `orion-portable.txt` beside the launcher before first use. **Inherit** preserves environment variables and in-game settings. Explicit graphics overrides pin the corresponding F10 settings until you switch back to **Inherit**. Blank paths use the defaults below. An exported `WINEPREFIX` applies only to the runner selected by `ORION_RUNNER` in the shell (Proton by default).
 
 **Compatibility** remains experimental. For example, [#1107](https://github.com/skuza-oss/vodka/issues/1107) reported gameplay on a Radeon RX 6700 XT with GE-Proton 11-17 on v0.7.0, along with facial animation problems and a later crash. Linux updates are manual. Extract the new package into a fresh folder, retain your configuration, prefixes, saves and cache, then repeat the setup checks. If the previous installation is still present and the launcher reports a different core, choose **Use bundled core** to select the new copy of `orion.exe`.
+
+## Debian package
+
+Compare the package with its entry in `SHA256SUMS.txt`, then install it with your package manager, for example `sudo apt install ./orion-linux-amd64.deb`. It is not signed. It adds the launcher to the applications menu, and the runner stays yours to install as in step 1 above.
+
+The system folder is read-only and the engine downloads components beside itself. The launcher therefore copies the engine to `~/.local/share/orion/engine` at the first start and after an update, and runs it from there. Components you downloaded stay. Removing the package leaves that folder, your settings and your saves.
 
 ## Terminal quick start with Proton
 
@@ -114,6 +129,8 @@ python3 -B linux/package.py /path/to/orion-win64 orion-linux-x86_64.tar.gz \
   --commit "$(git rev-parse HEAD)" --version "$version" --build-id "$BuildId"
 ```
 
-Run `python3 -B -m unittest discover -s linux/tests` for archive checks. After building the frontend, run `cargo test --locked --manifest-path launcher/src-tauri/Cargo.toml`. The Linux workflow also tests the extracted launcher under Xvfb and a private D-Bus session with a simulated runner.
+For the Debian package, run `linux/deb.py` with the same arguments and `orion-linux-amd64.deb` as the output. `scripts/build-release.ps1` does not make it.
+
+Run `python3 -B -m unittest discover -s linux/tests` for archive checks. After building the frontend, run `cargo test --locked --manifest-path launcher/src-tauri/Cargo.toml`. The Linux workflow also tests the extracted launcher and the Debian package under Xvfb and a private D-Bus session with a simulated runner.
 
 Thanks to [HadesX23](https://github.com/skuza-oss/vodka/pull/1103) for the GE-Proton selection improvements and [XiRIseven](https://github.com/skuza-oss/vodka/pull/204) for the Proton launch flow, compiler source, Opus cross-build fixes and NVIDIA testing, [LarpCity](https://github.com/larpcity/larp) for the original Linux scripts, portastorta for independent build testing and theolindqvistcode for the Wine GPU and shader investigations ([#745](https://github.com/skuza-oss/vodka/pull/745), [#746](https://github.com/skuza-oss/vodka/pull/746)).

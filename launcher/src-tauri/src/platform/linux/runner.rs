@@ -2,7 +2,7 @@ use super::{Environment, Install};
 use crate::{
     config::Config,
     process::Kind,
-    settings::{SETTINGS, Values},
+    settings::Values,
 };
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -60,39 +60,9 @@ impl Default for Options {
     }
 }
 
-pub(super) const PIN_KEYS: [&str; 5] = [
-    "frame_rate",
-    "display_mode",
-    "upscaler",
-    "upscaler_mode",
-    "frame_generation",
-];
 impl Options {
     pub(crate) fn overrides(&self) -> Result<Vec<(&'static str, String)>> {
-        self.pins
-            .iter()
-            .map(|(k, v)| {
-                ensure!(
-                    PIN_KEYS.contains(&k.as_str()),
-                    "Unknown graphics override {k}"
-                );
-                let def = SETTINGS
-                    .iter()
-                    .find(|d| d.key == k)
-                    .context("Unknown setting")?;
-                let choice = def
-                    .choices
-                    .iter()
-                    .find(|c| c.text == v)
-                    .with_context(|| format!("Invalid {k}"))?;
-                let value = if k == "upscaler_mode" {
-                    format!("{:?}", choice.value)
-                } else {
-                    v.clone()
-                };
-                Ok((def.env.context("Unsupported override")?, value))
-            })
-            .collect()
+        super::pin_overrides(&self.pins)
     }
     fn prefix(&self, env: &Environment, runner: Runner) -> Result<PathBuf> {
         let explicit = match runner {
@@ -115,27 +85,6 @@ impl Options {
             self.prefix(env, Runner::Proton)?,
             self.prefix(env, Runner::Wine)?,
         ])
-    }
-}
-
-impl Environment {
-    pub(super) fn selected_game(&self, c: &Config) -> Result<PathBuf> {
-        let env = self;
-        let opts = &c.linux;
-        let input = if opts.game_file.parent() == Some(c.paths.game_dir.as_path()) {
-            &opts.game_file
-        } else {
-            &c.paths.game_dir
-        };
-        if input.as_os_str().is_empty() {
-            let fallback = env
-                .path("LARP_GAME_EXE")
-                .or_else(|| env.path("LARP_GAME_DIR"))
-                .context("Choose the game executable or its folder")?;
-            env.game(&fallback)
-        } else {
-            env.game(input)
-        }
     }
 }
 

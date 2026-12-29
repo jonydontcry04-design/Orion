@@ -1141,7 +1141,7 @@ fn main() {
         }
         return;
     }
-    #[cfg(all(target_os = "linux", not(test)))]
+    #[cfg(all(unix, not(test)))]
     if platform::lease::monitor_requested() {
         platform::lease::monitor().expect("Monitoring the runner lease");
         return;
@@ -1153,8 +1153,8 @@ fn main() {
     }
     #[cfg(all(target_os = "linux", not(test)))]
     platform::prefer_software_webview();
-    // Keep the release identity in stripped ELF binaries under linker GC.
-    #[cfg(target_os = "linux")]
+    // Keep the release identity in stripped ELF and Mach-O binaries under linker GC.
+    #[cfg(unix)]
     std::hint::black_box(concat!(
         "ORION-SOURCE:", env!("ORION_SOURCE_COMMIT"), ":", env!("CARGO_PKG_VERSION"), ";"
     ));
@@ -1283,6 +1283,7 @@ fn release_only_reuses_an_existing_legacy_configuration() {
     assert!(use_legacy_directory(&old, false));
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))] // an application never keeps its own settings
 fn portable_directory(dir: &Path) -> bool {
     // `vodka-portable.txt` is the marker's name before the rename.
     ["launcher-config.json", "orion-portable.txt", "vodka-portable.txt"].iter().any(|name| dir.join(name).is_file())

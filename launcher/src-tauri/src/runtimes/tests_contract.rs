@@ -224,7 +224,7 @@ fn runtime_progress_payload() {
     }
 }
 
-#[cfg(target_os="linux")]
+#[cfg(unix)]
 #[test]
 fn linux_runtime_catalog_and_direct_lookup_exclude_agility(){
  assert!(lookup("agility").is_err());
@@ -242,7 +242,7 @@ fn folder_actions_resolve_only_known_components_within_the_install() {
     assert!(component_dir(root, Some("../data")).is_err());
     fs::create_dir(root.join("dlss")).unwrap();
     assert_eq!(component_dir(root, Some("dlss")).unwrap(), root.join("dlss"));
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     {
         let other = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(other.path(), root.join("fsr")).unwrap();

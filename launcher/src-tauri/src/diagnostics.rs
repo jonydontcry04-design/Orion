@@ -618,7 +618,7 @@ fn report(
                     "resolution" => Some(&opt.resolution),
                     _ => saved.as_ref().and_then(|s| s.get(key)),
                 };
-                #[cfg(target_os = "linux")]
+                #[cfg(unix)]
                 let value = config.linux.pins.get(key).or(value);
                 active.push(match value.map_or("default", String::as_str) {
                     "on" => key.to_owned(),

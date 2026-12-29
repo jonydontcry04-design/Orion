@@ -7,6 +7,9 @@ Everything here was run on one PC (Windows 11, an AMD card with 8 GB). Other car
 - **Automatic quality.** A new choice beside the quality presets picks the one for this PC from the card's memory, the display and what fits, and from the launcher's own benchmarks once there are any. New installations start on it. It says why it chose, and Undo goes back.
 - **Last settings that worked.** After a crash, the launcher offers the settings of the last game of ten minutes or more that ended well. The settings in use stay as a profile, and mods are never touched.
 - **Launcher.** A home page, a top bar, notices in one place and settings grouped by area. It hides and rests while the game runs and comes back when it ends. It starts in Mexican Spanish and asks for Resizable BAR when Windows says it is off.
+- **Shaders the AMD driver lost.** On AMD cards the compiled code lives in the driver's own cache. When that cache was emptied, ORION counted every shader as ready and the driver compiled them again during play. ORION now notices and has them compiled at the menu instead. `LARP_DRIVER_SHADERS_CHECK=0` turns it off. After Clancy 3.1.1.
+- **Add a mod from a file.** The Mods page takes a ZIP, .dll or .asi file. What it adds is turned off and never replaces a file.
+- **Frame generation advice.** F9 and F10 no longer advise frame generation below 40 real frames a second.
 - **Connection check.** Shows where a slow connection starts: the PC, the router, the provider or the server.
 - **Updates.** Only ORION's own releases are read, and only after asking. An interrupted download continues, and an update that never opens offers the version it replaced.
 - **Stability.** Late shaders share one second of waiting per frame, a particle program is never given more work than a card takes, and ray tracing builds a scene only after its parts.

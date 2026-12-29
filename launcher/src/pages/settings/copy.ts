@@ -101,6 +101,12 @@ export const settingCopy: Record<string, SettingCopy> = {
     description: 'Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.',
     impact: { GPU: 3, VRAM: 1 },
   },
+  path_tracing: {
+    label: 'Path tracing',
+    tag: 'Beta',
+    description: 'Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 600 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.',
+    impact: { GPU: 3, VRAM: 3 },
+  },
   draw_scale: {
     label: 'Draw distance',
     description:

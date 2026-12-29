@@ -164,6 +164,11 @@ fn budget() -> Option<f32> {
     }
 }
 
+/// The settings of this run before the budget lowers them: what there has to be memory for.
+fn asked() -> Control {
+    running().control().with_env(|name| std::env::var(name).ok())
+}
+
 /// The settings of this frame.
 fn control() -> Control {
     static LAST: Mutex<Option<(u32, Control)>> = Mutex::new(None);
@@ -172,7 +177,7 @@ fn control() -> Control {
     if let Some((_, control)) = last.filter(|(at, _)| *at == step) {
         return control;
     }
-    let control = profile.control().lowered(step).with_env(profile.panes(), |name| std::env::var(name).ok());
+    let control = profile.control().lowered(step).with_env(|name| std::env::var(name).ok());
     *last = Some((step, control));
     control
 }
@@ -239,7 +244,7 @@ pub(crate) fn note_upscaler(most: [u32; 2]) {
     if !enabled() {
         return;
     }
-    if let Some(room) = running().room(most) {
+    if let Some(room) = running().room(most, &asked()) {
         memory::wanted(room);
     }
 }
@@ -254,7 +259,7 @@ fn ready() -> Result<([u32; 2], &'static Own, Arc<World>), &'static str> {
     }
     let picture = picture().ok_or(state::NO_UPSCALER)?;
     let profile = running();
-    let room = profile.room(picture).ok_or(state::TOO_LARGE)?;
+    let room = profile.room(picture, &asked()).ok_or(state::TOO_LARGE)?;
     if gpu::refused() {
         return Err(state::REFUSED);
     }
@@ -400,7 +405,7 @@ fn begin(list: &HostList, p: &HostPipeline, param: u32, shifts: impl FnOnce() ->
         }
         PANES => {
             PANES_DONE.store(0, Relaxed);
-            if mirrored && GLASS.load(Relaxed) != 0 && let Some(shifts) = shifts() {
+            if mirrored && world.room.glazed && GLASS.load(Relaxed) != 0 && let Some(shifts) = shifts() {
                 bind();
                 return run(list, p, &[sized(code!("glassInputs"), [x, y, 1])]) && panes(list, &world, shifts, 0, [x, y]);
             }
@@ -655,7 +660,7 @@ fn put(list: &HostList, p: &HostPipeline) -> bool {
         CONES if whole & 4 != 0 => every(code!("wideCone")),
         PROBES if cut & 1 != 0 => vec![sized(code!("noProbes"), [64, 32, 1])],
         TILES if cut & 2 != 0 => vec![one(code!("noTiles"))],
-        PANE_TILES if whole & 4 != 0 && world.room.panes && GLASS.load(Relaxed) == 2 => vec![one(code!("noPanes"))],
+        PANE_TILES if whole & 4 != 0 && world.room.glazed && GLASS.load(Relaxed) == 2 => vec![one(code!("noPanes"))],
         PANES if PANES_DONE.swap(0, Relaxed) == list.id() => every(code!("glassPut")),
         WATERS if WATERS_DONE.swap(0, Relaxed) == list.id() => every(code!("waterPut")),
         LAMP_TILES if whole & 2 != 0 => vec![

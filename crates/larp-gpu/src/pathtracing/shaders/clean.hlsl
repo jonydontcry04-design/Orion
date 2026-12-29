@@ -120,8 +120,10 @@ void cleanKeep(uint3 id : SV_DispatchThreadID)
     uint thru = thruOf(index);
     // What is around on the same surface: a lone bright pixel is no brighter than the
     // brightest there, and what is kept has to be among what is found now.
-    float2 own = float2(lum(light), lum(glow)), most = 0.0, sum = own, sum2 = own * own, near = own, near2 = own * own;
-    float parts = 1.0, close = 1.0;
+    // (one that sent no way for its mirror has no say in that: "spared" in stages.hlsl)
+    bool mirrors = !(seen.w < 0.0);
+    float2 has = float2(1.0, mirrors ? 1.0 : 0.0), own = float2(lum(light), lum(glow)) * has, most = 0.0, sum = own, sum2 = own * own, near = own, near2 = own * own, parts = has, close = has;
+    float4 beside = 0.0;
     [loop] for (int y = -2; y <= 2; y++) [loop] for (int x = -2; x <= 2; x++)
     {
         int2 q = int2(id.xy) + int2(x, y);
@@ -131,15 +133,22 @@ void cleanKeep(uint3 id : SV_DispatchThreadID)
         float far = asfloat(f.x);
         if (!(far > 0.0) || dot(unpackNormal(f.y), n) < 0.8 || abs(dot(viewRay(uint2(q)) * far - p, n)) > 0.02 + 0.006 * z) continue;
         float4 m = unpackHalf4(world.Load2(OFF_GLOW + j * 8u));
-        float2 l = float2(lum(lightOf(j)), finite(m.rgb) ? lum(m.rgb) : 0.0);
+        has.y = m.w < 0.0 ? 0.0 : 1.0;
+        float2 l = float2(lum(lightOf(j)), finite(m.rgb) ? lum(m.rgb) : 0.0) * has;
         most = max(most, l);
-        sum += l; sum2 += l * l; parts += 1.0;
-        if (abs(x) < 2 && abs(y) < 2) { near += l; near2 += l * l; close += 1.0; }
+        sum += l; sum2 += l * l; parts += has;
+        if (abs(x) < 2 && abs(y) < 2)
+        {
+            near += l; near2 += l * l; close += has;
+            if (!mirrors && has.y > 0.0 && finite(m.rgb)) beside += m;
+        }
     }
+    if (!mirrors) { seen.w = 0.0; if (close.y > 0.0) { glow = beside.rgb / close.y; seen.w = beside.w / close.y; own.y = lum(glow); } }
+    parts = max(parts, 1.0); close = max(close, 1.0);
     float2 mean = sum / parts, stray = sqrt(max(sum2 / parts - mean * mean, 0.0));
     // How bright a pixel may be by what is around; by what it was before too, below: where
     // light comes seldom but strong, to cut all of it off would make the picture darker.
-    float2 bound = parts > 4.0 ? max(most, 4.0 * mean) : 1e20;
+    float2 bound = select(parts > 4.0, max(most, 4.0 * mean), 1e20);
     if (rough <= 0.08) bound.y = 1e20;
     float many = 0.0, mirrored = 0.0;
     float2 square = pow(min(own, bound), 2.0);
@@ -164,7 +173,7 @@ void cleanKeep(uint3 id : SV_DispatchThreadID)
             float longest = clamp(asfloat(world.Load(996)), 4.0, KEEP_LIGHT);
             many = min(o.many, longest - 1.0);
             float3 kept = o.light * power;
-            float l = lum(kept), room = roomOf(l, o.square.x * power * power, stray.x, mean.x, parts, many), to = clamp(l, mean.x - room, mean.x + room);
+            float l = lum(kept), room = roomOf(l, o.square.x * power * power, stray.x, mean.x, parts.x, many), to = clamp(l, mean.x - room, mean.x + room);
             // Light that changed: less of what was before counts.
             if (l > 0.0 && to != l) { many *= saturate(1.0 - 0.5 * abs(l - to) / max(max(l, to), 1e-20)); kept *= to / l; }
             float part = 1.0 / (many + 1.0);
@@ -187,8 +196,8 @@ void cleanKeep(uint3 id : SV_DispatchThreadID)
             mirrored = min(r.mirrored, longest - 1.0);
             float3 kept = r.glow * power;
             float2 mean_ = near / close;
-            float tight = rough < 0.25 ? sqrt(max(near2.y / close - mean_.y * mean_.y, 0.0)) : stray.y, middle = rough < 0.25 ? mean_.y : mean.y;
-            float l = lum(kept), room = roomOf(l, r.square.y * power * power, tight, middle, rough < 0.25 ? close : parts, mirrored), to = clamp(l, middle - room, middle + room);
+            float tight = rough < 0.25 ? sqrt(max(near2.y / close.y - mean_.y * mean_.y, 0.0)) : stray.y, middle = rough < 0.25 ? mean_.y : mean.y;
+            float l = lum(kept), room = roomOf(l, r.square.y * power * power, tight, middle, rough < 0.25 ? close.y : parts.y, mirrored), to = clamp(l, middle - room, middle + room);
             if (l > 0.0 && to != l) { mirrored *= saturate(1.0 - 0.5 * abs(l - to) / max(max(l, to), 1e-20)); kept *= to / l; }
             float part = 1.0 / (mirrored + 1.0);
             bound.y = max(bound.y, 10.0 * lum(kept));

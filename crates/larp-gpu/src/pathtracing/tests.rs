@@ -23,7 +23,6 @@ fn the_choices_are_told_apart_by_what_they_trace() {
         let (a, b) = (work(pair[0]), work(pair[1]));
         assert!(a.0 <= b.0 && a.1 < b.1 && a.2 <= b.2 && a.3 < b.3 && a.4 < b.4 && a.5 <= b.5, "{pair:?}: {a:?} {b:?}");
     }
-    assert!(!Profile::Lite.panes() && Profile::Balanced.panes());
     assert!(Profile::ALL[1..].iter().all(|p| p.control().bounces >= 2), "path tracing bounces");
 }
 
@@ -42,7 +41,7 @@ fn the_variable_wins_and_a_wrong_one_does_not_count() {
 #[test]
 fn no_profile_traces_glass_while_that_loses_the_card() {
     for profile in Profile::ALL {
-        assert_eq!(profile.control().with_env(true, |_| None).glass, 0, "{profile:?}");
+        assert_eq!(profile.control().with_env(|_| None).glass, 0, "{profile:?}");
     }
     assert!(Profile::Balanced.control().water != 0, "water is another program, and runs");
 }
@@ -56,10 +55,9 @@ fn the_variables_for_tests_change_what_they_name() {
         _ => None,
     };
     let start = Profile::High.control();
-    let c = start.with_env(true, read);
+    let c = start.with_env(read);
     assert_eq!((c.split, c.bounces, c.glass, c.sun, c.reach, c.spread), (0.5, 8, 2, 0.0, start.reach, 0));
-    assert_eq!(start.with_env(false, read).glass, 0, "no memory for glass, no passes over it");
-    assert_eq!(start.with_env(true, |_| None), start);
+    assert_eq!(start.with_env(|_| None), start);
     // Beside the title's own picture all of its light is needed.
     assert_eq!(cut_of(&c, whole_of(&c)), 0);
     assert_eq!(cut_of(&start, whole_of(&start)), 3);
@@ -146,6 +144,7 @@ impl Layout {
             }
         }
         for (name, value) in [("PIXELS", u64::from(room.pixels)), ("CELLS", 1 << room.cells_log2), ("PANES", if room.panes { room.pixels.into() } else { 0 }),
+            ("GLAZED", if room.word() & 128 != 0 { room.pixels.into() } else { 0 }),
             ("RAYS", u64::from(room.pixels) * if room.word() & 64 != 0 { 4 } else { 2 })] {
             names.insert(name.to_owned(), (Vec::new(), value.to_string()));
         }
@@ -231,44 +230,45 @@ fn tokens(text: &str) -> Vec<String> {
 fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
     let sizes = [[640, 360], [1280, 720], [1707, 960], [1920, 1080], [2560, 1440]];
     for (size, profile) in sizes.into_iter().flat_map(|s| Profile::ALL[1..].iter().map(move |p| (s, *p))) {
-        let room = profile.room(size).unwrap();
-        assert!(size[0].next_multiple_of(8) * size[1].next_multiple_of(8) <= room.pixels);
-        let l = Layout::read(room);
-        let tiles = u64::from(size[0].div_ceil(8)) * u64::from(size[1].div_ceil(8));
-        assert!(tiles <= l.at("PIXELS / 64"));
-        let areas = [
-            ("OFF_FG", "PIXELS * 16"), ("OFF_LIGHT", "PIXELS * 8"), ("OFF_GLOW", "PIXELS * 8"), ("OFF_THRU", "PIXELS * 4"), ("OFF_SUN", "PIXELS * 4"),
-            ("OFF_LEAF", "PIXELS / 16"), ("OFF_GONE", "4096"), ("OFF_CLOUD", "CLOUD_N * CLOUD_N * 8"), ("OFF_FINE", "FINE_N * FINE_N * 8"),
-            ("OFF_CLIP", "256 * 256"), ("OFF_FOG", "64 + FOG_CELLS * 16"), ("OFF_GRID", "48 * 48 * 12 * 32"), ("OFF_SLOT", "1088"),
-            ("OFF_PATHS", "PIXELS * 32"), ("OFF_ENDS", "PIXELS * 8"), ("OFF_HELD", "PIXELS * 16"), ("OFF_CACHE", "256"), ("OFF_KEY", "CELLS * 4"),
-            ("OFF_ASKED", "CELLS * 4"), ("OFF_PLACE", "CELLS * 16"), ("OFF_LIT", "CELLS * 32"), ("OFF_TODO", "TODO_MAX * 4"), ("OFF_RAYS", "64 + RAYS * 16"),
-            ("OFF_STUFF", "PIXELS * 4"), ("OFF_HINT", "HINTS * 16"), ("OFF_HINT_WAY", "HINTS * 512"), ("OFF_HINT_NEW", "HINTS * 512"),
-            ("OFF_HINTED", "PIXELS * 4"), ("OFF_HINT_CUT", "HINTS * 32"), ("OFF_SEEN", "256 + PIXELS / 64 * 256"), ("OFF_EVEN", "PIXELS / 64 * 48"),
-            ("OFF_READY", "17664"), ("OFF_SHORE", "131072"), ("OFF_SHORE_WIDE", "2048"), ("OFF_GLASS", "256 + PANES * 36"), ("OFF_FIT", "PIXELS / 64 * 8"),
-            ("OFF_NAME", "4096"), ("OFF_RISE", "16 + PIXELS / 64 * 16"), ("OFF_WATER", "256 + PANES * 16"), ("OFF_FROM", "TODO_MAX * 16"),
-            ("OFF_FIRST", "TODO_MAX * 8"), ("OFF_CLEAN", "256"), ("OFF_PAST", "PIXELS * 56"), ("OFF_MOVED", "PIXELS * 8"), ("OFF_SHONE", "PIXELS * 8"), ("OFF_TINT", "PIXELS * 4 + 524288"),
-            ("OFF_HUE", "CELLS * 8"), ("OFF_END", "0"),
-        ];
-        let mut end = 65536;
-        for (name, length) in areas {
-            let at = l.at(name);
-            assert!(at >= end && at.is_multiple_of(4), "{name} at {at} begins before {end} ({room:?})");
-            end = at + l.at(length);
-        }
-        assert_eq!(l.at("OFF_END"), room.bytes(), "{room:?}");
-        assert_eq!((l.at("OFF_TINT"), l.at("OFF_HUE") - l.at("OFF_TINT")), (room.tints(), room.tint_bytes()));
-        assert!(room.tints().is_multiple_of(512), "where a copy may begin");
-        assert!(room.bytes() < 1 << 32, "a shader's address has 32 bits");
-        // The last of each kind lies in its own area.
-        for (last, bytes, end) in [
-            ("pathAt(PIXELS - 1, 1)", 16, "OFF_ENDS"), ("endAt(PIXELS - 1, 1)", 4, "OFF_HELD"), ("heldAt(PIXELS - 1, 1)", 8, "OFF_CACHE"),
-            ("rayAt(RAYS - 1)", 8, "foundAt(0)"), ("foundAt(RAYS - 1)", 8, "OFF_STUFF"), ("stuffAt(PIXELS - 1)", 4, "OFF_HINT"),
-            ("cleanAt(PIXELS - 1, 1)", 16, "OFF_STUFF"), ("pastLight(PIXELS - 1, 1)", 8, "pastGlow(0, 0)"), ("pastGlow(PIXELS - 1, 1)", 8, "pastThru(0, 0)"),
-            ("pastThru(PIXELS - 1, 1)", 4, "pastSquare(0, 0)"), ("pastSquare(PIXELS - 1, 1)", 4, "pastFace(0, 0)"), ("pastFace(PIXELS - 1, 1)", 4, "OFF_MOVED"),
-            ("thruAt(PIXELS - 1, 1)", 4, "OFF_SHONE"), ("shoneAt(PIXELS - 1, 1)", 4, "OFF_TINT"),
-            ("hueAt(CELLS - 1)", 8, "OFF_END"),
-        ] {
-            assert!(l.at(last) + bytes <= l.at(end), "{last} runs into {end}");
+        // (with glass, and without)
+        for room in [0, 1].map(|glass| profile.room(size, &Control { glass, ..profile.control() }).unwrap()) {
+            assert!(size[0].next_multiple_of(8) * size[1].next_multiple_of(8) <= room.pixels);
+            let l = Layout::read(room);
+            let tiles = u64::from(size[0].div_ceil(8)) * u64::from(size[1].div_ceil(8));
+            assert!(tiles <= l.at("PIXELS / 64"));
+            let areas = [
+                ("OFF_FG", "PIXELS * 16"), ("OFF_LIGHT", "PIXELS * 8"), ("OFF_GLOW", "PIXELS * 8"), ("OFF_THRU", "PIXELS * 4"), ("OFF_SUN", "PIXELS * 4"),
+                ("OFF_LEAF", "PIXELS / 16"), ("OFF_GONE", "4096"), ("OFF_CLOUD", "CLOUD_N * CLOUD_N * 8"), ("OFF_FINE", "FINE_N * FINE_N * 8"),
+                ("OFF_CLIP", "256 * 256"), ("OFF_FOG", "64 + FOG_CELLS * 16"), ("OFF_GRID", "48 * 48 * 12 * 32"), ("OFF_SLOT", "1088"),
+                ("OFF_PATHS", "PIXELS * 32"), ("OFF_ENDS", "PIXELS * 8"), ("OFF_HELD", "PIXELS * 16"), ("OFF_CACHE", "256"), ("OFF_KEY", "CELLS * 4"),
+                ("OFF_ASKED", "CELLS * 4"), ("OFF_PLACE", "CELLS * 16"), ("OFF_LIT", "CELLS * 32"), ("OFF_TODO", "TODO_MAX * 4"), ("OFF_RAYS", "64 + RAYS * 16"),
+                ("OFF_STUFF", "PIXELS * 4"), ("OFF_HINT", "HINTS * 16"), ("OFF_HINT_WAY", "HINTS * 512"), ("OFF_HINT_NEW", "HINTS * 512"),
+                ("OFF_HINTED", "PIXELS * 4"), ("OFF_HINT_CUT", "HINTS * 32"), ("OFF_SEEN", "256 + PIXELS / 64 * 256"), ("OFF_EVEN", "PIXELS / 64 * 48"),
+                ("OFF_READY", "17664"), ("OFF_SHORE", "131072"), ("OFF_SHORE_WIDE", "2048"), ("OFF_GLASS", "256 + PANES * 12 + GLAZED * 24"), ("OFF_FIT", "PIXELS / 64 * 8"),
+                ("OFF_NAME", "4096"), ("OFF_RISE", "16 + PIXELS / 64 * 16"), ("OFF_WATER", "256 + PANES * 16"), ("OFF_FROM", "TODO_MAX * 16"),
+                ("OFF_FIRST", "TODO_MAX * 8"), ("OFF_CLEAN", "256"), ("OFF_PAST", "PIXELS * 56"), ("OFF_MOVED", "PIXELS * 8"), ("OFF_SHONE", "PIXELS * 8"), ("OFF_TINT", "PIXELS * 4 + 524288"),
+                ("OFF_END", "0"),
+            ];
+            let mut end = 65536;
+            for (name, length) in areas {
+                let at = l.at(name);
+                assert!(at >= end && at.is_multiple_of(4), "{name} at {at} begins before {end} ({room:?})");
+                end = at + l.at(length);
+            }
+            assert_eq!(l.at("OFF_END"), room.bytes(), "{room:?}");
+            assert_eq!((l.at("OFF_TINT"), l.at("OFF_END") - l.at("OFF_TINT")), (room.tints(), room.tint_bytes()));
+            assert!(room.tints().is_multiple_of(512), "where a copy may begin");
+            assert!(room.bytes() < 1 << 32, "a shader's address has 32 bits");
+            // The last of each kind lies in its own area.
+            for (last, bytes, end) in [
+                ("pathAt(PIXELS - 1, 1)", 16, "OFF_ENDS"), ("endAt(PIXELS - 1, 1)", 4, "OFF_HELD"), ("heldAt(PIXELS - 1, 1)", 8, "OFF_CACHE"),
+                ("rayAt(RAYS - 1)", 8, "foundAt(0)"), ("foundAt(RAYS - 1)", 8, "OFF_STUFF"), ("stuffAt(PIXELS - 1)", 4, "OFF_HINT"),
+                ("cleanAt(PIXELS - 1, 1)", 16, "OFF_STUFF"), ("pastLight(PIXELS - 1, 1)", 8, "pastGlow(0, 0)"), ("pastGlow(PIXELS - 1, 1)", 8, "pastThru(0, 0)"),
+                ("pastThru(PIXELS - 1, 1)", 4, "pastSquare(0, 0)"), ("pastSquare(PIXELS - 1, 1)", 4, "pastFace(0, 0)"), ("pastFace(PIXELS - 1, 1)", 4, "OFF_MOVED"),
+                ("thruAt(PIXELS - 1, 1)", 4, "OFF_SHONE"), ("shoneAt(PIXELS - 1, 1)", 4, "OFF_TINT"),
+            ] {
+                assert!(l.at(last) + bytes <= l.at(end), "{last} runs into {end}");
+            }
         }
     }
     let l = Layout::read(Room::of([1280, 720], 18, false, false).unwrap());
@@ -386,9 +386,9 @@ fn the_lobes_sum_to_what_their_fits_say() {
 /// The target with the colours is known by the formats beside it, and by the picture's size.
 #[test]
 fn the_colours_are_copied_as_long_as_there_is_room() {
-    let room = Profile::Lite.room([1920, 1080]).unwrap();
+    let room = Profile::Lite.room([1920, 1080], &Profile::Lite.control()).unwrap();
     assert_eq!(drawn::pitch([1920, 1080], room), Some(7680));
-    assert_eq!(drawn::pitch([1706, 960], Profile::Lite.room([1706, 960]).unwrap()), Some(6912));
+    assert_eq!(drawn::pitch([1706, 960], Profile::Lite.room([1706, 960], &Profile::Lite.control()).unwrap()), Some(6912));
     assert_eq!(drawn::word(6912), 27 << 8);
     assert_eq!(drawn::pitch([3840, 2160], room), None, "larger than the memory made for it");
     assert_eq!(drawn::pitch([0, 1080], room), None);
@@ -398,7 +398,7 @@ fn the_colours_are_copied_as_long_as_there_is_room() {
 
 #[test]
 fn memory_goes_by_the_picture() {
-    let mb = |size, profile: Profile| profile.room(size).unwrap().bytes() >> 20;
+    let mb = |size, profile: Profile| profile.room(size, &profile.control()).unwrap().bytes() >> 20;
     for profile in &Profile::ALL[1..] {
         eprintln!("{}: {} MB at 1280 x 720, {} MB at 1920 x 1080", profile.name(), mb([1280, 720], *profile), mb([1920, 1080], *profile));
     }
@@ -1006,8 +1006,9 @@ impl Stage {
     fn mirrored(&mut self, size: [u32; 2], wet: bool, noted: (u32, Option<u32>)) -> Vec<Option<([f32; 3], f32)>> {
         let [w, h] = size;
         let profile = Profile::Ultra;
-        let (room, control) = (profile.room(size).unwrap(), Control { glass: 1, ..profile.control() });
-        assert!(room.panes && control.water != 0);
+        let control = Control { glass: 1, ..profile.control() };
+        let room = profile.room(size, &control).unwrap();
+        assert!(room.panes && room.glazed && control.water != 0);
         let host = crate::host::host().unwrap();
         let world = host.uav_buffer(crate::hostmem::Pool::RayTracing, room.bytes()).expect("memory on the card");
         memory::begin(host, &world, room).unwrap();
@@ -1045,7 +1046,7 @@ impl Stage {
         about[8..24].copy_from_slice(&camera);
         about[24..40].copy_from_slice(&camera);
         about[40..42].copy_from_slice(&[f(-NEAR), f(-1.0)]);
-        let (area, inputs) = if wet { ("OFF_WATER", "OFF_WATER + 256") } else { ("OFF_GLASS", "OFF_GLASS + 256 + PIXELS * 4") };
+        let (area, inputs) = if wet { ("OFF_WATER", "OFF_WATER + 256") } else { ("OFF_GLASS", "OFF_GLASS + 256 + PIXELS * 12") };
         self.bench.write(&world, &[
             (0, &head), (128, &camera), (224, &camera), (1024, &sky[..32 * 32 * 2]), (layout.at("OFF_FINE"), &sky), (layout.at("OFF_FG"), &faces),
             (776, &[noted.1.unwrap_or(0), 0, 1]), (layout.at("OFF_SILH + 16"), &[if noted.1.is_some() { TICK } else { 0 }]),
@@ -1063,7 +1064,7 @@ impl Stage {
             unsafe { own.panes(l, wet, &words, groups(size), mark) };
         });
         eprintln!("{took:?} {noted:?}");
-        let raw = self.bench.read(&world, layout.at("OFF_GLASS + 256 + PIXELS * 12"), (w * h * 2) as usize);
+        let raw = self.bench.read(&world, layout.at("OFF_GLASS + 256 + PIXELS * 4"), (w * h * 2) as usize);
         raw.chunks_exact(2).map(|v| (v[0] != u32::MAX).then(|| {
             let step = ((v[0] >> 27) as f32 - 24.0).exp2();
             let away = if wet { real(v[1] & 0xffff) } else { f32::from_bits(v[1]) };
@@ -1319,8 +1320,8 @@ fn a_frame_on_the_card() {
         });
         let mut rays_before = 0;
         for profile in &Profile::ALL[1..] {
-            let room = profile.room(size).unwrap();
             let control = tuned(profile.control());
+            let room = profile.room(size, &control).unwrap();
             let (raw, clean, spent, rays, fastest) = stage.frames(size, room, &control, Look { drawn: true, turns: &[(0.0, 32)], ..known });
             let total: f64 = spent.iter().map(|(_, ms)| ms).sum();
             let groups: Vec<String> = spent.iter().filter(|(_, ms)| *ms >= 0.05).map(|(name, ms)| format!("{name} {ms:.2}")).collect();
@@ -1372,7 +1373,7 @@ fn the_colours_of_a_town_come_from_the_picture() {
     let still = Room::of(SIZE, 18, false, false).unwrap();
     let truth = [0.0, TURN].map(|turn| stage.frames(SIZE, still, &long, Look { known: true, drawn: false, turns: &[(turn, 96)], skies: &[] }).0);
     for profile in &Profile::ALL[1..] {
-        let (room, control) = (profile.room(SIZE).unwrap(), profile.control());
+        let (room, control) = (profile.room(SIZE, &profile.control()).unwrap(), profile.control());
         let mut error = |what: &str, known, drawn, turns: &[(f32, u32)]| {
             let light = stage.frames(SIZE, room, &control, Look { known, drawn, turns, skies: &[] }).1.expect("denoised");
             picture_of(&format!("colours-{}-{what}", profile.name()), SIZE, &light);
@@ -1444,14 +1445,13 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
         place: [f32; 3],
         faces: [f32; 3],
         wide: f32,
-        make: bool,
     }
     // Of a place on the wall by the pixel that shows it.
     let on = |x: f32, y: f32| Ask {
-        place: [(x / w as f32 * 2.0 - 1.0) * WALL, WALL, (1.0 - y / h as f32 * 2.0) * tall_ * WALL], faces: [0.0, -1.0, 0.0], wide: 0.3, make: false,
+        place: [(x / w as f32 * 2.0 - 1.0) * WALL, WALL, (1.0 - y / h as f32 * 2.0) * tall_ * WALL], faces: [0.0, -1.0, 0.0], wide: 0.3,
     };
-    // The colour, how sure the picture is and how sure the cell.
-    let mut ask = |tick: u32, picture: bool, early: Option<f32>, asks: &[Ask]| -> Vec<([f32; 3], f32, f32)> {
+    // The colour, and how sure the picture is.
+    let mut ask = |tick: u32, picture: bool, early: Option<f32>, asks: &[Ask]| -> Vec<([f32; 3], f32)> {
         let head = [tick, 0x5054_3237, room.pixels, room.word(), w, h, 0, f(1.0), 3, 0, tick, 0];
         let glass = camera(early.unwrap_or(0.0));
         bench.write(&world, &[(0, &head), (128, &camera(0.0)), (224, &camera(0.0)), (at("OFF_GLASS") + 32, &glass)]);
@@ -1459,7 +1459,7 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
             let mut v = [0u32; 16];
             v[..3].copy_from_slice(&a.place.map(f));
             v[4..7].copy_from_slice(&a.faces.map(f));
-            (v[7], v[8]) = (f(a.wide), u32::from(a.make));
+            v[7] = f(a.wide);
             v
         }).collect();
         bench.write(&asked, &[(0, &words_)]);
@@ -1479,16 +1479,16 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
         });
         bench.read(&asked, 0, asks.len() * 16).chunks_exact(16).map(|v| {
             let r = |i: usize| f32::from_bits(v[i]);
-            ([r(8), r(9), r(10)], r(11), r(12))
+            ([r(8), r(9), r(10)], r(11))
         }).collect()
     };
     let near = |a: [f32; 3], b: [f32; 3], by: f32| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= by);
 
-    // Taken: what the picture shows, whichever of the two colours; both on their edge.
+    // Taken: what the picture shows, whichever of the two colours; one of them on their edge.
     let said = ask(2, true, None, &[on(80.5, 90.5), on(240.5, 90.5), on(160.0, 90.5), on(50.5, 10.5), on(150.5, 10.5)]);
     assert!(near(said[0].0, RED, 0.01) && said[0].1 > 0.99, "{:?}", said[0]);
     assert!(near(said[1].0, GREEN, 0.01) && said[1].1 > 0.99, "{:?}", said[1]);
-    assert!(near(said[2].0, [0.35, 0.3, 0.1], 0.02), "{:?}", said[2]);
+    assert!((near(said[2].0, RED, 0.01) || near(said[2].0, GREEN, 0.01)) && said[2].1 > 0.99, "{:?}", said[2]);
     // No surface takes all the light away, and none sends all of it on.
     assert_eq!((said[3].0, said[4].0), ([0.02; 3], [0.9; 3]));
 
@@ -1523,19 +1523,6 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
     let moved = Ask { place: [base.place[0] - went, base.place[1], base.place[2]], ..base };
     assert!(near(ask(2, true, Some(went), &[moved])[0].0, RED, 0.01));
 
-    // What was seen is remembered where the picture shows it no more, but not in a fine mirror,
-    // and not for ever.
-    let asks: Vec<Ask> = (0..64).map(|i| Ask { make: true, ..on(60.5 + (i % 8) as f32 * 4.0, 60.5 + (i / 8) as f32 * 4.0) }).collect();
-    assert!(ask(2, false, None, &asks).iter().all(|said| said.2 == 0.0), "nothing seen, nothing known");
-    (3..67).for_each(|tick| _ = ask(tick, true, None, &asks));
-    let kept = ask(67, false, None, &asks);
-    assert!(kept.iter().all(|said| said.2 > 0.5), "each cell saw it: {:?}", kept.iter().map(|said| said.2).fold(1.0, f32::min));
-    let far = |c: [f32; 3]| (c[0] - RED[0]).abs();
-    assert!(kept.iter().all(|said| far(said.0) < 0.5 * far(GREY)), "{:?}", kept[0]);
-    let narrow: Vec<Ask> = asks.iter().map(|a| Ask { wide: 0.002, make: false, ..*a }).collect();
-    assert!(ask(67, false, None, &narrow).iter().all(|said| near(said.0, GREY, 1e-4)));
-    let late = ask(67 + 36_000, false, None, &asks);
-    assert!(late.iter().all(|said| said.2 < 0.01 && near(said.0, GREY, 0.01)), "{:?}", late[0]);
     let said = debug_messages();
     assert!(said.is_empty(), "{said:#?}");
 }
@@ -1600,7 +1587,7 @@ fn the_light_of_the_day_does_not_stay_at_night() {
     let mut late = false;
     let mean = |light: &[[f32; 3]]| light.iter().map(|c| f64::from(luminance(*c))).sum::<f64>() / light.len() as f64;
     for profile in &Profile::ALL[1..] {
-        let (room, control) = (profile.room(SIZE).unwrap(), profile.control());
+        let (room, control) = (profile.room(SIZE, &profile.control()).unwrap(), profile.control());
         let control = tuned(control);
         for frames in [15, 30, 60, 240] {
             // (the eye is not there yet: as bright as the exposure makes it)

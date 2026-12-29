@@ -36,14 +36,10 @@ impl Profile {
         if self == Self::Lite { 18 } else { 19 }
     }
 
-    /// Whether glass and water in front of the picture have rays, and memory, of their own.
-    /// Without them the title's own reflections stay there.
-    pub(super) fn panes(self) -> bool {
-        self != Self::Lite
-    }
-
-    pub(super) fn room(self, picture: [u32; 2]) -> Option<super::memory::Room> {
-        super::memory::Room::of(picture, self.cells_log2(), self.panes(), self.control().samples > 1)
+    /// The memory this choice needs, and no more: glass, water and a second path for each pixel
+    /// have theirs only where `control` asks for them.
+    pub(super) fn room(self, picture: [u32; 2], control: &Control) -> Option<super::memory::Room> {
+        super::memory::Room::of(picture, self.cells_log2(), control.water != 0, control.samples > 1).map(|r| r.glazed(control.glass != 0))
     }
 
     /// What our passes may take of the card each frame, in milliseconds, before they do with
@@ -258,8 +254,8 @@ impl Control {
         Some(())
     }
 
-    /// As the variables of this start change it. `room`: whether glass and water have memory.
-    pub(super) fn with_env(mut self, room: bool, read: impl Fn(&str) -> Option<String>) -> Self {
+    /// As the variables of this start change it.
+    pub(super) fn with_env(mut self, read: impl Fn(&str) -> Option<String>) -> Self {
         if let Some(split) = read("LARP_PT_SPLIT_X").and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()) {
             self.split = split.clamp(0.0, 1.0);
         }
@@ -268,10 +264,6 @@ impl Control {
         }
         if let Some(text) = read("LARP_PT_TUNE") {
             self.read(&text);
-        }
-        if !room {
-            self.glass = 0;
-            self.water = 0;
         }
         self
     }

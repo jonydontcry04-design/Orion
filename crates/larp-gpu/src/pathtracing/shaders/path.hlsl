@@ -294,7 +294,7 @@ float3 varnish(Hit h, float3 d)
     if (q.kind == 0u) return light + f * (rough < 0.35 ? skyFine(r) : skyLight(r));
     uint level;
     float foot = 0.01 + (0.05 + 0.5 * alpha) * q.t, size = cellSize(length(q.position), level);
-    float3 b = baseColour(q, foot, size, level);
+    float3 b = baseColour(q, foot);
     Lit c = lightOn(q.position, q.normal, size, level);
     if (c.known) light += f * b * INV_PI * c.all;
     return light;
@@ -315,7 +315,7 @@ bool meet(Hit h, float3 d, uint b, float spread, inout float3 through, inout flo
 {
     uint level;
     float foot = (FIRST(b) && spread < 0.1 ? 0.0015 : 0.004) + (FIRST(b) ? spread : 0.15) * h.t, size = cellSize(length(h.position), level);
-    float3 a = baseColour(h, foot, size, level);
+    float3 a = baseColour(h, foot);
     if (gCoat && FIRST(b) && spread < 0.1) light += through * varnish(h, d);
     // A wide way that went farther than a cell is large takes all the light
     // the cache has there. In corners, and where a mirror shows more than

@@ -29,7 +29,7 @@ void waterPut(uint3 id : SV_DispatchThreadID)
     // The glass goes over what the rays found (they share its place) before
     // rr/convert.rs asks for the shadows: those move to the last frame's half,
     // which nothing reads any more.
-    uint2 raw = world.Load2(OFF_GLASS + 256u + PIXELS * 12u + index * 8u);
+    uint2 raw = world.Load2(OFF_GLASS + 256u + PIXELS * 4u + index * 8u);
     world.Store(G(256) + ((side ^ 1u) * PIXELS + index) * 8u, raw.x == 0xffffffffu ? 0u : raw.y);
     uint2 v = world.Load2(G(256) + (side * PIXELS + index) * 8u);
     if (v.y >> 26 == 0u) return;
@@ -111,7 +111,7 @@ void glassInputs(uint3 id : SV_DispatchThreadID)
     if (all(id.xy == 0u)) newFrame(size, its);
     if (any(id.xy >= size)) return;
     float2 v = layer.Load(int3((float2(id.xy) + 0.5) / float2(size) * float2(its), 0)).xy;
-    world.Store2(G(256) + PIXELS * 4u + (id.y * size.x + id.x) * 8u, asuint(v));
+    world.Store2(G(256) + PIXELS * 12u + (id.y * size.x + id.x) * 8u, asuint(v));
 }
 #endif
 void newFrame(uint2 size, uint2 its)

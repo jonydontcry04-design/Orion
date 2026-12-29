@@ -134,6 +134,7 @@ uint heldAt(uint index, uint side) { return OFF_HELD + (side * PIXELS + index) *
 bool anotherDay() { return world.Load(OFF_CACHE + 76u) == world.Load(0u); }
 #define CELLS (1u << (gRoom & 31u))
 #define PANES ((gRoom & 32u) ? PIXELS : 0u)
+#define GLAZED ((gRoom & 128u) ? PIXELS : 0u)
 #define OFF_KEY (OFF_CACHE + 256u)
 #define OFF_ASKED (OFF_KEY + CELLS * 4u)
 #define OFF_PLACE (OFF_ASKED + CELLS * 4u)
@@ -205,13 +206,14 @@ uint wideTag(int2 c) { return uint((c.x >> 4) & 15) | uint((c.y >> 4) & 15) << 4
 // Glass in front of the picture (pane.hlsl, glass.hlsl): 256 bytes about the
 // title's picture of it (0 frames counted; 16 its size; 32 and 96 the camera of
 // this frame and the last; 160 for its depth; 176 how many pixels; 192 how far
-// the camera went, valid), a row of those pixels, then for each pixel 8 bytes of
-// what the title has there, 8 of what this frame found and twice 8 that is kept.
+// the camera went, valid), a row of those pixels, 8 bytes for each of what this frame
+// found (both serve the water too), then, only where glass has rays (GLAZED), 8 of what
+// the title has there and twice 8 that is kept.
 #define OFF_GLASS (OFF_SHORE + 133120u)
 // Which lamps each 8 x 8 tile leaves to the title, 8 bytes: up to eight of ours by
 // their place in our list, 255 for none. A bulb's own glass is lit from inside, by
 // the lamp in it, and only the title's shading does that ("choose", "lampsTaken").
-#define OFF_FIT (OFF_GLASS + 256u + PANES * 36u)
+#define OFF_FIT (OFF_GLASS + 256u + PANES * 12u + GLAZED * 24u)
 uint fitAt(uint2 tile, uint width) { return OFF_FIT + (tile.y * ((width + 7u) >> 3) + tile.x) * 8u; }
 // Which of ours each lamp of the title's own list is, 1024 x 4 bytes.
 #define OFF_NAME (OFF_FIT + PIXELS / 8u + 8192u)
@@ -253,10 +255,7 @@ uint shoneAt(uint i, uint side) { return OFF_SHONE + (side * PIXELS + i) * 4u; }
 // first, as screens take them; each row as long as a copy wants it ("scenes" of trace.hlsl), for
 // which there is half a megabyte more.
 #define OFF_TINT ((OFF_SHONE + PIXELS * 8u + 511u) / 512u * 512u)
-// The colour each cell of the light cache remembers, 8 bytes (base.hlsli).
-#define OFF_HUE (OFF_TINT + PIXELS * 4u + 524288u)
-uint hueAt(uint cell) { return OFF_HUE + cell * 8u; }
-#define OFF_END (OFF_HUE + CELLS * 8u)
+#define OFF_END (OFF_TINT + PIXELS * 4u + 524288u)
 // The scratch of the filter, twice 16 bytes a pixel: light, mirrored light, each with how
 // much it still strays. In the place of the rays, which nothing reads after the gather.
 uint cleanAt(uint i, uint half_) { return OFF_RAYS + 64u + (half_ * PIXELS + i) * 16u; }

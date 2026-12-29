@@ -20,7 +20,9 @@ pub(super) const MOST: u32 = 1 << 23;
 pub(super) struct Room {
     pub(super) pixels: u32,
     pub(super) cells_log2: u32,
+    /// Whether water, or glass, in front of the picture has rays of ours; and whether glass has.
     pub(super) panes: bool,
+    pub(super) glazed: bool,
     /// Whether a pixel sends two ways of each kind: twice the rays.
     pub(super) twice: bool,
 }
@@ -34,12 +36,17 @@ impl Room {
     pub(super) fn of([width, height]: [u32; 2], cells_log2: u32, panes: bool, twice: bool) -> Option<Room> {
         let tiles = u64::from(width.div_ceil(8)) * u64::from(height.div_ceil(8));
         let pixels = u32::try_from((tiles * 64).next_multiple_of(1024)).ok()?.max(LEAST);
-        (width != 0 && height != 0 && pixels < MOST).then_some(Room { pixels, cells_log2, panes, twice })
+        (width != 0 && height != 0 && pixels < MOST).then_some(Room { pixels, cells_log2, panes, glazed: false, twice })
+    }
+
+    /// The same with room for what glass mirrors.
+    pub(super) fn glazed(self, glazed: bool) -> Room {
+        Room { panes: self.panes || glazed, glazed, ..self }
     }
 
     /// The second word a shader reads its room from (`gRoom`).
     pub(super) fn word(self) -> u32 {
-        self.cells_log2 | u32::from(self.panes) << 5 | u32::from(self.twice) << 6
+        self.cells_log2 | u32::from(self.panes) << 5 | u32::from(self.twice) << 6 | u32::from(self.glazed) << 7
     }
 
     /// In how many goes the rays run: one for each pixel at a time.
@@ -50,13 +57,13 @@ impl Room {
     /// Where the title's own base colours are copied to: `OFF_TINT` of `shared.hlsli`.
     pub(super) fn tints(self) -> u64 {
         let p = u64::from(self.pixels);
-        let glazed = if self.panes { p } else { 0 };
+        let part = |there: bool| if there { p } else { 0 };
         let light = 65536 + p * 40 + p / 16 + SMALL + p * 56;
         let cache = 256 + (1u64 << self.cells_log2) * 56 + TODO * 4;
         let rays = 64 + p * 16 * u64::from(self.parts()) + p * 4;
         let hints = HINTS * (16 + 512 + 512 + 32) + p * 4;
         let known = 256 + p / 4 * 16 + 16384 * 16 + p / 4 * 3 + 49152 + 17664 + 133120;
-        let front = 256 + glazed * 36 + p / 8 + 8192 + 4096 + 16 + p / 4 + 16384 + 256 + glazed * 16;
+        let front = 256 + part(self.panes) * 12 + part(self.glazed) * 24 + p / 8 + 8192 + 4096 + 16 + p / 4 + 16384 + 256 + part(self.panes) * 16;
         let clean = 256 + p * (56 + 8 + 8);
         (light + cache + rays + hints + known + front + TODO * 24 + clean).next_multiple_of(512)
     }
@@ -68,12 +75,12 @@ impl Room {
 
     /// `OFF_END` of `shared.hlsli`; a test holds them together.
     pub(super) fn bytes(self) -> u64 {
-        self.tints() + self.tint_bytes() + (1u64 << self.cells_log2) * 8
+        self.tints() + self.tint_bytes()
     }
 
     /// Whether what is there serves `wanted` too, without holding much more than it needs.
     fn serves(self, wanted: Room) -> bool {
-        (self.cells_log2, self.panes, self.twice) == (wanted.cells_log2, wanted.panes, wanted.twice)
+        (self.cells_log2, self.panes, self.glazed, self.twice) == (wanted.cells_log2, wanted.panes, wanted.glazed, wanted.twice)
             && self.pixels >= wanted.pixels
             && u64::from(self.pixels) * 10 <= u64::from(wanted.pixels) * 13
     }

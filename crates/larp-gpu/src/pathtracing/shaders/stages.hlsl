@@ -247,6 +247,10 @@ uint waysOf(Pixel s, uint2 at)
     float turn = frac(52.9829189 * frac(dot(float2(at), float2(0.06711056, 0.00583715))) + float(gTick & 1023u) * 0.61803399);
     return clamp(uint(float(n) * 0.92 * float(rayShare()) / float(all_) + turn), 1u, n);
 }
+// Where a pixel in two sends no way for what its surface mirrors in this frame: there the
+// denoiser takes what the pixels beside it found. Not on what mirrors sharply, nor on what moves.
+#define SPARED -1.0 // as how far it mirrors
+bool spared(Place o, uint2 at) { return HALF_OF_THEM && USE_CLEAN && !o.one && !o.coat && o.keep && o.s.rough > 0.1 && ((at.x ^ at.y ^ gTick) & 1u); }
 #define NO_ROOM 0xff000000u // in place of where a pixel's rays are and how many
 bool beamsAsked() { return world.Load(OFF_SLOT + 1040u) + 1u == gTick && world.Load(896) == 1u && all(world.Load2(900) == gFull); }
 groupshared uint gsWant, gsFrom, gsAsked;
@@ -315,6 +319,7 @@ void aim(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 group 
             gSeed = hash32(index + 0x2f6b2c1du) ^ hash32(gTick >> 10u); gDimension = 0u;
             rest = recallPath(s, way, far, face, had, stands, age);
         }
+        bool without = spared(o, id.xy);
         uint ways = waysOf(s, id.xy), count = 2u * ways, hinted = 0u;
         float all_ = 0.0;
         uint which = hash32(index ^ gTick * 0x9e3779b9u) >> 31;
@@ -329,7 +334,7 @@ void aim(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 group 
         [loop] for (uint k = 0; k < count + (o.behind || o.coatRay ? 1u : 0u); k++)
         {
             uint kind = k == count ? (o.coatRay ? 3u : 2u) : k & 1u;
-            if ((o.one && kind == 1u) || (kind == 0u && rest)) continue;
+            if ((kind == 1u && (o.one || without)) || (kind == 0u && rest)) continue;
             float3 d;
             bool go;
             uint seen = 0u;
@@ -645,6 +650,7 @@ void settle(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 gro
     // (the hint is done with: its place tells "evenFind" what was found here)
     world.Store(OFF_HINTED + index * 4u, rest || s.person || o.leaf || !all(isfinite(light)) ? 0u : max(pack9(light * gCam.exposure), 1u));
     if (rest && o.one) away = far;
+    if (spared(o, id.xy)) away = SPARED;
     if (o.keep)
     {
         float lobe, parts = rest ? 0.0 : float(many);
@@ -836,8 +842,8 @@ bool bulb(uint i, float3 d, float z, float3 n, uint index)
         // Else it has to be right around it.
         if (behind > 0.0 && behind * behind > (far2 < 0.0625 ? 0.36 : 0.2) * far2 && (far2 < 0.0625 || (far2 < 0.64 && thinEnough(thinAt(index))))) return true;
     }
-    if (any(world.Load2(OFF_GLASS + 16u) != gFull)) return false;
-    uint2 t = world.Load2(OFF_GLASS + 256u + PIXELS * 4u + index * 8u);
+    if (GLAZED == 0u || any(world.Load2(OFF_GLASS + 16u) != gFull)) return false;
+    uint2 t = world.Load2(OFF_GLASS + 256u + PIXELS * 12u + index * 8u);
     float2 near = asfloat(world.Load2(OFF_GLASS + 160u));
     float g = near.x / ((near.y + 1.0) - asfloat(t.y));
     if (!(t.x & 0xffffffu) || !(asfloat(t.y) > 0.0) || !(g > 0.0) || !isfinite(g)) return false;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Traced ambient occlusion.** Off by default and experimental: `LARP_STANDALONE_RTAO=1` has rays decide how much of the game's indirect light reaches corners and contacts, on any card with DXR 1.1 and shader model 6.6. `LARP_RTAO_HALF_RES=1` traces one pixel in four. Adapted from larp-more-better v0.9.1 (GPL-3.0-or-later), with an edge-aware filter of ORION's own. Requires **0 shader rebuilds**.
+
 ## 1.0.0 - First ORION release
 
 The first release under the ORION name. It is built on VODKA 0.9.2, whose history follows below, and adds the following to it. Everything here was run on one PC (Windows 11, an AMD card with 8 GB); other hardware is untested.

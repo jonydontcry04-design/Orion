@@ -21,6 +21,7 @@ mod run;
 mod shader;
 mod subrender;
 mod shader_manifest;
+mod traced_light;
 mod translate;
 mod weather;
 

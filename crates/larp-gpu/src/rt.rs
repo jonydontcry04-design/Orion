@@ -2942,6 +2942,33 @@ pub(crate) fn structure(list: &HostList, title: Option<u64>, hash: &str, view: u
     Some((ready.empty_gpu, pool))
 }
 
+/// The host addresses of the title's near and far top levels, for rays of the layer's own
+/// ([`crate::tracedlight`]): what the views at `views` name has to be what the title built at
+/// `roots`, both of them built, neither empty nor the same. Both are kept alive with what they
+/// hold until `list` is reset.
+pub(crate) fn lighting_scene(list: &HostList, views: [u64; 2], roots: [u64; 2]) -> Option<[u64; 2]> {
+    if roots.contains(&0) || roots[0] == roots[1] {
+        return None;
+    }
+    for (view, root) in views.into_iter().zip(roots) {
+        if crate::descriptor::structure_address(&crate::descriptor::view(view)?) != Some(root) {
+            return None;
+        }
+    }
+    let empty = made()?.empty_gpu;
+    let held = roots.map(|root| readers(root, list.id()));
+    let mut found = [0; 2];
+    for (gpu, held) in found.iter_mut().zip(&held) {
+        *gpu = held.first().filter(|top| top.top && top.gpu != empty)?.gpu;
+    }
+    if found[0] == found[1] {
+        return None;
+    }
+    list.note_rt_read();
+    held.into_iter().flatten().for_each(|generation| keep_generation(list, generation));
+    Some(found)
+}
+
 /// Whether `at` lies in a block of the title's structure memory ([`Block`], named by its card
 /// address): a top level the title allocated, built or not.
 fn in_structure_memory(at: u64) -> bool {

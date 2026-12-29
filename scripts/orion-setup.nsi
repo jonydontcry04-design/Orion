@@ -57,7 +57,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUnInstDetails show
-BrandingText "${APP_NAME} Setup ${VERSION}"
+BrandingText "Instalador de ${APP_NAME} ${VERSION}"
 
 ; A version resource takes four numbers: a beta or candidate suffix stays out of it.
 !ifndef VERSION_NUMBERS
@@ -66,11 +66,11 @@ BrandingText "${APP_NAME} Setup ${VERSION}"
 VIProductVersion "${VERSION_NUMBERS}.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
-VIAddVersionKey "FileDescription" "${APP_NAME} Setup"
+VIAddVersionKey "FileDescription" "Instalador de ${APP_NAME}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "OriginalFilename" "ORION-Setup.exe"
-VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later. Third-party notices are in the licenses folder."
+VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later. Los avisos de terceros están en la carpeta licenses."
 
 ; Modern UI configuration
 !define MUI_ABORTWARNING
@@ -92,7 +92,7 @@ VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later. Third-party notices are in t
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
 
-; The first one is used where Windows is in neither.
+; Spanish is the language of setup whatever Windows uses; /LANG=1033 asks for English.
 !insertmacro MUI_LANGUAGE "Spanish"
 !insertmacro MUI_LANGUAGE "English"
 
@@ -168,7 +168,19 @@ LangString KeptData ${LANG_SPANISH} "No se eliminaron tus partidas, ajustes, cac
   FindClose $2
 !macroend
 
+!macro ChooseLanguage
+  StrCpy $LANGUAGE ${LANG_SPANISH}
+  ${GetParameters} $R8
+  ClearErrors
+  ${GetOptions} $R8 "/LANG=" $R7
+  ${If} $R7 == "${LANG_ENGLISH}"
+    StrCpy $LANGUAGE ${LANG_ENGLISH}
+  ${EndIf}
+  ClearErrors
+!macroend
+
 Function .onInit
+  !insertmacro ChooseLanguage
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastWin10}
     !insertmacro Refuse "$(Unsupported)" 15
@@ -279,7 +291,9 @@ Section "Install" SecInstall
   ; Start Menu and Desktop shortcuts (WorkingDirectory = $INSTDIR)
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\orion-launcher.exe" "" "$INSTDIR\orion-launcher.exe" 0
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
+  ; The name it had before it was in Spanish.
+  Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\Desinstalar ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\orion-launcher.exe" "" "$INSTDIR\orion-launcher.exe" 0
 
   ; Everything is in place: the installation is complete.
@@ -301,6 +315,7 @@ Section "Install" SecInstall
 SectionEnd
 
 Function un.onInit
+  !insertmacro ChooseLanguage
   !insertmacro CheckRunning
   ${If} $R9 == "1"
     !insertmacro Refuse "$(AppRunning)" 12
@@ -323,6 +338,7 @@ Section "Uninstall"
     Delete "$DESKTOP\${APP_NAME}.lnk"
     Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
     Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
+    Delete "$SMPROGRAMS\${APP_NAME}\Desinstalar ${APP_NAME}.lnk"
     RMDir "$SMPROGRAMS\${APP_NAME}"
   ${EndIf}
 

@@ -1,4 +1,6 @@
 export default {
+  "Game Launcher": "Oyun başlatıcı",
+  "Powered by passion": "Tutkuyla yapıldı",
   "Connection check": "Bağlantı tanılama",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "Yavaş veya dengesiz bağlantının nerede başladığını bulur. Birkaç saniye ölçer ve bilgisayarında hiçbir şeyi değiştirmez.",
   "Measure connection": "Bağlantıyı ölç",

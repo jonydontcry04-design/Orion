@@ -1,4 +1,5 @@
 import './legacy-storage'
+import { backendText } from './backend-text'
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
@@ -616,7 +617,7 @@ async function main(): Promise<void> {
   state.config.rememberWindowState ??= true
   state.firstRunPending = state.boot.firstRun
   if (state.firstRunPending) state.tab = 'Play'
-  await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('en', null))
+  await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('es', null))
   if (state.boot.platform?.importPath) {
     applyThemeToDocument(state.config.theme)
     playBrandIntro()
@@ -728,7 +729,7 @@ void main().catch(error => {
     const notice = document.createElement('div')
     notice.className = 'notice error'
     notice.role = 'alert'
-    notice.textContent = String(error)
+    notice.textContent = backendText(String(error))
     const close = document.createElement('button')
     close.className = 'btn sm'
     close.textContent = t('Close')

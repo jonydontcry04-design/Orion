@@ -5,6 +5,7 @@ import type { ModChecks, ModSource, ModUpdate } from '../mods'
 import { setNotice } from '../feedback'
 import { renderMods, type ModChange, type ModList } from '../mods'
 import { saveConfig } from '../persistence'
+import { backendText } from '../backend-text'
 import { el, profileEditBlocked, tx } from '../render'
 import { state } from '../state'
 import { type Page, views } from '../views'
@@ -105,7 +106,7 @@ async function editModProfile(action: ProfileAction): Promise<void> {
       if (error === 'profile-duplicate') throw profileText('A profile with that name already exists.')
       if (error === 'profile-missing') throw profileText('Could not open the profile.') + ' ' + profileText('Refresh')
       if (error === 'profile-recovery') throw profileText('A mod profile switch was interrupted. Restore the previous selection.')
-      throw profileText('Could not save the profile.') + ' ' + String(error)
+      throw profileText('Could not save the profile.') + ' ' + backendText(String(error))
     } finally {
       state.editingProfile = false
       views.updateChrome()

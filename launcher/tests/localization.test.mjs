@@ -232,7 +232,7 @@ test('native shader warnings keep the affected paths and point to the localized 
 test('Windows display language, regional aliases and manual overrides', async () => {
   for (const [tag, expected] of [
     ['ar-SA', 'ar'], ['es_MX', 'es'], ['pt-PT', 'pt-BR'], ['zh-SG', 'zh-CN'],
-    ['zh-HK', 'zh-TW'], ['zh-Hans-HK', 'zh-CN'], ['zh-Hant', 'zh-TW'], ['xx', 'en'],
+    ['zh-HK', 'zh-TW'], ['zh-Hans-HK', 'zh-CN'], ['zh-Hant', 'zh-TW'], ['xx', 'es'],
   ]) assert.equal(systemLocale([tag]), expected)
   assert.equal(systemLocale(['?', 'ko-KR']), 'ko')
   assert.equal(systemLocale(['ja-JP']), 'ja')
@@ -1510,7 +1510,9 @@ test('Updater: a failed download is not shown as a download in progress', async 
     await setLanguage(code, null)
     for (const context of contexts) {
       const message = context + ': ' + cause
-      assert.equal(backendText(message), message, code)
+      // Spanish says the step that failed too; the others leave the line as it came.
+      const failed = code === 'es' ? 'Al descargar ' + context.slice('Downloading '.length) + ': ' + cause : message
+      assert.equal(backendText(message), failed, code)
       assert.equal(backendText(context), t('Downloading {0}', context.slice('Downloading '.length)), code)
     }
   }

@@ -26,7 +26,7 @@ let drawn = ''
 
 function orionBar(): string {
   return `<div class="orion-bar" data-tauri-drag-region>
-      <span class="orion-bar-label" data-tauri-drag-region>Game Launcher</span>
+      <span class="orion-bar-label" data-tauri-drag-region>${tx('Game Launcher')}</span>
       <span class="orion-bar-gap" data-tauri-drag-region></span>
       <button type="button" class="notif-btn" id="notif-btn" popovertarget="notif-panel" aria-haspopup="dialog">
         ${bell}<span class="notif-greeting" id="notif-greeting" dir="auto"></span><i class="notif-dot" id="notif-dot" hidden></i>

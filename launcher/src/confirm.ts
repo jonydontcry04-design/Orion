@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { backendText } from './backend-text'
 import { t } from './i18n'
 import { esc } from './ui'
 
@@ -22,7 +23,7 @@ export function confirmAction(heading: string, body: string, action: string, can
       await invoke('open_link', { name: link.dataset.link })
     } catch (error) {
       const message = dialog.querySelector<HTMLElement>('[role="alert"]')
-      if (message) message.textContent = String(error)
+      if (message) message.textContent = backendText(String(error))
     }
   }
   dialog.onkeydown = event => {

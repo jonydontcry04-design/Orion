@@ -1094,6 +1094,8 @@ function mountShell(): void {
   listenForClose()
   window.addEventListener('resize', fitShell)
   void document.fonts.ready.then(fitShell)
+  const splashLabel = document.querySelector('.bs-sub')
+  if (splashLabel) splashLabel.textContent = t('Game Launcher')
   const brandMark = orionPlanetMark(84)
   closeDropdown(app)
   app.innerHTML = `
@@ -1107,7 +1109,7 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b class="orion-word" data-word="Orion" data-tauri-drag-region>Orion</b><span class="brand-sub" data-tauri-drag-region>Game Launcher</span></div>
+        <div class="brand" data-tauri-drag-region>${brandMark}<b class="orion-word" data-word="Orion" data-tauri-drag-region>Orion</b><span class="brand-sub" data-tauri-drag-region>${tx('Game Launcher')}</span></div>
         <nav class="nav" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           <button type="button" class="nv nv-home" aria-pressed="false">${navIcons.Home}<span>${tx('Home')}</span></button>
@@ -1141,7 +1143,7 @@ function mountShell(): void {
       </main>
 
       ${actionbar()}
-      <p class="orion-foot"><b>ORION</b><bdi dir="ltr">V${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>Powered by passion</span></p>
+      <p class="orion-foot"><b>ORION</b><bdi dir="ltr">V${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>${tx('Powered by passion')}</span></p>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 

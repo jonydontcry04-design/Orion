@@ -225,7 +225,7 @@ export async function resolvePendingImport(app: HTMLElement): Promise<void> {
     try {
       await reviewLauncherImport()
     } catch (error) {
-      state.boot.notice = String(error)
+      state.boot.notice = backendText(String(error))
     }
     if (!state.boot.platform.importPath) break
     app.innerHTML = `<main class="import-review" data-tauri-drag-region>

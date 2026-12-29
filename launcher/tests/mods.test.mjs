@@ -6,7 +6,7 @@ import { frameGenProvider, launchHook, runtimePlan, vendor, warnNeuralRendering 
 
 registerHooks({
   resolve(specifier, context, next) {
-    return next(/^(\.\/locales\/|\.\/(controls|ui|i18n|shown-path)$)/.test(specifier) ? specifier + '.ts' : specifier, context)
+    return next(/^(\.\/locales\/|\.\/(controls|ui|i18n|native-es|shown-path)$)/.test(specifier) ? specifier + '.ts' : specifier, context)
   },
 })
 const { renderMods } = await import('../src/mods.ts')

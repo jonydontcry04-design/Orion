@@ -1,6 +1,8 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Game Launcher": "遊戲啟動器",
+  "Powered by passion": "用熱情打造",
   "Connection check": "網路診斷",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "找出連線緩慢或不穩定的起點。測量只需幾秒，不會變更電腦上的任何設定。",
   "Measure connection": "測量連線",

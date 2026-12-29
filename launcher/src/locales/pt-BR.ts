@@ -1,4 +1,6 @@
 export default {
+  "Game Launcher": "Launcher de jogos",
+  "Powered by passion": "Feito com paixão",
   "Connection check": "Diagnóstico de rede",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "Descobre onde começa uma conexão lenta ou instável. Mede por alguns segundos e não muda nada no seu PC.",
   "Measure connection": "Medir conexão",

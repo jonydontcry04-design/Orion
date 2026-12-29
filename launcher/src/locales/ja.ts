@@ -1,6 +1,8 @@
 // Full Japanese (ja) launcher translations for Orion.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Game Launcher": "ゲームランチャー",
+  "Powered by passion": "情熱を込めて制作",
   "Connection check": "ネットワーク診断",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "遅い、または不安定な接続の原因がどこにあるかを調べます。数秒間測定するだけで、PC の設定は変更しません。",
   "Measure connection": "接続を測定",

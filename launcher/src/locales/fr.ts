@@ -1,6 +1,8 @@
 // Traduction française du lanceur Orion.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Game Launcher": "Lanceur de jeux",
+  "Powered by passion": "Fait avec passion",
   "Connection check": "Diagnostic réseau",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "Trouve où commence une connexion lente ou instable. La mesure dure quelques secondes et ne change rien sur votre PC.",
   "Measure connection": "Mesurer la connexion",

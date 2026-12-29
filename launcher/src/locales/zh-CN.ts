@@ -1,5 +1,7 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Game Launcher": "游戏启动器",
+  "Powered by passion": "用热情打造",
   "Connection check": "网络诊断",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "找出连接缓慢或不稳定的起点。测量只需几秒，不会更改电脑上的任何设置。",
   "Measure connection": "测量连接",

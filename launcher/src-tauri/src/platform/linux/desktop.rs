@@ -73,8 +73,8 @@ pub(crate) fn startup_error(app: &tauri::AppHandle, message: String) {
 }
 
 /// Linux archives are updated by hand, so there is no update to undo.
-pub(crate) fn offer_previous(_: &str, _: &str) -> bool {
+pub(crate) fn offer_previous(_: &str, _: &str, _: &str) -> bool {
     false
 }
 
-pub(crate) fn previous_failed(_: &str) {}
+pub(crate) fn previous_failed(_: &str, _: &str) {}

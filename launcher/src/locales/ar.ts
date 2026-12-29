@@ -1,4 +1,6 @@
 export default {
+  "Game Launcher": "مشغّل الألعاب",
+  "Powered by passion": "مدعوم بالشغف",
   "Connection check": "فحص الاتصال",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "يكتشف أين يبدأ بطء الاتصال أو تذبذبه. يستغرق القياس بضع ثوانٍ ولا يغيّر شيئًا في جهازك.",
   "Measure connection": "قياس الاتصال",

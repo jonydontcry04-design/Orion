@@ -1,4 +1,5 @@
 import { getLanguage, t } from './i18n'
+import { nativeText } from './native-text'
 
 // The native launcher sends these formatted status strings over IPC. Localize
 // known messages for display only; the diagnostic log still receives the original.
@@ -133,5 +134,8 @@ export function backendText(source: string): string {
       return t(template, ...values)
     })
   }
-  return text
+  if (text !== source) return text
+  const known = nativeText(source)
+  if (known !== undefined || !source.includes('\n')) return known ?? source
+  return source.split('\n').map(backendText).join('\n')
 }

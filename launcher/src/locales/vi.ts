@@ -1,5 +1,7 @@
 // Bản dịch tiếng Việt của @anlegame cho trình khởi chạy Orion.
 export default {
+  "Game Launcher": "Trình khởi chạy game",
+  "Powered by passion": "Làm bằng đam mê",
   "Connection check": "Chẩn đoán mạng",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "Tìm nơi bắt đầu của kết nối chậm hoặc không ổn định. Đo trong vài giây và không thay đổi gì trên PC.",
   "Measure connection": "Đo kết nối",

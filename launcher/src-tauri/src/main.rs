@@ -1087,7 +1087,7 @@ fn a_panic_line_is_appended_and_the_log_stays_bounded() {
 fn go_back_after_failed_starts(app: &AppHandle) -> bool {
     let base = app.state::<Launcher>().base.clone();
     let Some(previous) = updater::health::starting(&base, updater::CURRENT_VERSION) else { return false };
-    if !platform::offer_previous(updater::CURRENT_VERSION, &previous) {
+    if !platform::offer_previous(&config::shown_language(&base), updater::CURRENT_VERSION, &previous) {
         updater::health::settled(&base);
         return false;
     }
@@ -1096,7 +1096,7 @@ fn go_back_after_failed_starts(app: &AppHandle) -> bool {
         Ok(_) => true,
         // Open anyway: the page may work this time, and the offer comes again.
         Err(error) => {
-            platform::previous_failed(&format!("{error:#}"));
+            platform::previous_failed(&config::shown_language(&base), &format!("{error:#}"));
             false
         }
     }

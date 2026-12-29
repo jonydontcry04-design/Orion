@@ -67,9 +67,10 @@ fn edit(desktop: &Path, exe: &Path, remove: bool) -> Result<Outcome> {
     // contain user metadata that IShellLink cannot reproduce.
     let mut path = primary;
     let mut existing = inspect(&path, exe)?;
-    if let Some(second) = platform::ALTERNATE
-        && (matches!(existing, Some((Entry::Launcher, _)))
-            || (existing.is_none() && fs::symlink_metadata(desktop.join(second)).is_ok()))
+    let present = |name: &&&str| fs::symlink_metadata(desktop.join(name)).is_ok();
+    let second = platform::ALTERNATES.iter().find(present);
+    if let Some(second) = second.or(platform::ALTERNATES.first())
+        && (matches!(existing, Some((Entry::Launcher, _))) || (existing.is_none() && present(&second)))
     {
         path = desktop.join(second);
         existing = inspect(&path, exe)?;
@@ -176,7 +177,11 @@ mod tests {
             assert_eq!(edit(dir, &exe, false).unwrap(), Outcome::Created);
             assert_eq!(edit(dir, &exe, false).unwrap(), Outcome::Updated);
             assert_eq!(fs::read(&path).unwrap(), original);
-            assert!(dir.join(platform::ALTERNATE.unwrap()).is_file());
+            assert!(dir.join(platform::ALTERNATES[0]).is_file());
+            // A link made when the name was English is updated and removed, not doubled.
+            fs::rename(dir.join(platform::ALTERNATES[0]), dir.join(platform::ALTERNATES[1])).unwrap();
+            assert_eq!(edit(dir, &exe, false).unwrap(), Outcome::Updated);
+            assert!(!dir.join(platform::ALTERNATES[0]).exists());
             assert_eq!(edit(dir, &exe, true).unwrap(), Outcome::Removed);
             assert_eq!(fs::read(&path).unwrap(), original);
         }

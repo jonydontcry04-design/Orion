@@ -1,4 +1,5 @@
 // Orion shell art and home view. The artwork lives in src/assets.
+import { t } from './i18n'
 import { startOrionPlanet } from './orion-planet'
 
 export function orionScene(): string {
@@ -12,7 +13,7 @@ export function orionScene(): string {
 export function orionLockup(): string {
   return `<div class="orion-home" aria-hidden="true">
     <div class="orion-home-word">${'ORION'.split('').map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
-    <div class="orion-home-sub"><i></i><span>Game Launcher</span><i></i></div>
+    <div class="orion-home-sub"><i></i><span>${t('Game Launcher')}</span><i></i></div>
   </div>`
 }
 

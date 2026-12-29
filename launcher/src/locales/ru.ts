@@ -1,5 +1,7 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Game Launcher": "Игровой лаунчер",
+  "Powered by passion": "Сделано с душой",
   "Connection check": "Диагностика сети",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "Показывает, где начинается медленное или нестабильное соединение. Замер идёт несколько секунд и ничего не меняет на ПК.",
   "Measure connection": "Измерить соединение",

@@ -56,7 +56,7 @@ pub(super) fn apply_truekeys_compat(
 /// The language of the panels in the game: the launcher's own, "auto" being the system's.
 pub(super) fn overlay_language(language: &str) -> String {
     match language {
-        "auto" => config::system_language().unwrap_or_else(|| "en".into()),
+        "auto" => config::system_language().unwrap_or_else(|| "es".into()),
         chosen => chosen.into(),
     }
 }

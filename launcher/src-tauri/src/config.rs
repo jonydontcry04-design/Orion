@@ -263,6 +263,15 @@ fn default_language() -> String {
     "es".into()
 }
 
+/// The language of a dialog shown without the page: the saved one, or the default.
+pub(crate) fn shown_language(base: &Path) -> String {
+    match Config::read_saved(base).ok().flatten().map(|config| config.language) {
+        Some(language) if language != "auto" => language,
+        Some(_) => system_language().unwrap_or_else(default_language),
+        None => default_language(),
+    }
+}
+
 // Shared with the importer's validation hints.
 pub(crate) const CONSOLES: &[&str] = &["series-x", "series-s"];
 pub(crate) const DLSS_PRESETS: &[&str] = &["default", "M", "L", "K", "J"];

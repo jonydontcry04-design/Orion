@@ -1,6 +1,8 @@
 // Full Korean (ko) launcher translations for Orion.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Game Launcher": "게임 런처",
+  "Powered by passion": "열정으로 만들었습니다",
   "Connection check": "네트워크 진단",
   "Finds where a slow or uneven connection starts. It measures for a few seconds and changes nothing on your PC.": "느리거나 불안정한 연결이 어디서 시작되는지 찾습니다. 몇 초 동안 측정하며 PC의 어떤 설정도 바꾸지 않습니다.",
   "Measure connection": "연결 측정",

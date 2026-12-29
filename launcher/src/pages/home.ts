@@ -23,7 +23,7 @@ const drawn = new Map<string, string>()
 function homeView(): string {
   drawn.clear()
   return `<div class="home-view" id="home-view">
-    <section class="home-hero" aria-label="Orion Game Launcher">
+    <section class="home-hero" aria-label="Orion · ${tx('Game Launcher')}">
       ${orionScene()}
       <div class="hero-lockup">
         ${orionLockup()}

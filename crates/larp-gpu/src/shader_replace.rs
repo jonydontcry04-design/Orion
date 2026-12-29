@@ -212,7 +212,7 @@ struct File {
     tsrvs: Vec<(u8, u8, u32, u8)>,
     /// Optional `shift <dword>` declared by `.tsrvs` when `.srvs` is absent.
     tsrv_shift_dword: Option<u32>,
-    /// 1-DWORD descriptor-table texture UAVs declared by
+    /// 1-DWORD descriptor-table texture and typed-buffer UAVs declared by
     /// `<hash>.<stage>.tuavs`: `(u_reg, table_slot, entry, encoded_shape)` in
     /// `PROMOTED_TABLE_SRV_SPACE` (`HostShader::promoted_table_uavs`).
     tuavs: Vec<(u8, u8, u32, u8)>,
@@ -1152,7 +1152,7 @@ fn tsrvs_of(text: &str) -> Result<(Option<u32>, Vec<(u8, u8, u32, u8)>), String>
 
 const MOST_TABLE_UAVS: usize = 16;
 
-/// 1-DWORD descriptor-table texture UAVs a `.tuavs` sidecar declares (`space2`).
+/// 1-DWORD descriptor-table texture and typed-buffer UAVs a `.tuavs` sidecar declares (`space2`).
 fn read_tuavs(path: &Path) -> Result<Vec<(u8, u8, u32, u8)>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("unreadable: {e}"))?;
     tuavs_of(&text)
@@ -1173,7 +1173,10 @@ fn tuavs_of(text: &str) -> Result<Vec<(u8, u8, u32, u8)>, String> {
         let u_reg: u8 = u_s.parse().map_err(|_| bad("u_reg out of range"))?;
         let slot: u8 = slot_s.parse().map_err(|_| bad("root parameter slot out of range"))?;
         let entry: u32 = entry_s.parse().map_err(|_| bad("entry index out of range"))?;
+        // No `raw`: its byte bias travels in a user-data dword no sidecar declares for a UAV.
         let shape: u8 = match shape_s {
+            "buf" => 10,
+            "bufu" => 10 | 0x80,
             "tex1d" => 1,
             "tex1du" => 1 | 0x80,
             "tex2d" => 2,
@@ -2358,14 +2361,15 @@ mod tests {
             "# nothing\n",
             "0 1 16",
             "0 1 16 raw",
+            "0 1 16 rawu",
             "0 1 16 texcube",
-            "0 1 16 buf",
             "256 1 16 tex2d",
             "0 1 16 tex2d\n0 1 17 tex2d",
             "u0 1 16 tex2d",
         ] {
             assert!(super::tuavs_of(bad).is_err(), "{bad:?}");
         }
+        assert_eq!(super::tuavs_of("0 0 60 bufu\n1 1 10 buf\n"), Ok(vec![(0, 0, 60, 0x8a), (1, 1, 10, 10)]));
         let lines = |n: u32| (0..n).map(|k| format!("{k} 1 {k} tex2d\n")).collect::<String>();
         assert_eq!(super::tuavs_of(&lines(16)).map(|v| v.len()), Ok(16));
         assert!(super::tuavs_of(&lines(17)).is_err());

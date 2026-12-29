@@ -5,7 +5,8 @@
 use super::config::{CACHE, GRID, HINTED, REFERENCE};
 use super::memory::{HINTS, Room, TODO};
 use crate::hostmem::Pool;
-use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering::{Acquire, Relaxed, Release}};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
 use windows::Win32::Graphics::Direct3D12::*;
 
 macro_rules! code {
@@ -21,9 +22,13 @@ macro_rules! programs {
         #[allow(non_snake_case)]
         pub(super) struct Programs { $(pub(super) $name: ID3D12PipelineState),* }
         impl Programs {
+            /// In the order of the list above.
+            const CODE: &'static [(&'static str, &'static [u8])] = &[$((stringify!($name), include_bytes!(concat!("shaders/", stringify!($name), ".dxil")))),*];
             fn new(root: &ID3D12RootSignature) -> windows::core::Result<Programs> {
-                Ok(Programs { $($name: compute(root, include_bytes!(concat!("shaders/", stringify!($name), ".dxil")))
-                    .inspect_err(|e| tracing::warn!(name = stringify!($name), %e, "path tracing: pipeline refused"))?),* })
+                let device = &crate::host::host().ok_or_else(windows::core::Error::empty)?.device;
+                let mut made = side_by_side(device, root, Self::CODE, &|_| {})?.into_iter();
+                let mut next = || made.next().ok_or_else(windows::core::Error::empty);
+                Ok(Programs { $($name: next()?),* })
             }
         }
     };
@@ -35,8 +40,61 @@ programs! {
     cleanKeep cleanSpread sunTurn sunKeep
 }
 
+/// How many of our own passes are made, of how many.
+static MADE: AtomicU32 = AtomicU32::new(0);
+/// Drivers take seconds for the longest of them: as many are made at once as leave most of the
+/// processor to the title, which starts at the same time.
+const AT_ONCE: usize = 4;
+
+pub(super) fn made() -> [u32; 2] {
+    [MADE.load(Relaxed), Programs::CODE.len() as u32]
+}
+
+/// The pipelines of `code`, in its order; the longest are begun first, or the last one to be
+/// begun would be waited for alone.
+fn side_by_side(
+    device: &ID3D12Device, root: &ID3D12RootSignature, code: &[(&'static str, &'static [u8])], told: &(dyn Fn([u32; 2]) + Sync),
+) -> windows::core::Result<Vec<ID3D12PipelineState>> {
+    let mut order: Vec<usize> = (0..code.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(code[i].1.len()));
+    let (next, done) = (AtomicUsize::new(0), Mutex::new(vec![None; code.len()]));
+    MADE.store(0, Relaxed);
+    let work = || {
+        while let Some(&i) = order.get(next.fetch_add(1, Relaxed)) {
+            let start = std::time::Instant::now();
+            let state = compute_on(device, root, code[i].1);
+            let ms = start.elapsed().as_millis() as u64;
+            match &state {
+                Ok(_) => tracing::debug!(name = code[i].0, ms, "path tracing: pass made"),
+                Err(e) => {
+                    tracing::warn!(name = code[i].0, %e, "path tracing: pipeline refused");
+                    // The others need not be begun.
+                    next.store(code.len(), Relaxed);
+                }
+            }
+            done.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(state);
+            told([MADE.fetch_add(1, Relaxed) + 1, code.len() as u32]);
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).clamp(1, AT_ONCE));
+    std::thread::scope(|s| {
+        // (one that cannot be started is one less)
+        let more: Vec<_> = (1..threads).filter_map(|_| std::thread::Builder::new().name("pt-prepare".into()).spawn_scoped(s, work).ok()).collect();
+        work();
+        drop(more);
+    });
+    let done = done.into_inner().unwrap_or_else(|e| e.into_inner());
+    // What was refused, before what was not begun because of it.
+    if let Some(Err(e)) = done.iter().flatten().find(|state| state.is_err()) {
+        return Err(e.clone());
+    }
+    done.into_iter().map(|state| state.unwrap_or_else(|| Err(windows::core::Error::empty()))).collect()
+}
+
 pub(super) fn compute(root: &ID3D12RootSignature, code: &[u8]) -> windows::core::Result<ID3D12PipelineState> {
-    let device = &crate::host::host().ok_or_else(windows::core::Error::empty)?.device;
+    compute_on(&crate::host::host().ok_or_else(windows::core::Error::empty)?.device, root, code)
+}
+fn compute_on(device: &ID3D12Device, root: &ID3D12RootSignature, code: &[u8]) -> windows::core::Result<ID3D12PipelineState> {
     // SAFETY: the description borrows the live root and code for the call.
     unsafe {
         device.CreateComputePipelineState(&D3D12_COMPUTE_PIPELINE_STATE_DESC {
@@ -96,6 +154,14 @@ pub(super) fn prepare() {
             tracing::warn!(%e, "path tracing: passes not made");
         }
     });
+}
+
+/// Has the driver compile our passes before the game runs: it keeps what it made for the next
+/// program of this name. `told`: how many are done, of how many.
+pub(super) fn ahead(device: &ID3D12Device, told: &(dyn Fn([u32; 2]) + Sync)) -> windows::core::Result<()> {
+    // SAFETY: the container holds the root signature it was compiled with.
+    let root: ID3D12RootSignature = unsafe { device.CreateRootSignature(0, code!("paths").1)? };
+    side_by_side(device, &root, Programs::CODE, told).map(drop)
 }
 
 impl Own {

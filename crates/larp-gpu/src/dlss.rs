@@ -1326,6 +1326,7 @@ pub extern "system" fn create_context(context: *mut *mut c_void, desc: *const u8
         max_upscale = format_args!("{}x{}", ctx.max_upscale[0], ctx.max_upscale[1]),
         "upscaler: the title made its FidelityFX context"
     );
+    crate::pathtracing::note_upscaler(ctx.max_render);
     // SAFETY: the title's slot for the context.
     unsafe { context.write(Arc::into_raw(Arc::new(ctx)).cast_mut().cast()) };
     code

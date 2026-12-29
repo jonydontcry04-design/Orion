@@ -27,6 +27,8 @@ pub struct State {
     pub active: Profile,
     /// Why not what was asked for.
     pub reason: Option<&'static str>,
+    /// While its passes are being made: how many are done, of how many.
+    pub preparing: Option<[u32; 2]>,
 }
 
 static ASKED: AtomicU8 = AtomicU8::new(0);
@@ -36,7 +38,7 @@ static TRACED: AtomicU64 = AtomicU64::new(0);
 /// Why the last one was not, and when.
 static WHY: Mutex<Option<(&'static str, u64)>> = Mutex::new(None);
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     static START: OnceLock<Instant> = OnceLock::new();
     START.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
 }
@@ -85,7 +87,7 @@ impl Seen {
             Err(why) => Some(why),
             Ok(()) => Some(refused.unwrap_or(NO_FRAME)),
         };
-        State { asked, active, reason }
+        State { asked, active, reason, preparing: (reason == Some(PREPARING)).then(super::gpu::made) }
     }
 }
 

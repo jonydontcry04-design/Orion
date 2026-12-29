@@ -763,8 +763,9 @@ pub fn prepare_options(path: &Path) {
     });
     let file = file::File::parse(text.as_deref().unwrap_or_default());
     for o in options(path, &file) {
-        // The sharpness chooses between a program and its replacement. The last three decide
-        // together whether the game runs with raw reflections, which leave one replacement out.
+        // The sharpness chooses between a program and its replacement. The upscaler, the
+        // ray reconstruction and the raw reflections decide together whether the game runs with
+        // raw reflections, which leave one replacement out. The path tracing has passes of its own.
         if matches!(
             o.def.target,
             Target::ScreenEffect(_)
@@ -773,6 +774,7 @@ pub fn prepare_options(path: &Path) {
                 | Target::Upscaler
                 | Target::RayReconstruction
                 | Target::RawReflections
+                | Target::PathTracing
         ) {
             ours(o.def, o.written());
         }

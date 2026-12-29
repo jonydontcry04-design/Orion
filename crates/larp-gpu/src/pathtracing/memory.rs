@@ -2,7 +2,7 @@
 //! VIPT's is as long as the largest picture it takes. ORION's is as long as the picture being
 //! drawn, is not there while the option is off, and is made beside the game.
 use crate::hostmem::Pool;
-use std::sync::atomic::{AtomicBool, Ordering::{Acquire, Release}};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::{Acquire, Release}};
 use std::sync::{Arc, Mutex};
 use windows::Win32::Graphics::Direct3D12::*;
 
@@ -86,7 +86,10 @@ pub(super) struct World {
 
 static WORLD: Mutex<Option<Arc<World>>> = Mutex::new(None);
 static MAKING: AtomicBool = AtomicBool::new(false);
-static NO_MEMORY: AtomicBool = AtomicBool::new(false);
+/// When the card last had no room for it, in milliseconds as `state` counts them; 0: it had.
+static NO_MEMORY: AtomicU64 = AtomicU64::new(0);
+/// How long until it is asked again: the title may have let go of textures since.
+const AGAIN: u64 = 5000;
 
 pub(super) fn world() -> Option<Arc<World>> {
     WORLD.lock().unwrap_or_else(|e| e.into_inner()).clone()
@@ -94,7 +97,11 @@ pub(super) fn world() -> Option<Arc<World>> {
 
 /// The card had no memory for it.
 pub(super) fn refused() -> bool {
-    NO_MEMORY.load(Acquire)
+    NO_MEMORY.load(Acquire) != 0
+}
+/// Whether it is too soon to ask again.
+fn rests(refused: u64, now: u64) -> bool {
+    refused != 0 && now.saturating_sub(refused) < AGAIN
 }
 
 /// The buffer for such a picture, or none while it is being made. Lists that name the one before
@@ -104,7 +111,7 @@ pub(super) fn wanted(room: Room) -> Option<Arc<World>> {
     if let Some(there) = world.as_ref().filter(|w| w.room.serves(room)) {
         return Some(there.clone());
     }
-    if refused() || MAKING.swap(true, Acquire) {
+    if rests(NO_MEMORY.load(Acquire), super::state::now()) || MAKING.swap(true, Acquire) {
         return None;
     }
     *world = None;
@@ -113,17 +120,20 @@ pub(super) fn wanted(room: Room) -> Option<Arc<World>> {
         match make(room) {
             Some(made) => {
                 tracing::info!(pixels = room.pixels, mb = room.bytes() >> 20, "path tracing: memory ready");
+                NO_MEMORY.store(0, Release);
                 *WORLD.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(made));
             }
             None => {
-                tracing::warn!(pixels = room.pixels, mb = room.bytes() >> 20, "path tracing: no memory on the card");
-                NO_MEMORY.store(true, Release);
+                if !refused() {
+                    tracing::warn!(pixels = room.pixels, mb = room.bytes() >> 20, "path tracing: no memory on the card, asked for again now and then");
+                }
+                NO_MEMORY.store(super::state::now(), Release);
             }
         }
         MAKING.store(false, Release);
     };
     if std::thread::Builder::new().name("pt-memory".into()).spawn(make).is_err() {
-        NO_MEMORY.store(true, Release);
+        NO_MEMORY.store(super::state::now(), Release);
         MAKING.store(false, Release);
     }
     None

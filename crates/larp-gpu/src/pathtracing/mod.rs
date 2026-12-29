@@ -149,6 +149,12 @@ pub(crate) fn prepare() {
     }
 }
 
+/// Makes our own passes while the game's shaders are prepared, so that the first start does not:
+/// a driver that never saw them takes minutes beside a game that loads.
+pub fn prepare_ahead(device: &windows::Win32::Graphics::Direct3D12::ID3D12Device, told: &(dyn Fn([u32; 2]) + Sync)) -> windows::core::Result<()> {
+    gpu::ahead(device, told)
+}
+
 /// What our passes may take each frame, in milliseconds (`LARP_PT_BUDGET_MS`, 0 for no bound).
 fn budget() -> Option<f32> {
     static OWN: OnceLock<Option<f32>> = OnceLock::new();
@@ -226,6 +232,18 @@ fn groups([w, h]: [u32; 2]) -> [u32; 2] {
     [w.div_ceil(8), h.div_ceil(8)]
 }
 
+/// The title makes its upscaler for pictures of up to this size, long before it draws the world:
+/// the memory is taken now, so that what the title streams finds the card that much fuller and
+/// goes by it. Asked for with the first frame, it came after the textures had filled the card.
+pub(crate) fn note_upscaler(most: [u32; 2]) {
+    if !enabled() {
+        return;
+    }
+    if let Some(room) = running().room(most) {
+        memory::wanted(room);
+    }
+}
+
 /// All that has to be there for the light to be ours in this frame, or why it is not.
 fn ready() -> Result<([u32; 2], &'static Own, Arc<World>), &'static str> {
     if crate::rrraw::armed() {
@@ -240,8 +258,10 @@ fn ready() -> Result<([u32; 2], &'static Own, Arc<World>), &'static str> {
     if gpu::refused() {
         return Err(state::REFUSED);
     }
+    // (the memory first: the passes may take longer)
+    let world = memory::wanted(room);
     let own = own().ok_or(state::PREPARING)?;
-    match memory::wanted(room) {
+    match world {
         Some(world) => Ok((picture, own, world)),
         None if memory::refused() => Err(state::NO_MEMORY),
         None => Err(state::MEMORY),

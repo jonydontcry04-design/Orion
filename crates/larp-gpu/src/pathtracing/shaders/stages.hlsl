@@ -1383,9 +1383,9 @@ void mix(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 group 
     float z = asfloat(g.x), away = 0.0;
     bool known = z > 0.0 && z < farFade;
     Place o = (Place)0;
-    float3 lit = 0, gleam = 0, lampLit = 0, lampSpots = 0, lampBack = 0, coatSpots = 0, open = 0;
+    float3 lit = 0, gleam = 0, lampLit = 0, lampSpots = 0, lampBack = 0, coatSpots = 0;
     uint bounced = 0u;
-    float shade_ = 1.0, wide = 1.0, top = clampMax * gLevel / max(gCam.exposure, 1e-20);
+    float shade_ = 1.0, open = 1.0, top = clampMax * gLevel / max(gCam.exposure, 1e-20);
     if (known)
     {
         o = place(id.xy, index, g, z, true);
@@ -1433,8 +1433,8 @@ void mix(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 group 
             float3 back;
             if (here != NO_HINT && cutKnown(here, back)) { lit += back; cameFrom(s.n, s.n, back); }
         }
-        shade_ = opened(int2(id.xy), s.n, wide, open);
-        shade_ = pow(max(shade_, 0.02), lerp(float(shades & 1023u), float((shades >> 10) & 1023u), s.green) / 100.0);
+        open = opened(int2(id.xy), s.n);
+        shade_ = pow(max(open, 0.02), lerp(float(shades & 1023u), float((shades >> 10) & 1023u), s.green) / 100.0);
         if (lampTurns(s) > 0u)
         {
             float3 ahead = 0.0;
@@ -1463,7 +1463,7 @@ void mix(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 group 
         gsCameFrom[lane >> 2] = clamp(gFrom * (gCam.exposure / gLevel), -64.0, 64.0);
         gsLampsFrom[lane >> 2] = clamp(gLampsFrom * (gCam.exposure / gLevel), -4096.0, 4096.0);
     }
-    if (all(id.xy < gFull)) together(index, o, known, lit, gleam, away, lampLit, lampSpots, lampBack, coatSpots, open, shade_, wide, top);
+    if (all(id.xy < gFull)) together(index, o, known, lit, gleam, away, lampLit, lampSpots, lampBack, coatSpots, open, shade_, top);
     [unroll] for (uint m = 0; m < 4u; m++)
     {
         uint i = lane + 64u * m;

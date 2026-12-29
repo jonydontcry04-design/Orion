@@ -82,7 +82,7 @@ float3 unpack9(uint v)
 groupshared uint gsSum[4]; // rays, missed, light in steps of the level, pixels
 
 // ------------------------------------------------------------------- mirrors
-// (Threads and brushed metal are not as rough each way.)
+// GGX (Walter 2007), its two widths along and across a thread as in Kulla and Conty 2017.
 float2 eachWay(Pixel s, float alpha) { return clamp(alpha * float2(1.0 + s.much, 1.0 - s.much), 0.0025, 1.0); }
 float stretch(Pixel s, float alpha, float3 d)
 {
@@ -90,7 +90,12 @@ float stretch(Pixel s, float alpha, float3 d)
     [branch] if (s.much == 0.0) return sqrt(alpha * alpha * (1.0 - c * c) + c * c);
     return length(float3(eachWay(s, alpha) * float2(dot(s.t, d), dot(cross(s.t, s.n), d)), c));
 }
-float shadowing(Pixel s, float3 d) { float c = max(dot(d, s.n), 1e-4); return 2.0 * c / (c + stretch(s, s.alpha, d)); }
+// (what is left of a visible facet's way: Smith's term for both sides together, Heitz 2014)
+float shadowing(Pixel s, float3 d)
+{
+    float c = max(dot(d, s.n), 1e-4);
+    return c * (s.nv + s.slant) / max(s.nv * stretch(s, s.alpha, d) + c * s.slant, 1e-6);
+}
 float facets(Pixel s, float alpha, float3 h)
 {
     float c = dot(s.n, h);
@@ -104,30 +109,31 @@ float facets(Pixel s, float alpha, float3 h)
     float d = dot(k, k);
     return INV_PI / max(a.x * a.y * d * d, 1e-12);
 }
-// How much of an even white light the surface mirrors, F0 = 1: the title
-// multiplies what it finds here by the mirror's share, F0 and all. (Fitted to
-// the integral, within 0.03.)
+// How much of an even white light the surface mirrors, F0 = 1: the final shading multiplies
+// what it finds here by the mirror's share, F0 and all. ORION's fit to the integral of the
+// lobe above, within 0.05 (tests.rs, "the_lobes_sum_to_what_their_fits_say").
 float whole(float rough, float nv)
 {
-    static const float4x4 M = { 0.9822, 0.5320, -1.4401, 0.8958, -0.6917, 0.3815, 5.2881, -4.4081, 2.1251, -10.6845, 7.1271, -0.2010, -1.5012, 8.2942, -9.7171, 3.3019 };
-    float r2 = rough * rough, v2 = nv * nv;
-    return clamp(mul(float4(1.0, rough, r2, r2 * rough), mul(M, float4(1.0, nv, v2, v2 * nv))), 0.25, 1.0);
+    static const float3x4 LOST = { 0.6724, -2.8931, 2.4771, -0.5377, -1.6756, 11.9524, -14.8302, 5.5960, 1.0934, -7.5136, 10.7915, -4.3981 };
+    float v2 = nv * nv, r2 = rough * rough;
+    return clamp(1.0 - dot(float3(rough, r2, r2 * rough), mul(LOST, float4(1.0, nv, v2, v2 * nv))), 0.25, 1.0);
 }
-// The title's lamps do not light a rough surface evenly from everywhere: more
-// back to where they are, less along it. Relief shows by it. This is by how much
-// a way counts, 1 all in all: what the title makes of light from around has the
-// sum in it already. x: (1 - nv)^5; y: 1 / the sum, 0: evenly.
-float2 spreads(float alpha, float nv)
+// Rough surfaces send more back to where the light is, and less along them: Burley's diffuse
+// (2012) as Lagarde and de Rousiers renormalised it (2014). By how much a way counts, 1 all in
+// all: what lights the pixel evenly has the sum in it. x: (1 - nv)^5; y: 1 / the sum, ORION's
+// fit to its integral within 0.03; 0: evenly.
+float2 spreads(float rough, float nv)
 {
+    static const float3x2 SUM = { 0.9529, -0.9547, -0.2341, 1.7307, -0.0294, -0.4033 };
     float v = 1.0 - nv, v2 = v * v, v5 = v2 * v2 * v;
-    float3 of = mul(float3(1.0, alpha, alpha * alpha), float3x3(0.9533, -0.9498, -0.0083, -0.2478, 1.6789, 0.1070, -0.0248, -0.4197, -0.0380));
-    return float2(v5, 1.0 / max(dot(of, float3(1.0, v5, v2)), 0.2));
+    float sum = dot(float3(1.0, rough, rough * rough), mul(SUM, float2(1.0, v5)));
+    return float2(v5, (1.0 + (1.0 / 1.51 - 1.0) * rough) / max(sum, 0.2));
 }
 float spread(Pixel s, float nl, float vh)
 {
     if (s.even.y == 0.0) return 1.0;
-    float l = 1.0 - nl, l2 = l * l, l5 = l2 * l2 * l, r = 2.0 * s.alpha * vh * vh, k = 0.5 * s.alpha - 1.0;
-    return (1.0 - 0.33775 * s.alpha) * s.even.y * (((r - 1.0) * s.even.x * l5 + l5 + s.even.x) * r + (1.0 + k * l5) * (1.0 + k * s.even.x));
+    float l = 1.0 - nl, l2 = l * l, edge = 0.5 * s.rough + 2.0 * s.rough * vh * vh - 1.0;
+    return s.even.y * (1.0 + edge * l2 * l2 * l) * (1.0 + edge * s.even.x);
 }
 // A facet the eye can see, by its share (Heitz 2018).
 float3 facet(float3 v, float2 alpha, float2 u)
@@ -212,43 +218,29 @@ float3 plantLight(uint at, bool green)
     if (sun.w) e += asfloat(world.Load3(64)) * (0.5 * INV_PI * unpackSun(world.Load(OFF_SUN + at * 4u)).x);
     return all(isfinite(e)) ? e * (green ? float3(0.09, 0.12, 0.04) : float3(0.14, 0.14, 0.14)) : 0.0;
 }
-// How much of the light all around gets to a pixel between blades and leaves,
-// by the title's own measure and its own rule: a cone narrowed by a power of
-// how open the place is. "wide" is that openness.
-float opened(int2 id, float3 n, out float wide, out float3 way)
+// How much of the light all around gets to a pixel between blades and leaves. The picture has
+// a cone of what is open around each: its length, 0 to 1, is taken for its half angle as a
+// part of a right one, and a cosine's light through such a cone is the square of its sine.
+float opened(int2 id, float3 n)
 {
     static const int2 beside[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
     float sum = 0.0, total = 0.0;
-    way = 0.0;
     [unroll] for (uint i = 0; i < 5u; i++)
     {
         int2 q = clamp(id + beside[i], 0, int2(gFull) - 1);
         uint v = world.Load(OFF_FG + (uint(q.y) * gFull.x + uint(q.x)) * 16u + 12u);
         float3 c = float3(v & 255u, (v >> 8) & 255u, (v >> 16) & 255u) / 127.5 - 1.0;
         float w = i == 0u ? 1.0 : dot(c, n) > 0.0 ? 0.8 : 0.0;
-        sum += length(c) * w; total += w; way += c * w;
+        sum += length(c) * w; total += w;
     }
-    wide = saturate(sum / total);
-    way = dot(way, way) > 1e-6 ? normalize(way) : n;
-    float2 rule = asfloat(uint2(world.Load(1008), world.Load(1020)));
-    if (!(rule.x > 0.5 && rule.x < 8.0 && rule.y > 0.0 && rule.y <= 1.0)) rule = float2(3.0, 0.97);
-    float c = rule.y * (1.0 - pow(wide, rule.x));
-    return 1.0 - c * c;
+    float s = sin(0.5 * PI * saturate(sum / total));
+    return s * s;
 }
-// How much of what a surface mirrors gets out of a narrow place: the title's
-// two rules, one in its gather, by the way the surface faces, and one in its
-// final shading, by how much of the mirror's own cone is in the open one.
-float veil(Pixel s, float3 way, float wide)
+// How much of what a surface mirrors gets out of so narrow a place (Lagarde and de Rousiers
+// 2014, from how open it is and how rough the surface).
+float veil(Pixel s, float open)
 {
-    float2 rule = asfloat(world.Load2(1012)); // far, near
-    float fade = tanh(min(0.02 * s.z, 10.0)), power = max(rule.y, rule.x * fade * fade);
-    if (!(power >= 0.0 && power < 16.0)) power = 1.0;
-    float left = pow(max(saturate(1.1764705 * wide * dot(way, s.n)), 1e-3), power);
-    float a = max(s.rough, 0.1), gap = abs(a - wide) * PI;
-    float3 r = 2.0 * s.nv * s.n - s.back;
-    float t = dot(normalize(lerp(way, s.n, wide)), r) / max(wide, 1e-4);
-    float angle = (-0.698131 * t * t - 0.872664) * t + 1.5707964;
-    return left * saturate(1.0 - (angle - gap) / max(PI * (a + wide) - gap, 1e-4));
+    return saturate(pow(s.nv + open, exp2(-16.0 * s.rough - 1.0)) - 1.0 + open);
 }
 // What shines on a place the picture shows was found for the last frame, with
 // all its bounces: below 0 where it does not show it. The lamps the title
@@ -279,6 +271,8 @@ float3 shown(Hit h)
 // What the varnish of a painted thing shows to whoever looks at
 // it in a mirror: the sky or what stands there, and the sun. Without it cars in
 // windows looked like clay.
+// (Schlick's mirror share for rough things, Lagarde 2011; the sun's lobe with the short
+// visibility of Kelemen and Szirmay-Kalos, 2001)
 float3 varnish(Hit h, float3 d)
 {
     float nv = saturate(-dot(h.normal, d)), rough = COAT_ROUGH, alpha = max(rough * rough, 0.02);
@@ -615,19 +609,24 @@ struct Place
 };
 // How much light lampshades, frosted glass and thin cloth let through ("matter"):
 // for what is all around behind, and for a lamp there; and how much less then
-// comes back of what shines on the front. The title's own formulas.
+// comes back of what shines on the front.
 float thinAt(uint index)
 {
     uint stuff = world.Load(stuffAt(index));
     return ((stuff >> 23) & 7u) == (gTick & 7u) ? float(stuff >> 26) / 63.0 : 0.0;
 }
 bool thinEnough(float thin) { return thin > 0.05; }
+// The share that is spread through a sheet, by Christensen and Burley's profile (2015) over
+// its thickness; ORION takes "thin" for that: at 1 nothing is lost on the way, at 0 it is
+// SHEET_THICK of the profile's lengths. It leaves on either side alike, and what does not
+// come out behind comes back: no more light than there was.
+#define SHEET_THICK 6.0
 float throughOf(float thin)
 {
-    float a = saturate(thin + thin), e = exp2((a * a * 0.0913707 - 0.0961797) / max(0.2 * thin, 1e-4));
-    return thin > 0.0 ? 0.75 * e * (e * e + 3.0) : 0.0;
+    float e = exp(SHEET_THICK / 3.0 * (thin - 1.0));
+    return thin > 0.0 ? 0.125 * e * (e * e + 3.0) : 0.0;
 }
-float frontOf(float thin) { return 1.0 - 0.6 * saturate(thin + thin); }
+float frontOf(float thin) { return 1.0 - throughOf(thin); }
 // "asked": how far before the surface its rays start is known already, from
 // the sun's pass or from the one before.
 Place place(uint2 id, uint index, uint4 g, float z, bool asked)
@@ -677,7 +676,7 @@ Place place(uint2 id, uint index, uint4 g, float z, bool asked)
         }
     }
     s.slant = stretch(s, s.alpha, s.back);
-    s.even = s.person || o.leaf ? 0.0 : spreads(s.alpha, s.nv);
+    s.even = s.person || o.leaf ? 0.0 : spreads(s.rough, s.nv);
     o.velvet = o.coat && (stuff & STUFF_VELVET);
     Pixel c = s;
     if (o.coat)
@@ -892,7 +891,7 @@ void paths(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 grou
 
 // All the light of a pixel put together: "lit" what came from around, the lamps'
 // beside it, as the title's shading takes them.
-void together(uint index, Place o, bool known, float3 lit, float3 gleam, float away, float3 lampLit, float3 lampSpots, float3 lampBack, float3 coatSpots, float3 open, float shade, float wide, float top)
+void together(uint index, Place o, bool known, float3 lit, float3 gleam, float away, float3 lampLit, float3 lampSpots, float3 lampBack, float3 coatSpots, float open, float shade, float top)
 {
     uint through = 0xffffffffu;
     if (known)
@@ -907,12 +906,12 @@ void together(uint index, Place o, bool known, float3 lit, float3 gleam, float a
         // The rays did not meet what only the title's measure knows of: grass
         // on their way, hair and folds, the small holes of rough things.
         float dull = max(max(smoothstep(0.2, 0.55, s.rough), s.green), s.person ? 1.0 : 0.0), part = float(shades >> 20) / 100.0;
-        float left = lerp(1.0, pow(max(veil(s, open, wide), 1e-3), part), dull);
+        float left = lerp(1.0, pow(max(veil(s, open), 1e-3), part), dull);
         // The other side of a leaf, or the layer on top.
         float3 third = 0.0;
         if (o.coat)
         {
-            float over = lerp(1.0, pow(max(veil(o.c, open, wide), 1e-3), part), smoothstep(0.2, 0.55, o.c.rough));
+            float over = lerp(1.0, pow(max(veil(o.c, open), 1e-3), part), smoothstep(0.2, 0.55, o.c.rough));
             // Velvet glances all around: the light there does for it, lamps' and all.
             third = o.velvet ? (light + lampLit) * over : (o.coatRay ? other : light * whole(o.c.rough, o.c.nv)) * over + bounded(coatSpots, 32.0 * top);
         }

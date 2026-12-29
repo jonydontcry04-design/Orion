@@ -286,6 +286,52 @@ fn no_material_program_of_the_title_is_repeated() {
     }
 }
 
+/// The numbers of a table in one of the shaders.
+fn table<const N: usize>(file: &str, name: &str) -> [f64; N] {
+    let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pathtracing/shaders").join(file)).unwrap();
+    let list = text.split_once(&format!("{name} = {{")).unwrap().1.split_once('}').unwrap().0;
+    list.split(',').map(|v| v.trim().parse().unwrap()).collect::<Vec<_>>().try_into().unwrap()
+}
+
+/// The sums of path.hlsl ("whole", "spreads") are those of the published lobes they stand for:
+/// GGX with Smith's term for both sides, and Burley's diffuse as it was renormalised in 2014.
+#[test]
+fn the_lobes_sum_to_what_their_fits_say() {
+    const SIDE: usize = 48;
+    let lost: [f64; 12] = table("path.hlsl", "LOST");
+    let sum: [f64; 6] = table("path.hlsl", "SUM");
+    let spots = || (0..SIDE * SIDE).map(|i| [(i / SIDE) as f64 + 0.5, (i % SIDE) as f64 + 0.5].map(|v| v / SIDE as f64));
+    let unit = |v: [f64; 3]| { let l = v.iter().map(|x| x * x).sum::<f64>().sqrt(); v.map(|x| x / l) };
+    for (rough, nv) in (0..=10).flat_map(|r| (0..=10).map(move |v| (f64::from(r) / 10.0, 0.02 + 0.098 * f64::from(v)))) {
+        let (alpha, eye) = ((rough * rough).max(0.0025), [(1.0 - nv * nv).sqrt(), 0.0, nv]);
+        let slant = |c: f64| (alpha * alpha * (1.0 - c * c) + c * c).sqrt();
+        let (mut mirror, mut dull) = (0.0, 0.0);
+        for [u, v] in spots() {
+            // A facet as often as the eye sees it: a cap of the stretched sphere (Dupuy and Benyoub 2023).
+            let from = unit([alpha * eye[0], 0.0, eye[2]]);
+            let (up, turn) = ((1.0 - u) * (1.0 + from[2]) - from[2], std::f64::consts::TAU * v);
+            let wide = (1.0 - up * up).max(0.0).sqrt();
+            let cap = [wide * turn.cos() + from[0], wide * turn.sin(), up + from[2]];
+            let facet = unit([alpha * cap[0], alpha * cap[1], cap[2].max(1e-9)]);
+            let light = 2.0 * (eye[0] * facet[0] + eye[2] * facet[2]) * facet[2] - nv;
+            if light > 0.0 {
+                mirror += light * (nv + slant(nv)) / (nv * slant(light) + light * slant(nv));
+            }
+            let (r, turn) = (u.sqrt(), std::f64::consts::TAU * v);
+            let light = [r * turn.cos(), r * turn.sin(), (1.0 - u).sqrt()];
+            let half = unit([eye[0] + light[0], light[1], eye[2] + light[2]]);
+            let edge = 0.5 * rough + 2.0 * rough * (eye[0] * half[0] + eye[2] * half[2]).powi(2) - 1.0;
+            dull += (1.0 + edge * (1.0 - light[2]).powi(5)) * (1.0 + edge * (1.0 - nv).powi(5));
+        }
+        let many = (SIDE * SIDE) as f64;
+        let (mirror, dull) = (mirror / many, dull / many * (1.0 + (1.0 / 1.51 - 1.0) * rough));
+        let said = 1.0 - (0..12).map(|i| lost[i] * rough.powi(i as i32 / 4 + 1) * nv.powi(i as i32 % 4)).sum::<f64>();
+        assert!((mirror - said).abs() < 0.05, "mirror at {rough}, {nv}: {mirror} {said}");
+        let said = (0..3).map(|i| rough.powi(i) * (sum[2 * i as usize] + sum[2 * i as usize + 1] * (1.0 - nv).powi(5))).sum::<f64>();
+        assert!((dull - said).abs() < 0.03, "dull at {rough}, {nv}: {dull} {said}");
+    }
+}
+
 /// The target with the colours is known by the formats beside it, and by the picture's size.
 #[test]
 fn the_colours_are_copied_as_long_as_there_is_room() {

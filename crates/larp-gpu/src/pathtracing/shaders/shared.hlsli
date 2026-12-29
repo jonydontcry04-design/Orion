@@ -11,7 +11,7 @@
 //  512 lamp mask (8 dwords)
 //  320 cloud shadow: three rows, 368 two constants, valid; 380 at the camera
 //  912 the sun pass's camera (absolute); 984.. how much the light changes, 996
-//  for how many frames it may be remembered; 1008 the title's own constants
+//  for how many frames it may be remembered
 // 1024 sky, 32x32 octahedral, rgb half
 // 16384 lamps, 256 x 96 bytes
 // 65536 pixels

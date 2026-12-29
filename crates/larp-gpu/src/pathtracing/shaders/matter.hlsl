@@ -31,10 +31,10 @@ void matter(uint3 id : SV_DispatchThreadID)
 #endif
     uint kind = uint(255.0 * sorts.Load(int3(id.xy, 0)).w) & 31u, v = 0u;
     bool woven = kind == 2u || kind == 13u || kind == 18u || kind == 19u, velvet = kind == 7u || kind == 18u || kind == 19u || kind == 20u;
-    // As the title's own gather of the light around has it (940c2635dc1312f4).
+    // How thin it is, and no more than what is not metal: metal lets nothing through.
     // Leaves are not in it, 5 and 27: theirs has a picture of its own.
     float through = 0.0;
-    if ((1u << kind) & 0x1014189Cu) through = saturate((1.0 - beside.Load(int3(id.xy, 0)).y) * shines.Load(int3(id.xy, 0)).w);
+    if ((1u << kind) & 0x1014189Cu) through = saturate(min(1.0 - beside.Load(int3(id.xy, 0)).y, shines.Load(int3(id.xy, 0)).w));
     uint thin = uint(through * 63.0 + 0.5);
     if (woven || velvet || thin) v = (velvet ? STUFF_VELVET : 0u) | ((world.Load(0) + 1u) & 7u) << 23 | 32u << 16 | thin << 26;
     if (kind == 7u)
@@ -54,10 +54,10 @@ void matter(uint3 id : SV_DispatchThreadID)
         float much = 2.0 * saturate(2.007874 * (m.y - 0.5019608 * float(turned))) - 1.0;
         if (kind == 13u)
         {
-            // Under a varnish: always as much, and both signs beside the angle.
+            // Under a varnish: both signs beside the angle, but not by how much: ORION's guess.
             uint signs = uint(m.x * 3.9843748 + 0.0039216);
             m.x = saturate(4.0476189 * (m.x - 0.2509804 * float(signs)));
-            turned = signs & 1u; much = (signs & 2u) ? -0.8 : 0.8;
+            turned = signs & 1u; much = (signs & 2u) ? -0.6 : 0.6;
         }
         much = clamp(much, -0.95, 0.95);
         float s = 0.7071068 * m.x, c = sqrt(1.0 - s * s);

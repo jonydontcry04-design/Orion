@@ -81,7 +81,6 @@ void begin()
     world.Store2(OFF_PATH + 548u, world.Load2(OFF_PATH + 540u)); // what is woven, and velvet
     world.Store2(OFF_PATH + 540u, 0u);
     world.Store2(OFF_PATH + 560u, uint2(0u, world.Load(OFF_PATH + 560u))); // what lets light through
-    world.Store4(1008, uint4(cbMain_d[14].x, cbMain_d[14].w, cbMain_d[14].z, cbMain_d[13].w));
 }
 
 // Every pixel of the picture, with what the fourth channel holds.

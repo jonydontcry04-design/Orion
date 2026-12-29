@@ -501,6 +501,12 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_PT_AO_RECEIVER_END",
     "LARP_PT_SPLIT_X",
     "LARP_PT_FILTER",
+    // Whether path tracing is on is told apart by `crate::pathtracing::identity`: the profiles
+    // share their pipelines, and off is as if there were none.
+    "LARP_PATH_TRACING",
+    "LARP_PT_DENOISE",
+    "LARP_PT_TUNE",
+    "LARP_PT_BUDGET_MS",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
@@ -1278,6 +1284,8 @@ fn blob_env(vars: impl Iterator<Item = (OsString, OsString)>) -> Vec<(Vec<u8>, V
         })
         .map(|(key, value)| (key.as_encoded_bytes().to_vec(), value.as_encoded_bytes().to_vec()))
         .collect();
+    // Path tracing gives some of the title's root signatures one more place, whoever asked for it.
+    env.extend(crate::pathtracing::identity());
     env.sort();
     env
 }
@@ -1876,6 +1884,22 @@ mod tests {
                 assert_eq!(decode(&bytes, &changed.identity()).unwrap().get(&name(1)), Some(&name(2)));
             }
         }
+    }
+
+    #[test]
+    fn path_tracing_off_or_tuned_preserves_blob_and_manifest_identity() {
+        let base = parts();
+        for key in ["LARP_PATH_TRACING", "LARP_PT_DENOISE", "LARP_PT_TUNE", "LARP_PT_BUDGET_MS", "LARP_PT_SPLIT_X"] {
+            assert!(RUNTIME_ONLY.contains(&key), "{key}");
+            for value in ["off", "0", "lite", "bounces=2"] {
+                let mut changed = base.clone();
+                changed.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
+                assert_eq!(base.identity(), changed.identity(), "{key}={value}");
+            }
+        }
+        // Only a run in which it is armed is told apart, and nothing arms it here.
+        assert_eq!(crate::pathtracing::identity(), None);
+        assert!(blob_env(std::iter::empty()).is_empty());
     }
 
     #[test]

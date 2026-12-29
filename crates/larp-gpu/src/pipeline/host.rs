@@ -1128,6 +1128,8 @@ pub(crate) struct HostPipeline {
     /// Parallel to built.stages, empty unless sharing or content replay needs it.
     pub(crate) view_uses: Box<[StageViews]>,
     pub(crate) share_inputs: bool,
+    /// The root parameter of the path tracer's private buffer (`crate::pathtracing`).
+    pub(crate) pt_world: Option<u32>,
 }
 
 /// Index into the finished stage's consumer arrays. They already carry
@@ -1529,7 +1531,12 @@ impl HostPipeline {
         // Either reason keeps the whole pipeline on unpromoted, uninlined stages.
         let guarded = reason.is_some();
         let lean = if guarded { LeanStages::All } else { LeanStages::None };
-        let build = || BuiltPipeline::build(shaders, g, quad, false, lean);
+        let mut pt_world = None;
+        let mut build = || {
+            let (built, place) = pt_root::with_place(shaders, || BuiltPipeline::build(shaders, g, quad, false, lean));
+            pt_world = place;
+            built
+        };
         let inline_only = !guarded && matches!(shaders, [cs] if cs.stage == "compute"
             && (super::inline_cs::enabled() || super::inline_v2::compute())
             && cs.translated().is_some_and(|t| !t.host.has_promotions() && t.plan().inline.is_some()));
@@ -1544,6 +1551,8 @@ impl HostPipeline {
             None if inline_only => with_inline_retry(build)?,
             None => build()?,
         };
+        // Ours read the bindings of the plain translation.
+        let pt_world = pt_world.filter(|_| built.stages.iter().all(|s| !s.fallback && !s.lean));
         // Derive bind-only metadata after all root-budget and fallback retries.
         for stage in &built.stages {
             stage.plan.promoted_slots.get_or_init(|| {
@@ -1566,7 +1575,7 @@ impl HostPipeline {
             _ => None,
         };
         Some(HostPipeline {
-            built, indirect, raw, first_bind: FirstBind::default(), static_data_params, rtas_params, view_uses, share_inputs,
+            built, indirect, raw, first_bind: FirstBind::default(), static_data_params, rtas_params, view_uses, share_inputs, pt_world,
         })
     }
 }
@@ -1610,8 +1619,11 @@ use super::{blobs, quad_mask_stage, samplers};
 // Declared here: the text of `pipeline.rs` keys a shader cache (`inline_v2::legacy_pass`).
 #[path = "conservative.rs"]
 mod conservative;
+#[path = "pt_root.rs"]
+mod pt_root;
 mod builder {
 use super::*;
+use super::pt_root::root_signature;
 use super::BuiltPipeline as HostPipeline;
 use super::tracing::{self, pipeline_host as host};
 

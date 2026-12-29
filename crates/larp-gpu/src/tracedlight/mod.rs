@@ -154,6 +154,12 @@ pub fn supported(mode: Mode) -> Result<(), &'static str> {
     if mode.traces(Lane::Sun) { gpu::binds_sun(&host.device) } else { Ok(()) }
 }
 
+/// Whether the card runs the path tracer (`crate::pathtracing`), which needs what the sun's rays
+/// here do: it names the title's textures by their place in the heap too.
+pub(crate) fn runs_paths() -> Result<(), &'static str> {
+    supported(Mode::ContactAndSun)
+}
+
 /// Nothing was placed though `mode` was asked for at this start, for the settings menu to tell.
 pub fn not_installed(mode: Mode, why: &'static str) {
     ASKED.store(mode as u8, Release);

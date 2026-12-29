@@ -167,6 +167,7 @@ pub mod wcheap;
 pub mod wcdemand;
 /// Ambient occlusion traced by the card, off unless asked for.
 pub mod tracedlight;
+pub mod pathtracing;
 pub mod windowplace;
 #[cfg(feature = "diagnostics")]
 mod writers;

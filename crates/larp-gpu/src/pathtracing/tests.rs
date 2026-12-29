@@ -36,6 +36,16 @@ fn the_variable_wins_and_a_wrong_one_does_not_count() {
     assert_eq!(with("full"), None);
 }
 
+/// Our rays off glass lose the card ("glassTrace", a page fault): no profile asks for them.
+/// Goes when a run with `LARP_PT_TUNE=glass=1` lasts.
+#[test]
+fn no_profile_traces_glass_while_that_loses_the_card() {
+    for profile in Profile::ALL {
+        assert_eq!(profile.control().with_env(true, |_| None).glass, 0, "{profile:?}");
+    }
+    assert!(Profile::Balanced.control().water != 0, "water is another program, and runs");
+}
+
 #[test]
 fn the_variables_for_tests_change_what_they_name() {
     let read = |name: &str| match name {

@@ -35,7 +35,7 @@ The shaders are in `crates/larp-gpu/src/pathtracing/shaders`. Line numbers are t
 | Lamps told to shine softer | `path.hlsl` 448, `softened` | ORION: squared widths add | Replaced: it was the title's |
 | Picture inside a lamp's highlight | `path.hlsl` 469, `inside` | ORION: laid on the sphere or disc the lamp is, over its own mean, highlights only | Replaced: it was the title's, and also tinted dull surfaces |
 | Lamps under water | `trace.hlsl` 523, `lampLight` | Beer's law with clear water as measured by Pope and Fry 1997 | Replaced: exponent and numbers were the title's |
-| Shadow of clouds | `trace.hlsl` 575, `cloudAt` | Beer shadow map, Hillaire 2016. The fade at the map's edge is ORION's | Replaced: the title adds a constant and has its own fade |
+| Shadow of clouds | `trace.hlsl` 575, `cloudAt` | Beer shadow map, Hillaire 2020. The fade at the map's edge is ORION's | Replaced: the title adds a constant and has its own fade |
 | Holes in leaves and fences | `trace.hlsl` 211, `edgeOfHoles` | The edge each record states. A quarter without one, ORION's choice | Replaced: fixed thresholds of the title |
 | Shade under trees | `trace.hlsl` 1149 and 1192, `smooth`, `sunCompose` | VIPT, from the rays and the title's finished shadow mask | Kept: chooses between two results and repeats no formula |
 | Grain of the sun's shadow | `trace.hlsl` 1169, `shone` | ORION | Kept |
@@ -47,7 +47,7 @@ The shaders are in `crates/larp-gpu/src/pathtracing/shaders`. Line numbers are t
 | Waves turned away | `glass.hlsl` 306 | ORION: along the water, never mirrored upwards | Replaced: it was the title's |
 | Crests, dark sides and ripples of sun | `glass.hlsl` 209 to 285, `crest`, `drowned` | VIPT | Kept: added on top of the title's water, tuned by eye |
 | Sun thrown up by water | `instead.hlsl` 223, `putWaves` | Henyey and Greenstein 1941 | Kept: published. Its width is a value the title hands over |
-| Light in haze | `instead.hlsl` 451, `fogLight` | Front to back sum, Wronski 2014. Scattered share 0.925, Hess, Koepke and Schult 1998 | Sum kept, share replaced: no source for 0.9 |
+| Light in haze | `instead.hlsl` 451, `fogLight` | Front to back sum, Wronski 2014. Scattered share 0.925, the continental average type of OPAC, Hess, Koepke and Schult 1998 | Sum kept, share replaced: no source for 0.9 |
 
 ## Format
 
@@ -66,13 +66,15 @@ What the final shading multiplies stays the title's: ORION hands it light, and t
 
 ## Sources
 
+Pope and Fry 1997, Hess, Koepke and Schult 1998 and Hillaire 2020 were checked against the publications for what is taken from them here. The other papers were cited from memory and have not been checked yet.
+
 - Burley 2012, *Physically Based Shading at Disney*.
 - Christensen and Burley 2015, *Approximate Reflectance Profiles for Efficient Subsurface Scattering*.
 - Heitz 2014, *Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs*.
 - Heitz 2018, *Sampling the GGX Distribution of Visible Normals*.
 - Henyey and Greenstein 1941, *Diffuse Radiation in the Galaxy*.
 - Hess, Koepke and Schult 1998, *Optical Properties of Aerosols and Clouds: The Software Package OPAC*.
-- Hillaire 2016, *Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite*.
+- Hillaire 2020, slides of his talk on Unreal Engine (Epic Games), course *Physically Based Shading in Theory and Practice*, SIGGRAPH 2020.
 - Karis 2013, *Real Shading in Unreal Engine 4*.
 - Kelemen and Szirmay-Kalos 2001, *A Microfacet Based Coupled Specular-Matte BRDF Model with Importance Sampling*.
 - Kulla and Conty 2017, *Revisiting Physically Based Shading at Imageworks*.

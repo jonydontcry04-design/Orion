@@ -186,7 +186,10 @@ impl Control {
         outdoor: 1.0,
         shade: 0.75,
         sharp: 1.0,
-        glass: 1,
+        // Off in every profile until a run with it lasts: "glassTrace" read an address that is
+        // nobody's within the first frames, and the card was lost (0x887A0006; DRED names its
+        // dispatch). The title's own reflections stay. `LARP_PT_TUNE=glass=1` runs it.
+        glass: 0,
         water: 1,
         wet: 1.1,
         glints: 0.0,

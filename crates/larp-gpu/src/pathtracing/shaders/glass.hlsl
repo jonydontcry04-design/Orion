@@ -34,7 +34,7 @@
 #define WATER_SEE (float((samples >> 2) & 63u) / 63.0)
 #endif
 #ifndef WATER_TAKES
-#define WATER_TAKES float3(0.50, 0.07, 0.08)
+#define WATER_TAKES WATER_ABSORBS
 #endif
 // (as wide a ray as takes the light it finds there from the cells: cheaper, and
 // a shadow on the ground is soft through water)
@@ -163,6 +163,7 @@ void glassTally()
 }
 
 #ifdef WATER
+// (Schlick 1994, for water's 1.333)
 float fresnel(float c) { float k = 1.0 - saturate(c), q = k * k; return 0.02 + 0.98 * q * q * k; }
 // What the water sends on, for the title to take its own share of (fresnel(nv)):
 // more of what it mirrors, never more than all of it; and the sun, off each wave
@@ -198,8 +199,9 @@ float3 under(Pixel s, uint index, out float part)
     float ground = asfloat(world.Load(OFF_FG + index * 16u)), long_ = length(s.p) / s.z;
     float deep_ = (ground - s.z) * long_;
     if (!(ground > s.z) || deep_ > 4.0 || s.z > 60.0 || WATER_SEE <= 0.0) return 0.0;
-    // As good as straight on, as the title has it: legs would be seen twice else.
-    float3 d = normalize(-s.back - float3(s.n.xy, 0.0) * 0.15), face;
+    // Bent a quarter as much as water bends it: the picture under it is not bent at all, and
+    // legs would be seen twice.
+    float3 d = normalize(lerp(-s.back, refract(-s.back, s.n, 1.0 / 1.333), 0.25)), face;
     float away;
     float3 light = follow(s.p + d * (0.01 + 0.001 * s.z), d, 0.0, WATER_CONE, away, face);
     if (!(away > 0.0) || away > 6.0) return 0.0;
@@ -298,10 +300,10 @@ void glassTrace(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
             gSeed = hash32(index * 0x9e3779b1u + 0x61a550u) ^ hash32(gTurn >> 10u); gDimension = 0u;
             float3 d = mirrorWay(s, rnd2()), face;
 #ifdef WATER
-            // Off a wave turned away it goes up all the same, as the title has it; but
-            // there it meets the next wave, which is darker than the sky.
+            // Off a wave turned away it would go down: there it meets the next wave, which
+            // shows what lies along the water, and is darker than the sky.
             float hollow = 1.0 - smoothstep(-0.15, 0.0, reflect(-s.back, s.n).z);
-            d = normalize(float3(d.xy, max(abs(d.z), 0.002)));
+            d = normalize(float3(d.xy, max(d.z, 0.002)));
 #endif
             float away, spread = min(MIRROR_PIXEL + 0.5 * mirrorSpread(s.rough), 0.09);
             float3 light = follow(s.p + s.n * (0.004 + 0.0006 * s.z), d, 0.0, spread, away, face);

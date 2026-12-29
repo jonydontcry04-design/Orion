@@ -150,8 +150,8 @@ float3 facet(float3 v, float2 alpha, float2 u)
 // How wide a pixel of the finished picture is, a metre away: what mirrors show
 // is as fine as what the eye sees itself.
 #define MIRROR_PIXEL 0.00045
-// How wide the ways of a mirror spread. The title takes smooth things for
-// flawless mirrors: so do ours, but brushed metal is no chrome. What is duller
+// How wide the ways of a mirror spread. Smooth things are taken for flawless
+// mirrors, but brushed metal is no chrome. What is duller
 // spreads as it really does, or stone and paint would look like plastic,
 // and from a half on one way does for light and mirror both.
 float mirrorSpread(float rough)

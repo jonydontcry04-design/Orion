@@ -207,6 +207,8 @@ void texcoords(uint slot, uint3 v, out float2 a, out float2 b, out float2 c, uin
 bool cutOut(uint head, uint record) { return (head & 256u) && ((head & 7u) == 0u || (head & 7u) == 2u) && asfloat(recordWord(record, 84)) > 0.0; }
 // Panes, water and the like: light goes through.
 #define SEE_THROUGH (4096u | 2048u | 245760u | 512u)
+// From which alpha on a sheet is there: its record says it, a quarter where it does not.
+float edgeOfHoles(uint record) { float a = asfloat(recordWord(record, 84)); return a > 0.0 && a < 1.0 ? max(a, 0.05) : 0.25; }
 bool holeless(uint indices, uint record, uint prim, float2 bary)
 {
     uint slot = viewOf(recordWord(record, 52));
@@ -215,16 +217,16 @@ bool holeless(uint indices, uint record, uint prim, float2 bary)
     texcoords(viewOf(recordWord(record, 16)), corners(indices, prim), a, b, c);
     float2 uv = a + (b - a) * bary.x + (c - a) * bary.y;
     Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
-    return !all(isfinite(uv)) || t.SampleLevel(wrapLinear, uv, 1.0).w >= max(asfloat(recordWord(record, 84)), 0.1);
+    return !all(isfinite(uv)) || t.SampleLevel(wrapLinear, uv, 1.0).w >= edgeOfHoles(record);
 }
-// The cut-out test of the title's own resolve: type 3, alpha at least 0.1.
+// Whether a ray stops there: not in the holes of leaves (type 3) and fences.
 bool solid(uint record, uint prim, float2 bary)
 {
     uint4 head = recordWord4(record, 0);
     if (head.x & SEE_THROUGH) return false;
     if ((head.x & 7u) != 3u) return !cutOut(head.x, record) || holeless(head.w, record, prim, bary);
     // Trees far off, without a texture of their own: about half of them holes.
-    if (viewOf(recordWord(record, 52)) == 0u) return (hash32(prim * 0x9e3779b1u ^ uint(bary.x * 48.0) * 0x85ebca77u ^ uint(bary.y * 48.0) * 0xc2b2ae3du) & 255u) < 140u;
+    if (viewOf(recordWord(record, 52)) == 0u) return (hash32(prim * 0x9e3779b1u ^ uint(bary.x * 48.0) * 0x85ebca77u ^ uint(bary.y * 48.0) * 0xc2b2ae3du) & 255u) < 128u;
     uint3 v = corners(head.w, prim);
     float2 a, b, c;
     texcoords(viewOf(recordWord(record, 16)), v, a, b, c);
@@ -232,7 +234,7 @@ bool solid(uint record, uint prim, float2 bary)
     float4 xform = asfloat(recordWord4(record, 68));
     uv = uv * xform.xy + xform.zw;
     Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(recordWord(record, 52)))];
-    return t.SampleLevel(wrapLinear, uv, 1.0).w >= 0.1;
+    return t.SampleLevel(wrapLinear, uv, 1.0).w >= edgeOfHoles(record);
 }
 struct Hit
 {
@@ -566,8 +568,10 @@ float3 lampLight(uint i, float3 p, float3 n, float least, out float3 l, out floa
     return rgb * value * max(beam(i, type, axis, v, l, d2), 0.0);
 }
 float3 lampLight(uint i, float3 p, float3 n, out float3 l, out float distance) { float cosine; return lampLight(i, p, n, 0.0, l, distance, cosine); }
-// How much of the sun the clouds let through at p, as the title's own passes
-// have it; p from the camera the lamps were copied with.
+// How much of the sun the clouds let through at p, from the camera the lamps were copied
+// with. The title's map holds, for each way to the sun, where the cloud begins, how thick it
+// is and how much there is of it at the most (a Beer shadow map, Hillaire 2016): what is left
+// follows from Beer's law. Beyond the map it is what the title says it is on the whole.
 float cloudAt(float3 p)
 {
     uint3 k = world.Load3(368);
@@ -587,10 +591,10 @@ float cloudAt(float3 p)
             uint2 v = world.Load2(OFF_CLOUD + (c.y * CLOUD_N + c.x) * 8u);
             s += float3(f16tof32(v.x), f16tof32(v.x >> 16), f16tof32(v.y)) * (((i & 1u) ? f.x : 1.0 - f.x) * ((i >> 1) ? f.y : 1.0 - f.y));
         }
-        edge = saturate(10.0 * (max(side.x, side.y) - 0.9));
+        edge = smoothstep(0.85, 1.0, max(side.x, side.y));
     }
     float depth = min(s.z, max(0.0, s.y * cz - s.x));
-    float through = lerp(saturate(exp2(-1.442695 * depth) + asfloat(k.y)), asfloat(k.x), edge);
+    float through = lerp(exp(-depth), asfloat(k.x), edge);
     return isfinite(through) ? saturate(through) : 1.0;
 }
 static uint gLit;
@@ -861,11 +865,11 @@ float silhouette(uint instance, float3 p)
     Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(kinds.Load(kind + 48u)))];
     return t.SampleLevel(wrapLinear, uv, 0.0).y;
 }
-// The title's own test of shadow casters: only cut-outs let light through.
+// Whether the sun stops there: only cut-outs let it through.
 bool solidShadow(uint record, uint prim, float2 bary, uint instance, float3 p)
 {
     uint4 head = recordWord4(record, 0);
-    if (head.y & 32u) { float s = silhouette(instance, p); return s >= 0.0 && s >= asfloat(recordWord(record, 84)); }
+    if (head.y & 32u) { float s = silhouette(instance, p); return s >= edgeOfHoles(record); }
     if (head.x & SEE_THROUGH) return false;
     if ((head.x & 7u) != 3u) return !cutOut(head.x, record) || holeless(head.w, record, prim, bary);
     // Trees far off as the eye sees them: the ones above cast their shade.
@@ -877,7 +881,7 @@ bool solidShadow(uint record, uint prim, float2 bary, uint instance, float3 p)
     float4 xform = asfloat(recordWord4(record, 68));
     uv = uv * xform.xy + xform.zw;
     Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(recordWord(record, 52)))];
-    return t.SampleLevel(wrapLinear, uv, 0.0).w >= max(asfloat(recordWord(record, 84)), 0.05);
+    return t.SampleLevel(wrapLinear, uv, 0.0).w >= edgeOfHoles(record);
 }
 // Distance to the first thing on the way, or a negative number.
 static uint gBlocker; // its material record

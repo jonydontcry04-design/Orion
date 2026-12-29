@@ -141,7 +141,7 @@ void lampsCopy(uint3 id : SV_DispatchThreadID)
     world.Store4(OFF_BEAM + slot * 32u, uint4(beam, lightWord(at + 52), lightWord(at + 100), lightWord(at + 64)));
     world.Store2(OFF_BEAM + slot * 32u + 16u, uint2(lightWord(at + 40), lightWord(at + 112)));
     world.Store4(to + 80, uint4(asuint(side), asuint(lum(rgb) * r2)));
-    // Rooms keep their lamps in by planes, not by walls: the title's own rule.
+    // Rooms keep their lamps in by planes, not by walls: these are in its list.
     uint planes = (w24 & 0x1000000u) ? min(lightWord(at + 60) >> 24, 11u) : 0u, clip = OFF_CLIP + slot * 256u;
     uint w64 = lightWord(at + 64), w72 = lightWord(at + 72), w76 = lightWord(at + 76);
     world.Store3(clip, uint3(planes | ((w24 & 0x9000000u) == 0x9000000u ? 256u : 0u) | ((w24 & 0x4000000u) ? 512u : 0u)
@@ -208,7 +208,7 @@ void sky(uint3 id : SV_DispatchThreadID)
         f32tof16(lum(skyFrom(float3(0.0, 0.0, 1.0)))) | f32tof16(skyHere()) << 16, f32tof16(FRAMEF(1820)) | f32tof16(FRAMEF(1824) * 0.01) << 16));
 }
 
-// The shadow the clouds throw, as the title's own light passes sample it.
+// The title's map of the clouds' shadow.
 [numthreads(8, 8, 1)]
 void clouds(uint3 id : SV_DispatchThreadID)
 {

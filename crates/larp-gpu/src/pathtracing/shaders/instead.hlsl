@@ -18,6 +18,7 @@ cbuffer CbMain : register(b128, space1) { uint4 cbMain_d[43]; };
 ByteAddressBuffer lists : register(t252, space1);
 #endif
 
+// The shared exponent format of the picture's own targets (R9G9B9E5).
 uint pack9e5(float3 rgb)
 {
     float3 c = min(max(rgb, 0.0), 65408.0);
@@ -218,6 +219,7 @@ void putWaves(uint3 id : SV_DispatchThreadID)
                 float front = saturate(0.5 + 4.0 * dot(n, d)), away = high / down;
                 if (front <= 0.0 || away * wide > 60.0) continue;
                 float2 has = waterAt(at.xy + d.xy * away, level);
+                // (Henyey and Greenstein 1941, about the way the sun is mirrored)
                 float k = 1.0 + lobe * lobe - 2.0 * lobe * dot(l, float3(d.xy, down));
                 sky += front * has.x;
                 sun += front * has.y * (1.0 - lobe * lobe) / (k * sqrt(k));
@@ -441,6 +443,9 @@ Texture2D<float4> ends : register(t15, space2);
 Texture2D<float4> nearEnds : register(t18, space2);
 RWTexture2D<float4> airNear : register(u1, space2);
 RWTexture2D<float4> airAll : register(u2, space2);
+// What haze sends on of the light it meets, the rest it keeps: an average air over land at
+// 550 nm (Hess, Koepke and Schult 1998).
+#define AIR_SENDS_ON 0.925
 uint mixed(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
 [numthreads(8, 8, 1)]
 void fogLight(uint3 id : SV_DispatchThreadID)
@@ -480,7 +485,7 @@ void fogLight(uint3 id : SV_DispatchThreadID)
         before = t;
         if (z >= end) break;
     }
-    amount *= 0.9;
+    amount *= AIR_SENDS_ON;
     if (all((id.xy & 7u) == 3u))
     {
         world.InterlockedAdd(OFF_PATH + 516u, uint(min(lum(airAll[id.xy].rgb) * 4096.0, 65535.0)));

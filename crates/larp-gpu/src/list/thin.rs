@@ -340,7 +340,7 @@ static DEFERRING: AtomicBool = AtomicBool::new(true);
 static ADAPT: Mutex<Option<adapt::Adapt>> = Mutex::new(None);
 
 fn deferring() -> bool {
-    DEFERRING.load(Relaxed)
+    crate::abrun::side(crate::abrun::Switch::DeferLists).unwrap_or_else(|| DEFERRING.load(Relaxed))
 }
 
 /// A frame the title presented (`crate::host`'s meter): with
@@ -973,6 +973,9 @@ const SPINNERS_MOST: usize = 2;
 /// step before it sleeps. Off by default: it trades processor time for wakes,
 /// which only a run on the machine can price.
 fn spin_us() -> u32 {
+    if let Some(on) = crate::abrun::side(crate::abrun::Switch::ThinSpin) {
+        return if on { 100 } else { 0 };
+    }
     static US: OnceLock<u32> = OnceLock::new();
     *US.get_or_init(|| spin_us_from(std::env::var("LARP_THIN_SPIN_US").ok().as_deref()))
 }
@@ -3274,11 +3277,15 @@ fn start() {
             let _registration = (prio_mode.peak_priority() > 0)
                 .then(|| WORKER_SLOTS[slot].register_current_thread());
             let hold = priority_hold();
-            let spin_most = spin_us();
-            let mut spin = Spin::new(spin_most);
+            let mut spin = Spin::new(spin_us());
             // The last recording was left open: its recorder has more to come.
             let mut expecting = false;
             loop {
+                // Read each time: a comparison (`abrun`) turns it on and off.
+                let spin_most = spin_us();
+                if spin_most != 0 && spin.us == 0 && spin.rest == 0 {
+                    spin = Spin::new(spin_most);
+                }
                 // Raised, but not among BOOSTED_WORKERS while there is no work.
                 let mut asleep_raised = false;
                 let (mut recording, mut active, more) = {

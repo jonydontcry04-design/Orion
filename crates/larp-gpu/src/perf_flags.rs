@@ -57,6 +57,9 @@ pub(crate) fn upload_arena_shared() -> bool {
 /// four seconds of its own. Dispatches and culls wait the same either way.
 #[inline]
 pub(crate) fn frame_wait_shared() -> bool {
+    if let Some(on) = crate::abrun::side(crate::abrun::Switch::FrameWaitShared) {
+        return on;
+    }
     static ON: OnceLock<bool> = OnceLock::new();
     env_bool(&ON, "LARP_FRAME_WAIT_SHARED", "one second of shader waits shared by a frame's draws")
 }

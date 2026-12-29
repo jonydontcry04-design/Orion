@@ -18,7 +18,10 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true, args:
 const page = await (await browser.newContext({ viewport: { width, height }, reducedMotion: intro ? 'no-preference' : 'reduce' })).newPage()
 page.on('pageerror', e => console.log('ERROR', e.message))
 page.on('console', m => m.type() === 'error' && console.log('CONSOLE', m.text()))
-await page.addInitScript(bridge, responses(repo, 'es'))
+const table = responses(repo, 'es')
+if (process.env.UI_FIRST_RUN) table.bootstrap = { ...table.bootstrap, firstRun: true }
+if (process.env.UI_MEMORY) table.live_usage = { ...table.live_usage, vramUsed: 7.8 * 2 ** 30, ramUsed: 28 * 2 ** 30 }
+await page.addInitScript(bridge, table)
 await page.goto(`http://127.0.0.1:${server.address().port}`)
 if (intro) for (let i = 0; i < 6; i++) { await page.screenshot({ path: join(out, `intro-${i}.png`) }); await page.waitForTimeout(300) }
 await page.locator('#boot-splash').waitFor({ state: 'detached' })
@@ -31,6 +34,10 @@ if (!intro) {
     await page.locator(button).click(); await page.waitForTimeout(300)
     await page.screenshot({ path: join(out, name + '.png') }); await page.keyboard.press('Escape')
   }
+}
+if (!intro) {
+  await page.locator('.nav [data-link="orion-support"], .nav .orion-link').last().click(); await page.waitForTimeout(300)
+  await page.screenshot({ path: join(out, 'Apoyo.png') }); await page.keyboard.press('Escape')
 }
 if (!intro) for (const tab of ['Settings', 'Saves', 'Mods', 'System', 'Benchmark', 'Logs']) {
   const b = page.locator(`[data-tab="${tab}"]:visible, [data-sub="${tab}"]:visible`).first()

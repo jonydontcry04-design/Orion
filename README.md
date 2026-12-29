@@ -400,7 +400,7 @@ Before each game tick, the first rule that matches decides whether Reflex may de
 
 By default, capped direct presents split the wait between the game's blocking flip and the final call to Present. Set `LARP_PRESENT_GATE=0` to keep the whole wait at the flip. This setting is independent of the Streamline limiter.
 
-Scheduling, pipeline retention and long-frame diagnostics incorporate work from [recompdev/Tequila v0.1.0](https://github.com/recompdev/tequila/tree/b1bafc74a939a183e36f98b175cb277c15a50b1f) under the GNU GPL.
+Scheduling, pipeline retention and long-frame diagnostics incorporate work from [recompdev/Tequila v0.1.0](https://github.com/recompdev/tequila/tree/b1bafc74a939a183e36f98b175cb277c15a50b1f) under the GNU GPL. Three compute replacements come from its v0.8.1 (`7a1051a2`): classified fog (`915ed81ea580a276` with `gather_classified*.hlsli`), the local exposure histogram (`fd46520032208bed`) and the probe radiance update (`8cb27ccf2d50c606`).
 
 ## Build from source
 

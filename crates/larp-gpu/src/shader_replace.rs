@@ -184,8 +184,11 @@ macro_rules! promotion_contract {
 const PROMOTIONS: &[(&str, [&str; 4])] = &[
     promotion_contract!("2dc364df5d3278b8.compute"),
     promotion_contract!("34fb51b8a0312e82.compute"),
+    promotion_contract!("8cb27ccf2d50c606.compute"),
+    promotion_contract!("915ed81ea580a276.compute"),
     promotion_contract!("940c2635dc1312f4.compute"),
     promotion_contract!("f0c91b4d2578f5bf.compute"),
+    promotion_contract!("fd46520032208bed.compute"),
 ];
 
 /// A usable file of the folder.
@@ -2464,9 +2467,17 @@ mod tests {
             larp_shader::emit::promote_bindings_enabled()
         );
 
-        // Validate all 16 sidecar files for the 4 promoted replacements in `shaders/replace/`.
+        // Validate all 28 sidecar files for the 7 promoted replacements in `shaders/replace/`.
         let replace_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/replace");
-        for hash in ["2dc364df5d3278b8", "34fb51b8a0312e82", "940c2635dc1312f4", "f0c91b4d2578f5bf"] {
+        for hash in [
+            "2dc364df5d3278b8",
+            "34fb51b8a0312e82",
+            "8cb27ccf2d50c606",
+            "915ed81ea580a276",
+            "940c2635dc1312f4",
+            "f0c91b4d2578f5bf",
+            "fd46520032208bed",
+        ] {
             let cbvs = super::read_cbvs(&replace_dir.join(format!("{hash}.compute.cbvs")))
                 .unwrap_or_else(|e| panic!("{hash}.cbvs: {e}"));
             let (_, srvs) = super::read_srvs(&replace_dir.join(format!("{hash}.compute.srvs")))

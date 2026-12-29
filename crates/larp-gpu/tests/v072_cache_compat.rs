@@ -257,7 +257,10 @@ fn replacement_inputs() {
             section(build, "fn compile(", "fn stage_replacements(").to_owned(),
             section(build, "fn replacements()", "compile_pending(jobs,").to_owned(),
         ]),
-        "a8ced8bbd37691eb4f1119e339b2a460e155f0ce9cf6cd9a94cdfa9030de6ee8",
+        // Three replacements more (classified fog, exposure histogram, probe update).
+        // Each container is keyed by its own bytes, so only those three programs are
+        // built again. `shipped_replacements` still holds every earlier one.
+        "b7fe20b1976479dbfcd9dc321cd5fbbbbdf3f4d56107582de9cb9386395feeb1",
     );
 }
 
@@ -319,7 +322,8 @@ fn shipped_replacements() {
             (name, digest)
         })
         .collect();
-    assert_eq!(expected.len(), 184);
+    // The 184 of v0.7.2, unchanged, and the fifteen files of the three added since.
+    assert_eq!(expected.len(), 199);
     let mut names = Vec::new();
     for path in files(&dir) {
         let name = path
@@ -470,8 +474,18 @@ bf8db596bad34e7d66a06dec3bb7ea8ceacf98b88941ed5f2bb59271acce08dc  813783478ebb80
 a5b0a7ef1da45cde0399b4eaff2c654e2c3dd583b5571698abe014867b2d18fa  813783478ebb80e6.compute.views
 28b3a972307fcbd4504158fcc49348081aae9f6594797a7d996897f04ac16434  881646f629ed5b13.compute.dxil
 ff9e5c562d38e404780e46b3da5757695d3939524f32087eaba5875f23a824f7  881646f629ed5b13.compute.views
+6d555942580830294724c5e52a726c1398b801bef1c765305379e76c912960d9  8cb27ccf2d50c606.compute.cbvs
+e16e35caed8301acb65e6ad91550d8058f5e206acc6ab73315e79a4e3097af01  8cb27ccf2d50c606.compute.dxil
+36d1efaa84b8e2ef46a8ca1c8437ddb6e8711148168fefc756c44af293c59a0f  8cb27ccf2d50c606.compute.srvs
+0d564b2ea6e433fe9af70367ed30f90c713838604ec9300f7ed45b6803117217  8cb27ccf2d50c606.compute.tsrvs
+b8ab0ff4fa63e2650b2b13a967cbf53ed2cf2cb13af8bd2f34f6d94c610c4741  8cb27ccf2d50c606.compute.tuavs
 9ef1160a9353bcc4bd8361133ae15e136371944ea23b13082bc5b5077b540c1c  8e5d070d8d4793ea.compute.dxil
 a81f22f176a967040b0cf3218035a6033b7d8bd52f5312cb840a65e0a6623426  8e5d070d8d4793ea.compute.views
+397f79fa58fa61ee221eb63513702450fab4b826bbf695b168e94e2c9034fd33  915ed81ea580a276.compute.cbvs
+d41defb90c10879fbe948e77005fe64cf44a3cac476bddab404e2a7c03842d56  915ed81ea580a276.compute.dxil
+73ddaf419d8614efc7b8b7690da6a3e6784afd04366b391c9ee6d6f1e85489af  915ed81ea580a276.compute.srvs
+ad0b591fa1eb8b0f75a72dff02d06ee794035672ff8a90c5fa69dd0bca48e345  915ed81ea580a276.compute.tsrvs
+e55b98701aaf3fe8bb7a6899af7dd259c6a339a86ce35e11db134f703a9bbb72  915ed81ea580a276.compute.tuavs
 368356df89d5449183fa812f507ec30c5ecdeb9ee305aa0830a459880db68cfb  926c46bab3b86bd6.compute.dxil
 07aa70956a08631f1ce8e2aa4c8352ee5bfb309f9b818f29bbf1ac5cd010a481  940c2635dc1312f4.compute.cbvs
 6fa8c43a0c3368fd4189d8e6414b7e21e73775457285fb5d037b714acaa9cef1  940c2635dc1312f4.compute.dxil
@@ -560,6 +574,11 @@ ac53950bf1fa8f2f7808de8923e794b0f57d9afee22e78c75c59e91b81a1877b  f656e96a62bb11
 3b1b5dba8ec8e207e232ce3952a748acda5c7d0e7e38d4145772cddc14749fbc  f76abe011ea678b3.compute.views
 b91c06568d38413fd99b1d9025ab2bd1739b12209dd3f0dbcf6790f069a1831c  fb515ca95d694c18.compute.dxil
 bd80b02ebb430507d2e48411f2ffac5aadf8275dbed9c41a9017690730448902  fb515ca95d694c18.compute.views
+b792b2ad83caa9ca6d8cb98a31b7112453133d1184161a3279f2fc142d4ab46d  fd46520032208bed.compute.cbvs
+de2dd7509597f3c8459b6edce2ed369550f2c1525aa4690e70efb7eaccf9d05b  fd46520032208bed.compute.dxil
+6f3fc3ce33f4d53f94baa0359b6ed945bf0bd5c2f515ef490a3463d1e31d3a12  fd46520032208bed.compute.srvs
+0b922226acaa5460cde1a30e78af764fea8898d56209d42c16d144cff4085904  fd46520032208bed.compute.tsrvs
+f70e38d949b92efb11134e63250dca95f9fedfe872ed872a490c653a4e38b42e  fd46520032208bed.compute.tuavs
 6607ca2d6fe7a3a68511d8937510fff7b8edcbf689046a33ab72275a9dc9ffd3  ffd9788ba9fec033.compute.dxil
 b062bcbae0784633e844c091168ccc1a0abd39a49ced1e243ce3b8761eae179e  ffd9788ba9fec033.compute.views
 bf9e3fb3ce0fd55641827a7511dd027b68774deb2af7d50894310cbc66a2332b  nvidia-od/191ecaed66eea3b1.compute.dxil

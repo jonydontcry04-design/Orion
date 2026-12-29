@@ -14,6 +14,7 @@ Todo lo descrito se ejecutó en una sola PC (Windows 11, una tarjeta AMD de 8 GB
 - **Diagnóstico de conexión.** Muestra dónde empieza una conexión lenta: la PC, el router, el proveedor o el servidor.
 - **Actualizaciones.** Solo se leen las versiones de ORION, y siempre se pregunta primero. Una descarga interrumpida continúa, y si una actualización nunca se abre, se ofrece la versión que reemplazó.
 - **Menos huecos al conducir (RX 7000 en Windows).** El procesador espera las copias en lugar de la tarjeta. En una RX 7600, seis comparaciones alternadas de conducción rápida dieron 1,9 % más de fotogramas por segundo y 4,8 % más en el 1 % más bajo. En las demás tarjetas queda apagado porque no se midió (`ORION_COPY_CPU_WAIT`).
+- **Tres sombreadores más ligeros.** Niebla, exposición local y sondas de luz, tomados de Tequila 0.8.1. En la misma tarjeta, 0,48 ms menos por fotograma de media en doce comparaciones de una escena fija.
 - **Estabilidad.** Los sombreadores que llegan tarde comparten un segundo de espera por fotograma, un programa de partículas nunca recibe más trabajo del que admite la tarjeta, y el trazado de rayos construye una escena solo después de sus partes.
 - **Paneles.** F9 y F10 están en español de México y usan los colores del launcher.
 - **Diagnóstico.** Un desbordamiento de pila ahora indica en el registro de fallos qué lo provocó, y `LARP_AB_RUN` compara una opción activada y desactivada dentro de una misma ejecución.

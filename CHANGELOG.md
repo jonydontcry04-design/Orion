@@ -17,6 +17,8 @@ Everything here was run on one PC (Windows 11, an AMD card with 8 GB). Other car
 - **Diagnostics.** A stack overflow now names who led to it in the crash log, and `LARP_AB_RUN` compares a switch with itself off inside one run.
 - **Cache.** The shader translation did not change from 1.0.0: keep your cache. The new program makes its pipelines again at the first start.
 - **Ray-traced light.** Off by default and experimental, in Graphics and F10: rays shade corners, or contacts, or contacts and the shadows of the sun. It needs DXR 1.1, shader model 6.6 and DLSS, FSR or XeSS, and keeps the game's own light where any of them is missing. No light bounces: this is not path tracing. Adapted from larp-more-better v0.9.1 (GPL-3.0-or-later), with an edge-aware filter of ORION's own. Requires **0 shader rebuilds**.
+- **macOS launcher (experimental, never run on a Mac).** Native for Apple silicon and Intel, with its own folders, chip, RAM and live processor figures. It can start the engine through a CrossOver or Wine you already have, and says why when a Mac cannot play. The engine has not been adapted to macOS, so the game may not start. Nothing from Apple or CodeWeavers is included. After vodka-macos.
+- **Linux.** The launcher compiles again and shows live processor and RAM use. There is a script for a Debian package. Not run on Linux for this release.
 - **A new look.** The launcher, F9, F10 and the notices are redrawn around the planet with one icon family. Home shows live GPU, VRAM, CPU and RAM use as Windows gives it. F9 shows how full the card's memory is and what is left, and notices tell a failure from a warning.
 
 ## 1.0.0 - First ORION release

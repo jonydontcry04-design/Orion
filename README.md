@@ -34,6 +34,14 @@ Everything from here on is the upstream README, adapted only where a program or 
 
 ## Requirements
 
+| System | What works | Tested by Orion |
+| --- | --- | --- |
+| Windows 10 or 11 x64 | Launcher and game | Yes, on one PC with Windows 11 and a Radeon RX 7600 |
+| Linux x86-64 | Launcher, and the game through your own Proton or Wine. Experimental. [Linux guide](linux/README.md) | No |
+| macOS 14 or newer | Launcher. The game is not known to start, and cannot on Intel Macs or before macOS 15. Experimental. [macOS guide](macos/README.md) | No |
+
+The rest of this section is about the PC the game runs on.
+
 - **Minimum GPU** is **NVIDIA RTX** or **AMD Radeon RX 6000+ (RDNA 2+)**, with **8 GB or more of VRAM** on either family. NVIDIA RTX is upstream's tested Windows configuration; Orion itself was tested only on a Radeon RX 7600. GPUs without mesh shaders may show missing objects.
 - ⚠️ AMD Radeon support is experimental (RDNA 2 or newer). Even high-end GPUs may crash, show missing textures or fail to start. Start with FSR and frame generation off.
 - Selected Radeon RX 7000 cards enable the car glass shader by default. RX 6000, RX 9000 and unrecognized Radeon devices skip it because some drivers hang or crash during compilation. Car windows may appear dark or flicker when it is skipped. Set `LARP_AMD_GLASS_PREPASS=0` before starting the launcher to disable the shader on other Radeon cards.
@@ -435,6 +443,7 @@ VODKA, and Orion with it, is licensed under **GPL-3.0-or-later**. Third-party so
 - **[larpalpatin/LarpCeption](https://github.com/larpalpatin/LarpCeption)** v2 (REA's `super4-gpu-only`, `35bfab6`, GPL-3.0-or-later) originated dynamic LPT scheduling with ready-phase hoisting, the lighting splits and the phase 11 scene/water/SSR split. VODKA adapted this work via **[cuddlyblanket/larp-frontier](https://git.gtahub.st/cuddlyblanket/larp-frontier)** and larp-more-better. See [Frontier's credits](https://git.gtahub.st/cuddlyblanket/larp-frontier/src/commit/2d1a38811dfb9806b04db75a51a4eaf5ba389fcc/CREDITS.md).
 - **[mythical](https://git.gtahub.st/cuddlyblanket/larp-frontier/commit/96e6ddc141e05df91d8282e8d45e2327834d3d66)** wrote the screen-space reflection ray pre-pass and idle LDS read rules in larpcity/larp #4059 (GPL-3.0-or-later). VODKA adapted the rules in `whole.rs` and `idle_lds_reads.rs` via Frontier, SousaTrashBin/larp (`959b4f0`) and [VGLALALA/vodka-rdna #39](https://github.com/VGLALALA/vodka-rdna/pull/39).
 - **[MrEikka/jaxe](https://git.gtahub.st/MrEikka/jaxe)** provided the XeSS frame generation port's source (`crates/jaxe-gpu/src/xefg.rs`, GPL-3.0), cube range checks via ByBogdy and half-float rounding and tests (`735b23a27d`, ported by @notgoodatstocks in #4879).
+- **[mathiash98/vodka-macos](https://github.com/mathiash98/vodka-macos)** (GPL-3.0) found what D3DMetal, Rosetta and CrossOver need to play the title on Apple silicon. Orion's macOS launcher follows its version limits and runner variables. None of its engine changes are included.
 - **[VODKA Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued)** (GPL-3.0-or-later): **ClemEsBot1** wrote the shader wait shared by a frame's draws (`82bd68cd`); **samblian** capped the explosion sprite dispatch that stopped the card (`2ceec4ff`), found by **firewaterburn12345**; ray tracing fixes: pool returns after a drain by **ابن بطّوطة** (`983e74a8`) and scene builds ordered after their parts by **Sanjxz** (`0ef6ff13`).
 - **[ka1qux/Clancy](https://github.com/ka1qux/clancy-larp)** provided the translation manifest framework, per-profile output digests and script frame layout. **LinkoArts** contributed the entity search recovery used by the script guard.
 - **[megafist-dragon](https://github.com/skuza-oss/vodka/pull/468)** contributed local shadow rules via recompdev/tequila. [Frontier credits affluentlizard](https://git.gtahub.st/cuddlyblanket/larp-frontier/commit/d46b4937e5addbca2390cfe41917d8e7376a2a9c) for its related plain-visibility shadow atlas fix. VODKA packs visibility and class together and uses the filter normalization from [Zedjones](https://github.com/skuza-oss/vodka/pull/4057).

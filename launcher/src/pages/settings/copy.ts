@@ -97,6 +97,7 @@ export const settingCopy: Record<string, SettingCopy> = {
   },
   traced_light: {
     label: 'Ray-traced light',
+    tag: 'Beta',
     description: 'Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.',
     impact: { GPU: 3, VRAM: 1 },
   },

@@ -112,7 +112,7 @@ def report_path(name, protected, kind):
     return path
 
 TOOLS = {"orion.exe", "orion-launcher.exe"}
-STATIC = set("""LICENSE README.md CHANGELOG.md linux/README.md linux/run.sh linux/setup.sh
+STATIC = set("""LICENSE LEEME.md README.md CHANGELOG.md linux/README.md linux/run.sh linux/setup.sh
 linux/common.sh scripts/get-runtimes.ps1 licenses/Archivo-OFL.txt licenses/D3D12MA-LICENSE.txt
 licenses/D3D12MA-NOTICES.txt licenses/NIS-LICENSE.txt licenses/VI-Ultrawide-CREDITS.txt
 licenses/VI-Ultrawide-LICENSE.txt licenses/libdeflate-COPYING.txt licenses/opus-COPYING.txt licenses/addrlib-Mesa-NOTICES.txt licenses/THIRD-PARTY-NOTICES.txt""".split())

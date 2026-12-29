@@ -640,7 +640,7 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('orion.exe', 'orion-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
+$rootFiles = @('orion.exe', 'orion-launcher.exe', 'LICENSE', 'LEEME.md', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
@@ -653,6 +653,7 @@ $copies = [ordered]@{
     'linux/common.sh' = 'linux\common.sh'
     'linux/README.md' = 'linux\README.md'
     'LICENSE' = 'LICENSE'
+    'LEEME.md' = 'LEEME.md'
     'README.md' = 'README.md'
     'CHANGELOG.md' = 'CHANGELOG.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'

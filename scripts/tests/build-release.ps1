@@ -60,7 +60,7 @@ try {
     # Keep the native probe distinct from the game in process listings.
     $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\build-release.ps1'))
     [IO.File]::WriteAllText($packager, $source.Replace('\release\orion.exe', '\release\ManifestFixture.exe'))
-    foreach ($file in @('LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/larp-ultrawide/CREDITS.txt',
+    foreach ($file in @('LICENSE', 'LEEME.md', 'README.md', 'scripts/get-runtimes.ps1', 'crates/larp-ultrawide/CREDITS.txt',
         'crates/larp-ultrawide/LICENSE', 'third-party/libdeflate-1.27/COPYING', 'third-party/opus-1.5.2/COPYING',
         'third-party/NOTICES-addrlib-mesa.txt', 'THIRD-PARTY-NOTICES.txt',
         'crates/larp-gpu/d3d12ma/LICENSE.txt', 'crates/larp-gpu/d3d12ma/NOTICES.txt')) {

@@ -1,5 +1,7 @@
 # Orion
 
+**Español:** la guía principal está en [LEEME.md](LEEME.md).
+
 Orion is a personal fork of [VODKA](https://git.gtahub.st/skuza/vodka) by **skuza**, which is a standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply. Orion keeps the upstream code, credits and licence (GPL-3.0-or-later); it is not an official VODKA build and is not endorsed by its authors.
 
 **This repository and its packages contain no original game files, game code, game assets, saves, caches, or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher. The layer uses replacement HLSL written by hand or adapted from the layer's own shader translation output. See `shaders/replace/README.md` in the source tree.
@@ -49,7 +51,7 @@ For a portable installation, take `orion-win64.zip` and `SHA256SUMS.txt` from th
 
 To keep launcher settings beside the executable, create an empty file named `orion-portable.txt` next to `orion-launcher.exe` before first launch. Existing saves and settings stay where they are.
 
-New installations follow the Windows display language. Choose **Settings → Launcher → Language** to switch languages or return to **System Default**. This setting only changes the launcher. The game has its own text and subtitle setting.
+New installations start in Spanish. Choose **Settings → Launcher → Language** to switch languages or to follow Windows with **System Default**. This setting only changes the launcher. The game has its own text and subtitle setting.
 
 With multiple controllers connected, Auto checks for duplicate input from remapping software. This can delay PlayStation buttons and triggers by about 16 ms. Two simultaneous button presses on different controllers can look like a duplicate.
 

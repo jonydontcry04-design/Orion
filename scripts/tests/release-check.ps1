@@ -91,7 +91,7 @@ class Release(Offline):
         dist = self.root / "dist"
         archive = distribution(dist)
         tree = dist / "orion-win64"
-        for name in ("README.md", "CHANGELOG.md", "LICENSE"):
+        for name in ("LEEME.md", "README.md", "CHANGELOG.md", "LICENSE"):
             shutil.copyfile(REPO / name, tree / name)
         pack(dist)
         pkg = inspect_package(archive, f.REV, "0.7.8", True)

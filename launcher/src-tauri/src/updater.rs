@@ -555,7 +555,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let second = iter.next();
     match (first, second) {
         (
-            "orion.exe" | "larp.exe" | "orion-launcher.exe" | "LICENSE" | "README.md"
+            "orion.exe" | "larp.exe" | "orion-launcher.exe" | "LICENSE" | "LEEME.md" | "README.md"
             | "CHANGELOG.md",
             None,
         ) => Some(clean),

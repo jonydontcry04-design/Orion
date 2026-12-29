@@ -2534,4 +2534,7 @@ export default {
   "The archive has no .dll or .asi mod": "Gói không có mod .dll hoặc .asi nào",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "Gói có mod ở nhiều thư mục. Hãy giải nén và chọn tệp bạn muốn.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} đã có trong thư mục mod. Không có gì thay đổi.",
+  "This PC right now": "Máy tính này lúc này",
+  "In use": "Đang dùng",
+  "No reading": "Không có số đo",
 } satisfies Record<string, string>

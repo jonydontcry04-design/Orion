@@ -116,11 +116,12 @@ import './redesign.css'
 import './brand-dawn.css'
 import './orion.css'
 import './orion2.css'
+import './orion3.css'
 import { startOrionPlanet } from './orion-planet'
 import { refreshHomePlaytime } from './pages/home'
 
 const splashPlanet = document.getElementById('bs-planet')
-if (splashPlanet instanceof HTMLCanvasElement) startOrionPlanet(splashPlanet, { x: 0.5, y: 0.5, r: 0.3 })
+if (splashPlanet instanceof HTMLCanvasElement) startOrionPlanet(splashPlanet, { x: 0.5, y: 0.5, r: 0.29, dawn: true })
 import { showRow, stepRow } from './pages/settings/selector'
 
 function wireEvents(): void {

@@ -2512,4 +2512,7 @@ export default {
   "The archive has no .dll or .asi mod": "アーカイブに .dll または .asi の MOD がありません",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "アーカイブ内の MOD が複数のフォルダーに分かれています。展開して必要なファイルを選んでください。",
   "{0} is in the mods folder already. Nothing was changed.": "{0} はすでに MOD フォルダーにあります。何も変更していません。",
+  "This PC right now": "このPCの現在の状態",
+  "In use": "使用中",
+  "No reading": "測定値なし",
 } satisfies Record<string, string>

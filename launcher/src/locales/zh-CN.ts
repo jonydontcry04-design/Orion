@@ -2545,4 +2545,7 @@ export default {
   "The archive has no .dll or .asi mod": "压缩包中没有 .dll 或 .asi 模组",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "压缩包中的模组位于多个文件夹。请解压后选择需要的文件。",
   "{0} is in the mods folder already. Nothing was changed.": "{0} 已在模组文件夹中。未做任何更改。",
+  "This PC right now": "此电脑当前状态",
+  "In use": "使用中",
+  "No reading": "无读数",
 } satisfies Record<string, string>

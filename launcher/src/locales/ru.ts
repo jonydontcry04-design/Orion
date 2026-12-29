@@ -2598,4 +2598,7 @@ export default {
   "The archive has no .dll or .asi mod": "В архиве нет модов .dll или .asi",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "В архиве моды лежат в нескольких папках. Распакуйте его и выберите нужный файл.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} уже есть в папке модов. Ничего не изменено.",
+  "This PC right now": "Этот ПК сейчас",
+  "In use": "Используется",
+  "No reading": "Нет данных",
 } satisfies Record<string, string>

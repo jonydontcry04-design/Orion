@@ -65,6 +65,7 @@ export function responses(repo, language = 'en') {
       vramBudgetBytes: 7 * GB, ramBytes: 32 * GB, logicalCores: 16, os: 'Windows 11',
       cpu: { name: 'Fixture CPU', hybrid: false, x3d: false, logicalCores: 16 }, cpuAuto: { profile: null, values: { workers: 0, asyncCompute: true }, reason: '' }, cpuProfiles: [] },
     load_settings: {}, check_path: null, inspect_game_dir: null, check_setup: '', previous_releases: [], playtime_seconds: 0,
+    live_usage: { cpu: 18, gpu: 42, ramUsed: 13.4 * 2 ** 30, ramTotal: 32 * 2 ** 30, vramUsed: 3.1 * 2 ** 30, vramTotal: 8 * 2 ** 30 },
     check_update: { currentVersion: version, latestVersion: version, updateAvailable: false, releaseName: version, releaseUrl: '', notes: '', assetUrl: null, assetSize: null, checksumsUrl: null },
     game_displays: { displays: [{ id: '1', device: '1', name: 'Fixture', width: 1920, height: 1080, primary: true, number: 1 }], last: null },
     pc_checks: ['ok', 'warn'].map(status => ({ id: `fixture-${status}`, title: `Fixture ${status}`, status, detail: 'Simulated row', admin: false, reboot: false })),

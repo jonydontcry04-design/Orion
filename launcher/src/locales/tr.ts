@@ -2356,4 +2356,7 @@ export default {
   "The archive has no .dll or .asi mod": "Arşivde .dll veya .asi modu yok",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "Arşivde birden fazla klasörde mod var. Arşivi açın ve istediğiniz dosyayı seçin.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} zaten mod klasöründe. Hiçbir şey değiştirilmedi.",
+  "This PC right now": "Bu bilgisayar şu anda",
+  "In use": "Kullanımda",
+  "No reading": "Ölçüm yok",
 } satisfies Record<string, string>

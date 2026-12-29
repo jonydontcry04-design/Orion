@@ -2560,4 +2560,7 @@ export default {
   "The archive has no .dll or .asi mod": "압축 파일에 .dll 또는 .asi 모드가 없습니다",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "압축 파일의 모드가 여러 폴더에 있습니다. 압축을 풀고 원하는 파일을 선택하세요.",
   "{0} is in the mods folder already. Nothing was changed.": "{0}이(가) 이미 모드 폴더에 있습니다. 변경된 것은 없습니다.",
+  "This PC right now": "현재 이 PC 상태",
+  "In use": "사용 중",
+  "No reading": "측정값 없음",
 } satisfies Record<string, string>

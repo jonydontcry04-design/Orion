@@ -2356,4 +2356,7 @@ export default {
   "The archive has no .dll or .asi mod": "لا يحتوي الأرشيف على تعديل ‎.dll أو ‎.asi",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "يحتوي الأرشيف على تعديلات في عدة مجلدات. فك ضغطه واختر الملف الذي تريده.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} موجود بالفعل في مجلد التعديلات. لم يتغير شيء.",
+  "This PC right now": "هذا الحاسوب الآن",
+  "In use": "قيد الاستخدام",
+  "No reading": "لا توجد قراءة",
 } satisfies Record<string, string>

@@ -2356,4 +2356,7 @@ export default {
   "The archive has no .dll or .asi mod": "El archivo no contiene ningún mod .dll o .asi",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "El archivo tiene mods en varias carpetas. Descomprímelo y elige el que quieras.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} ya está en la carpeta de mods. No se cambió nada.",
+  "This PC right now": "Tu PC en este momento",
+  "In use": "En uso",
+  "No reading": "Sin lectura",
 } satisfies Record<string, string>

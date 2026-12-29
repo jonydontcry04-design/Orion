@@ -187,6 +187,9 @@ pub(crate) struct HostPolicy {
     /// and the submission behind it waits for it. Elsewhere it is taken to,
     /// until measured (`LARP_COPY_QUEUE_PARALLEL=0` or `1` overrides).
     pub copy_queue_parallel: bool,
+    /// The most milliseconds the submitting thread waits for the copy queue
+    /// in the graphics queue's place (`crate::host`, `copy_wait`); 0 never.
+    pub copy_cpu_wait_ms: u32,
     pub tiled_alias_allowed: bool,
     pub whole_buffers: bool,
     pub limit_pager_budget: bool,
@@ -283,6 +286,10 @@ impl HostPolicy {
             cbv_stride_word: amd,
             tiles_after_copies: new_tiles_after_copies(amd, setting("LARP_TILES_AFTER_COPIES").as_deref()),
             copy_queue_parallel: copy_queue_parallel(native_nvidia, setting("LARP_COPY_QUEUE_PARALLEL").as_deref()),
+            copy_cpu_wait_ms: copy_cpu_wait_ms(
+                amd && !wine && family == GpuFamily::Rdna3,
+                setting("ORION_COPY_CPU_WAIT").as_deref(),
+            ),
             tiled_alias_allowed,
             whole_buffers: setting("LARP_WINE_NO_SPARSE").map_or(nvidia_wine, |v| v.trim() != "0"),
             limit_pager_budget: nvidia_wine,
@@ -372,6 +379,7 @@ impl HostPolicy {
             (self.cbv_stride_word, "cbv-stride"),
             (self.tiles_after_copies, "tiles-after-copies"),
             (!self.copy_queue_parallel, "one-hardware-queue"),
+            (self.copy_cpu_wait_ms != 0, "copy-wait-on-cpu"),
             (self.tiled_alias_allowed, "tiled-alias-allowed"),
             (self.whole_buffers, "whole-buffers"),
             (self.limit_pager_budget, "pager-cap"),
@@ -566,6 +574,13 @@ fn new_tiles_after_copies(amd: bool, setting: Option<&str>) -> bool {
     }
 }
 
+/// [`HostPolicy::copy_cpu_wait_ms`]: on where it was measured, RDNA 3 on
+/// Windows. `ORION_COPY_CPU_WAIT=0` turns it off, 1 to 8 on with that many
+/// milliseconds on any card; anything else is not a setting.
+fn copy_cpu_wait_ms(measured: bool, setting: Option<&str>) -> u32 {
+    setting.and_then(|v| v.trim().parse().ok()).filter(|ms| *ms <= 8).unwrap_or(if measured { 5 } else { 0 })
+}
+
 /// [`HostPolicy::copy_queue_parallel`]: measured false on native NVIDIA
 /// alone, so every other adapter keeps the copy queue as it was.
 fn copy_queue_parallel(native_nvidia: bool, setting: Option<&str>) -> bool {
@@ -692,6 +707,13 @@ mod tests {
         for setting in [None, Some(""), Some("unknown")] {
             assert!(new_tiles_after_copies(true, setting));
             assert!(!new_tiles_after_copies(false, setting));
+        }
+    }
+
+    #[test]
+    fn the_cpu_waits_for_copies_only_where_measured_or_asked() {
+        for (setting, on, off) in [(None, 5, 0), (Some("0"), 0, 0), (Some(" 3 "), 3, 3), (Some("9"), 5, 0), (Some("-1"), 5, 0)] {
+            assert_eq!((copy_cpu_wait_ms(true, setting), copy_cpu_wait_ms(false, setting)), (on, off), "{setting:?}");
         }
     }
 

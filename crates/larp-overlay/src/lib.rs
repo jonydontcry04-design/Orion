@@ -10,6 +10,7 @@
 //!
 //! Lengths are in design units: pixels of a 1280 x 720 picture.
 
+pub mod art;
 pub mod canvas;
 pub mod geometry;
 pub mod lang;
@@ -68,6 +69,44 @@ pub struct Vram {
     pub budget: u64,
     /// What holds it, largest first. Drawn as segments of the bar.
     pub pools: Vec<Pool>,
+}
+
+/// How close the card's memory is to running out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    Calm,
+    /// Past the target, or nine tenths of what Windows grants: the share
+    /// the VRAM alert starts at.
+    Warning,
+    /// More than Windows grants the game: it moves memory to RAM.
+    Critical,
+}
+
+impl Vram {
+    /// The target, or the budget where there is none; 0 if neither is known.
+    pub fn limit(&self) -> u64 {
+        self.target.filter(|&n| n > 0).unwrap_or(self.budget)
+    }
+
+    pub fn level(&self) -> Level {
+        if self.budget > 0 && self.used > self.budget {
+            Level::Critical
+        } else if (self.limit() > 0 && self.used > self.limit()) || (self.budget > 0 && self.used >= self.budget / 10 * 9) {
+            Level::Warning
+        } else {
+            Level::Calm
+        }
+    }
+}
+
+#[test]
+fn memory_is_calm_then_a_warning_then_critical() {
+    let level = |used, target, budget| Vram { used, target, budget, pools: Vec::new() }.level();
+    assert_eq!(level(600, Some(700), 1000), Level::Calm);
+    assert_eq!(level(701, Some(700), 1000), Level::Warning);
+    assert_eq!(level(900, None, 1000), Level::Warning);
+    assert_eq!(level(1001, Some(700), 1000), Level::Critical);
+    assert_eq!(level(5, None, 0), Level::Calm);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

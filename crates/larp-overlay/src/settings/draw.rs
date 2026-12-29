@@ -1,5 +1,6 @@
 use super::layout::*;
 use super::{Control, Row, Setting, SettingsView, Target, SIZE};
+use crate::Level;
 use crate::lang::word;
 use crate::text::{baseline, fit, measure, Face, TextStyle};
 use crate::widgets::{self, ButtonLook, Stepper};
@@ -18,7 +19,7 @@ pub(super) fn panel(view: &SettingsView, theme: &Theme, scale: f32, opacity: u32
     }
     footer(&mut canvas, theme, view);
     widgets::card_edge(&mut canvas, theme, PANEL);
-    canvas.finish_round(widgets::CARD_RADIUS)
+    canvas.finish(widgets::CARD_RADIUS)
 }
 
 fn text(c: &mut Canvas, x: f32, y: f32, s: &str, style: TextStyle, colour: Rgb) -> f32 {
@@ -31,7 +32,7 @@ fn centred(c: &mut Canvas, rect: Rect, s: &str, style: TextStyle, colour: Rgb) {
 }
 
 fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
-    widgets::logo(c, t, Point::new(LOGO.x, LOGO.y), LOGO.width);
+    widgets::logo(c, Point::new(LOGO.x, LOGO.y), LOGO.width);
     for (i, rect) in tabs(view) {
         let colour = if i == view.tab {
             widgets::accent_slab(c, t, slab(rect));
@@ -45,7 +46,7 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     }
     let hover = view.hover == Some(Target::Close);
     if hover {
-        c.rounded(CLOSE, 2.0, t.surface);
+        c.rounded(CLOSE, 10.0, t.surface);
     }
     let style = TextStyle::new(Face::SemiBold, 15.0);
     let y = CLOSE.center().y;
@@ -125,8 +126,7 @@ fn list(c: &mut Canvas, t: &Theme, view: &SettingsView) {
 fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, setting: &Setting) {
     let selected = view.selected == i;
     if selected {
-        c.surface(rect, 2.0, t.surface);
-        c.fill(Rect::new(rect.x, rect.y, 3.0, rect.height), t.accent);
+        c.surface(rect, 10.0, t.surface.mix(t.accent, 0.1));
     }
     let y = rect.center().y;
     let control = control_rect(&setting.control, y);
@@ -134,11 +134,11 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
     text(c, LABEL_X, y, &label.text, LABEL, t.fg);
     if let (Some(tag), Some(bounds)) = (&setting.tag, label.tag) {
         let (line, ink) = if tag.warn { (t.warn, t.warn) } else { (t.line_strong, t.muted) };
-        c.outline(bounds, 0.0, 1.0, line);
+        c.outline(bounds, 5.0, 1.0, line);
         centred(c, bounds.inset(4.0), &tag.text, TAG, ink);
     }
     if let Some(dot) = label.dot {
-        c.polygon(&[Point::new(dot.x, dot.y - DOT_RADIUS), Point::new(dot.x + DOT_RADIUS, dot.y), Point::new(dot.x, dot.y + DOT_RADIUS), Point::new(dot.x - DOT_RADIUS, dot.y)], t.accent);
+        c.circle(dot, DOT_RADIUS, t.accent);
     }
 
     let hover = view.hover;
@@ -222,12 +222,17 @@ fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
     card(c, t, VRAM);
     let y = VRAM.y + 24.0;
     let bold = TextStyle::new(Face::Bold, BODY.size);
+    let mark = match memory.level() {
+        Level::Calm => t.fg,
+        Level::Warning => t.warn,
+        Level::Critical => t.danger,
+    };
     text(c, BAR.x, y, word("VRAM used"), bold, t.fg);
     let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
     let suffix = vram_suffix(memory.target, memory.budget);
     let x = BAR.right() - measure(&suffix, BODY);
     let used = format!("{:.1}", gb(memory.used));
-    text(c, x - measure(&used, bold), y, &used, bold, t.fg);
+    text(c, x - measure(&used, bold), y, &used, bold, mark);
     text(c, x, y, &suffix, BODY, t.muted);
     widgets::vram_bar(c, t, BAR, memory);
 }
@@ -267,10 +272,10 @@ fn info(c: &mut Canvas, t: &Theme, view: &SettingsView) {
 
 fn footer(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     c.surface(FOOT, 0.0, t.panel);
-    c.fill(rule(FOOT.x, FOOT.y, FOOT.right()), t.line_strong);
+    c.fill(rule(FOOT.x, FOOT.y, FOOT.right()), t.line);
     let style = TextStyle::new(Face::SemiBold, 14.0);
     let y = FOOT.center().y;
-    let version = fit(&format!("Orion {}", view.version), style, 240.0);
+    let version = fit(&format!("ORION {}", view.version), style, 240.0);
     let left = EDGE + text(c, EDGE, y, &version, style, t.muted) + 22.0;
     let mut x = FOOT.right() - EDGE;
     for hint in view.hints.iter().rev() {

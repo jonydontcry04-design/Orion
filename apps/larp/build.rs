@@ -42,6 +42,7 @@ fn main() {
     if !sources.is_dir() {
         println!("cargo:warning={} is missing: no replacement shaders are compiled", sources.display());
     }
+    forget_another_compiler();
     replacements();
     build_id();
 }
@@ -163,6 +164,38 @@ fn stage_replacements(out: &Path, built: &[PathBuf]) {
     }
 }
 
+/// Takes away the outputs another DXC made, for `replacements` to make them
+/// again: it looks at the times of the sources alone, and another compiler
+/// gives the same code in other bytes, which the packager refuses.
+fn forget_another_compiler() {
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().join("target");
+    let out = target.join("shader-replace");
+    // Without a compiler to ask, what is there stays.
+    let Some(version) = Command::new(dxc()).arg("--version").output().ok()
+        .filter(|run| run.status.success() && !run.stdout.is_empty())
+        .map(|run| run.stdout)
+    else {
+        return;
+    };
+    std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{}: {e}", out.display()));
+    let guard = std::fs::File::options().create(true).truncate(false).read(true).write(true)
+        .open(target.join("shader-replace.lock"))
+        .expect("open shader replacement build lock");
+    guard.lock().expect("lock shader replacement outputs");
+    let stamp = target.join("shader-replace.compiler");
+    if std::fs::read(&stamp).ok().as_ref() == Some(&version) {
+        return;
+    }
+    for dir in [out.clone(), out.join("nvidia-od")] {
+        for path in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            if path.extension().is_some_and(|e| e == "dxil") {
+                std::fs::remove_file(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            }
+        }
+    }
+    std::fs::write(&stamp, version).unwrap_or_else(|e| panic!("{}: {e}", stamp.display()));
+}
+
 // The output directory is locked across builds. Within a build every job
 // owns a distinct destination (and staging file). Limit parallel DXC memory
 // use even on large machines, and keep cargo -j1 serial.
@@ -193,13 +226,6 @@ fn compile_pending(jobs: Vec<(&Path, PathBuf, &str, &str)>, failed: &mut Vec<Str
     failed.sort_unstable();
 }
 
-/// What the compiler says of itself. Another one makes the same code in other
-/// bytes, which the packager refuses, though no source is newer.
-fn compiler_version() -> Option<Vec<u8>> {
-    let run = std::process::Command::new(dxc()).arg("--version").output().ok()?;
-    (run.status.success() && !run.stdout.is_empty()).then_some(run.stdout)
-}
-
 fn replacements() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap();
     let shaders = repo.join("shaders");
@@ -221,10 +247,6 @@ fn replacements() {
         .open(repo.join("target").join("shader-replace.lock"))
         .expect("open shader replacement build lock");
     guard.lock().expect("lock shader replacement outputs");
-    let stamp = repo.join("target").join("shader-replace.compiler");
-    let version = compiler_version();
-    // Without a compiler to ask, the times of the files decide alone.
-    let same_compiler = version.is_none() || std::fs::read(&stamp).ok() == version;
     let mut include = None;
     newest_include(&shaders, &mut include);
     let mut jobs = Vec::new();
@@ -255,7 +277,7 @@ fn replacements() {
             }
             continue;
         }
-        let fresh = |to: &Path| same_compiler && modified(to).is_some_and(|made| Some(made) >= from && Some(made) >= include);
+        let fresh = |to: &Path| modified(to).is_some_and(|made| Some(made) >= from && Some(made) >= include);
         if !fresh(&to) {
             jobs.push((path.as_path(), to, profile, "-O3"));
         }
@@ -271,8 +293,5 @@ fn replacements() {
     }
     compile_pending(jobs, &mut failed);
     assert!(failed.is_empty(), "replacement shaders:\n{}", failed.join("\n"));
-    if let Some(version) = version.filter(|_| !same_compiler) {
-        std::fs::write(&stamp, version).unwrap_or_else(|e| panic!("{}: {e}", stamp.display()));
-    }
     stage_replacements(&out, &built);
 }

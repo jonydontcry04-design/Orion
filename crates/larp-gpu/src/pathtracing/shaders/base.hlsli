@@ -10,7 +10,7 @@
 #define GREY 0.3
 static bool gCut;  // whether it is a sheet with holes: leaves, or a fence
 static bool gCoat; // whether it is painted and varnished: a vehicle
-#define COAT_ROUGH 0.15
+#define COAT_ROUGH 0.12
 
 float3 fromScreen(uint v)
 {

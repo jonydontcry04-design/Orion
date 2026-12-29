@@ -749,7 +749,7 @@ float3 skyLight(float3 d)
     float2 at = octEncode(normalize(float3(d.xy, max(d.z, 0.012)))) * float(SKY_N) + rnd2() - 1.0;
     uint2 q = (uint2)clamp(int2(floor(at + 0.5)), 0, int(SKY_N) - 1);
     float3 v = unpackHalf4(world.Load2(OFF_SKY + (q.y * SKY_N + q.x) * 8u)).rgb;
-    return d.z >= 0.0 ? v : v * 0.35;
+    return d.z >= 0.0 ? v : v * 0.3; // the ground far off, as the plain grey of base.hlsli
 }
 
 // ------------------------------------------------------------ once per frame

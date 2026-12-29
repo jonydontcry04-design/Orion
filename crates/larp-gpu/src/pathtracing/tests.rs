@@ -264,7 +264,8 @@ fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
     assert_eq!((l.at("TODO_MAX"), l.at("HINTS")), (memory::TODO, memory::HINTS));
 }
 
-/// Nothing of how the title makes its colours is in the shaders, neither its tables nor its steps.
+/// Nothing of how the title makes its colours is in the shaders, neither its tables nor its steps,
+/// nor the numbers of its formulas for light (docs/path-tracing.md).
 #[test]
 fn no_material_program_of_the_title_is_repeated() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pathtracing/shaders");
@@ -272,6 +273,8 @@ fn no_material_program_of_the_title_is_repeated() {
     let gone = [
         "RULES", "EDGES", "MOVES", "LAYERS", "GLOWS", "GLOWING", "titleColour", "titleGlow", "glowRow", "layered", "walls", "unruled", "painted", "marked", "carPart",
         "celled", "carried", "paletteTint", "tintRow", "stateOf", "gVarnish", "gFinish", "OFF_WORN", "OFF_MOVES",
+        // The numbers of its formulas for narrow places, thin sheets, rough things, lamps and clouds.
+        "1.1764705", "0.698131", "0.872664", "0.0913707", "0.0961797", "0.9533", "0.33775", "0.9822", "10.6845", "1.442695",
     ];
     for file in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "hlsl" || e == "hlsli")) {
         let text = std::fs::read_to_string(&file).unwrap();

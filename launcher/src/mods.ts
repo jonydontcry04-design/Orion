@@ -134,9 +134,9 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
         ${list.folders.some(dir => dir.default) ? openButton('default', t('Open mods folder')) : ''}
         ${refresh}
       </div>
-      <details class="mod-manual"><summary>${esc(t('Add a mod'))}</summary>
-        <p>${esc(t('Only add mods you trust. Copy .dll or .asi files directly into the mods folder.'))}</p>
-      </details>
+      <h2>${esc(t('Add a mod'))}</h2>
+      <button type="button" class="btn" id="mods-add" data-action="mods-add" ${busy || !list.folders.some(dir => dir.default) ? 'disabled' : ''}>${esc(t('Choose a file'))}</button>
+      <p>${esc(t('Only add mods you trust. A ZIP, .dll or .asi file is added turned off and never replaces one you have.'))}</p>
     </aside></div>
   </div>`
 }

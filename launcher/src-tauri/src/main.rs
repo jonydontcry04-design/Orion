@@ -939,6 +939,11 @@ fn check_mods_dir(config: Config, path: PathBuf) -> Reply<PathBuf> {
 }
 
 #[tauri::command]
+fn add_mod(state: State<'_, Launcher>, config: Config, path: PathBuf) -> Reply<mods::add::Added> {
+    change_mod(&state, || mods::add::add(&config, &path))
+}
+
+#[tauri::command]
 fn toggle_mod(state: State<'_, Launcher>, config: Config, path: PathBuf, enabled: bool) -> Reply<PathBuf> {
     change_mod(&state, || mods::set_enabled(&config, &path, enabled))
 }
@@ -1230,6 +1235,7 @@ fn main() {
             list_mod_profiles,
             edit_mod_profile,
             check_mods_dir,
+            add_mod,
             toggle_mod,
             open_mods_folder,
             toggle_vise,

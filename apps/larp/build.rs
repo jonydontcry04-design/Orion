@@ -193,6 +193,13 @@ fn compile_pending(jobs: Vec<(&Path, PathBuf, &str, &str)>, failed: &mut Vec<Str
     failed.sort_unstable();
 }
 
+/// What the compiler says of itself. Another one makes the same code in other
+/// bytes, which the packager refuses, though no source is newer.
+fn compiler_version() -> Option<Vec<u8>> {
+    let run = std::process::Command::new(dxc()).arg("--version").output().ok()?;
+    (run.status.success() && !run.stdout.is_empty()).then_some(run.stdout)
+}
+
 fn replacements() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap();
     let shaders = repo.join("shaders");
@@ -214,6 +221,10 @@ fn replacements() {
         .open(repo.join("target").join("shader-replace.lock"))
         .expect("open shader replacement build lock");
     guard.lock().expect("lock shader replacement outputs");
+    let stamp = repo.join("target").join("shader-replace.compiler");
+    let version = compiler_version();
+    // Without a compiler to ask, the times of the files decide alone.
+    let same_compiler = version.is_none() || std::fs::read(&stamp).ok() == version;
     let mut include = None;
     newest_include(&shaders, &mut include);
     let mut jobs = Vec::new();
@@ -244,7 +255,7 @@ fn replacements() {
             }
             continue;
         }
-        let fresh = |to: &Path| modified(to).is_some_and(|made| Some(made) >= from && Some(made) >= include);
+        let fresh = |to: &Path| same_compiler && modified(to).is_some_and(|made| Some(made) >= from && Some(made) >= include);
         if !fresh(&to) {
             jobs.push((path.as_path(), to, profile, "-O3"));
         }
@@ -260,5 +271,8 @@ fn replacements() {
     }
     compile_pending(jobs, &mut failed);
     assert!(failed.is_empty(), "replacement shaders:\n{}", failed.join("\n"));
+    if let Some(version) = version.filter(|_| !same_compiler) {
+        std::fs::write(&stamp, version).unwrap_or_else(|e| panic!("{}: {e}", stamp.display()));
+    }
     stage_replacements(&out, &built);
 }

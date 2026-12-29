@@ -18,7 +18,7 @@ struct Shot {
 
 /// In the frame's list, after its passes, with their root signature still set.
 pub(super) fn take(list: &HostList, host: &Host, own: &Own, frame: u64) {
-    if frame != 60 && !frame.is_multiple_of(1800) {
+    if frame != 60 && !frame.is_multiple_of(600) {
         return;
     }
     let Some((buffer, at)) = host.shared_buffer(Pool::ReadBack, DUMP as u64) else { return };
@@ -58,5 +58,21 @@ fn tell(frame: u64, words: &[u32]) {
         rays = word(384), sky = word(388), cells_lit = word(2176), cells = word(2180), moved_tick = word(2192), clean_tick = word(2196),
         light_tick = word(PATH + 400), light_game = mean(464), light_ours = mean(468), gleam_game = mean(476), gleam_ours = mean(480),
         ?order, "path tracing: counted"
+    );
+    let reals = |at: usize, n: usize| (0..n).map(|i| real(at + 4 * i)).collect::<Vec<_>>();
+    // By height, on the ground and on the side that gets the most.
+    let lamps: Vec<String> = (0..6)
+        .map(|i| (i, 2240 + i * 32))
+        .map(|(i, at)| {
+            format!(
+                "{} m {}: all {:.4}, most {:.4} by {} (type {}, power {:.3}, bounds {:x}, reach {:.0} m) {:.0} m off",
+                i / 2 * 8, if i % 2 == 0 { "up" } else { "sides" }, real(at), real(at + 4), word(at + 8) as i32, word(at + 16), real(at + 20), word(at + 24),
+                1.0 / real(at + 28).max(1e-12).sqrt(), real(at + 12)
+            )
+        })
+        .collect();
+    tracing::info!(
+        frame, sun = ?reals(64, 3), usual = real(124), changes = real(992), remembered = real(996), sky_by_height = ?reals(2208, 6), ?lamps,
+        "path tracing: where the light comes from"
     );
 }

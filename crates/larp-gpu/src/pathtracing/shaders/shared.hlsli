@@ -128,6 +128,10 @@ uint heldAt(uint index, uint side) { return OFF_HELD + (side * PIXELS + index) *
 // bytes), the light on it and what of it bounced (2 x 16); a list of those to
 // light anew in this frame.
 #define OFF_CACHE (OFF_HELD + PIXELS * 16u)
+// Another time of day, all at once (trace.hlsl, "settings"): the light that was is no guide to
+// the light there is, and a kept find a thousand times too bright would win every draw.
+// 72 what light there usually is, 76 the tick it last was another.
+bool anotherDay() { return world.Load(OFF_CACHE + 76u) == world.Load(0u); }
 #define CELLS (1u << (gRoom & 31u))
 #define PANES ((gRoom & 32u) ? PIXELS : 0u)
 #define OFF_KEY (OFF_CACHE + 256u)

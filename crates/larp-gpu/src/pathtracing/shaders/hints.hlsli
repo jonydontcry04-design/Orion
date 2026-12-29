@@ -136,6 +136,9 @@ void hints(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     uint4 head = world.Load4(OFF_HINT + hint * 16u);
     bool now = head.x != 0u && gTick - head.y <= 1u;
     gsCame[lane] = 0u;
+    // (how much the ways that were cut bring, on another day: found anew, and what the last
+    // frame found of it was the light of before)
+    if (lane == 0u && anotherDay()) { world.Store4(OFF_HINT_CUT + hint * 32u, 0u); world.Store4(OFF_HINT_CUT + hint * 32u + 16u, 0u); }
     if (now)
     {
         uint2 found = world.Load2(new_);

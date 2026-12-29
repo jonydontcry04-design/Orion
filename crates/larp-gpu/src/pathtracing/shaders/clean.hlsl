@@ -146,7 +146,7 @@ void cleanKeep(uint3 id : SV_DispatchThreadID)
     float3 through = thru != 0xffffffffu ? unpack9(thru) : 0.0;
     float away = seen.w;
     Camera now = gCam, old = camera(side ^ 1u);
-    bool usable = moved != 0xffffffffu && world.Load(OFF_CLEAN + 4u) + 1u == gTick && old.exposure > 0.0;
+    bool usable = moved != 0xffffffffu && world.Load(OFF_CLEAN + 4u) + 1u == gTick && old.exposure > 0.0 && !anotherDay();
     if (usable)
     {
         float2 was = float2(moved & 65535u, moved >> 16) / 8.0 - 512.0;

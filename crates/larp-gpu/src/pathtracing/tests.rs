@@ -690,7 +690,11 @@ struct Look<'a> {
     drawn: bool,
     /// Which way the camera looks, in radians to the right, and for how many frames.
     turns: &'a [(f32, u32)],
+    /// For each of those how bright the sky is, 1 by day; below a tenth there is no sun. The eye
+    /// gets used to it over [`ADAPTS`] frames. Missing: as before.
+    skies: &'a [f32],
 }
+const ADAPTS: f32 = 60.0;
 /// Where the views of the test's own things lie in its heap.
 const RECORDS: [u32; 2] = [20, 21];
 const TEXTURES: [u32; 2] = [24, 28];
@@ -887,22 +891,27 @@ impl Stage {
         let layout = Layout::read(room);
         let f = f32::to_bits;
         let tall_ = h as f32 / w as f32;
-        let sky: Vec<u32> = std::iter::repeat_n(halves([0.35, 0.5, 0.8], 0.0), 256 * 256).flatten().collect();
-        self.bench.write(&world, &[(1024, &sky[..32 * 32 * 2]), (layout.at("OFF_FINE"), &sky)]);
+        let sky_of = |by: f32| -> Vec<u32> { std::iter::repeat_n(halves([0.35 * by, 0.5 * by, 0.8 * by], 0.0), 256 * 256).flatten().collect() };
+        let level = |at: usize| look.skies.get(at).or(look.skies.last()).copied().unwrap_or(1.0);
+        let mut exposed = 1.0 / level(0);
         let sun = [0.35f32, -0.45, 0.82];
         #[allow(unused_mut)]
         let mut words = words(control, 7, 3, false);
         let mut spent: Vec<(&'static str, f64)> = Vec::new();
         let mut fastest = f64::MAX;
-        let camera = |turn: f32| {
+        let camera = |turn: f32, exposed: f32| {
             let (s, c) = turn.sin_cos();
-            [f(c), f(-s), 0, f(1.0), 0, 0, f(tall_), 0, f(s), f(c), 0, 0, 0, 0, 0, 0]
+            [f(c), f(-s), 0, f(exposed), 0, 0, f(tall_), 0, f(s), f(c), 0, 0, 0, 0, 0, 0]
         };
         let (mut frame, mut before, mut shadow, mut tints) = (0u32, look.turns[0].0, Vec::new(), None);
         let frames = look.turns[look.turns.len() - 1].1;
         for (at, now) in look.turns.iter().enumerate().flat_map(|(at, (_, frames))| (0..*frames).map(move |now| (at, now))) {
             let turn = look.turns[at].0;
+            let (bright, exposed_before) = (level(at), exposed);
+            exposed *= (1.0 / bright / exposed).powf(3.0 / ADAPTS);
             if now == 0 {
+                let sky = sky_of(bright);
+                self.bench.write(&world, &[(1024, &sky[..32 * 32 * 2]), (layout.at("OFF_FINE"), &sky)]);
                 let (s, c) = turn.sin_cos();
                 let (mut faces, mut colours) = (Vec::with_capacity((w * h * 4) as usize), Vec::with_capacity((w * h) as usize));
                 for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
@@ -926,20 +935,22 @@ impl Stage {
             let tick = frame + 2;
             frame += 1;
             let mut head = [0u32; 32];
-            head[..8].copy_from_slice(&[tick, 0x5054_3237, room.pixels, room.word(), w, h, 0, f(1.0)]);
-            head[8..20].copy_from_slice(&[RECORDS[usize::from(!look.known)], 0, tick, 0, f(sun[0]), f(sun[1]), f(sun[2]), 1, f(6.0), f(5.4), f(4.5), 0]);
+            head[..8].copy_from_slice(&[tick, 0x5054_3237, room.pixels, room.word(), w, h, 0, f(exposed)]);
+            // (a sun that is down has no light left, as "lampsCopy" leaves it)
+            let day = if bright > 0.1 { bright } else { 0.0 };
+            head[8..20].copy_from_slice(&[RECORDS[usize::from(!look.known)], 0, tick, 0, f(sun[0]), f(sun[1]), f(sun[2]), u32::from(bright > 0.1), f(6.0 * day), f(5.4 * day), f(4.5 * day), 0]);
             head[20..25].copy_from_slice(&[0, 0, 0, tick, tick]);
             // As the title's sun pass holds it: depth of 0.1 at one, then the same three ways.
-            let own_ = camera(turn);
+            let own_ = camera(turn, exposed);
             let view = [w, h, 1, 0, f(-0.1), f(-1.0), own_[0], 0, own_[8], own_[1], 0, own_[9], 0, f(tall_), 0, 0, 10, 11, 12, 12, f(-sun[0]), f(-sun[1]), f(-sun[2])];
             let still = self.bench.read(&world, 24, 1)[0];
             head[6] = still;
             let level = self.bench.read(&world, 100, 7);
             head[25..32].copy_from_slice(&level);
-            let cameras = if tick & 1 == 0 { [own_, camera(before)] } else { [camera(before), own_] };
+            let cameras = if tick & 1 == 0 { [own_, camera(before, exposed_before)] } else { [camera(before, exposed_before), own_] };
             // (where it was: at the same place, or right after a turn nobody knows)
             let moved: Option<Vec<u32>> = (now < 2).then(|| {
-                (0..h).flat_map(|y| (0..w).map(move |x| if now == 0 && at > 0 { u32::MAX } else { (x + 512) * 8 | (y + 512) * 8 << 16 })).collect()
+                (0..h).flat_map(|y| (0..w).map(move |x| if now == 0 && at > 0 && turn != before { u32::MAX } else { (x + 512) * 8 | (y + 512) * 8 << 16 })).collect()
             });
             before = turn;
             let records = [RECORDS[usize::from(!look.known)], 0, 1];
@@ -1041,7 +1052,7 @@ fn stray(seen: &[[f32; 3]], truth: &[[f32; 3]], faces: impl Fn(usize) -> bool) -
 #[ignore = "run alone on a hardware adapter with ray tracing"]
 fn a_frame_on_the_card() {
     let mut stage = Stage::new();
-    let known = Look { known: true, drawn: false, turns: &[(0.0, 96)] };
+    let known = Look { known: true, drawn: false, turns: &[(0.0, 96)], skies: &[] };
     for size in [[1280, 720], [1920, 1080]] {
         let reference = (size[0] == 1280).then(|| {
             let control = Control { still: true, fog: 0.0, bounces: 8, samples: 4, ..Control::START };
@@ -1103,11 +1114,11 @@ fn the_colours_of_a_town_come_from_the_picture() {
     let mut stage = Stage::new();
     let long = Control { still: true, fog: 0.0, bounces: 8, samples: 4, ..Control::START };
     let still = Room::of(SIZE, 18, false, false).unwrap();
-    let truth = [0.0, TURN].map(|turn| stage.frames(SIZE, still, &long, Look { known: true, drawn: false, turns: &[(turn, 96)] }).0);
+    let truth = [0.0, TURN].map(|turn| stage.frames(SIZE, still, &long, Look { known: true, drawn: false, turns: &[(turn, 96)], skies: &[] }).0);
     for profile in &Profile::ALL[1..] {
         let (room, control) = (profile.room(SIZE).unwrap(), profile.control());
         let mut error = |what: &str, known, drawn, turns: &[(f32, u32)]| {
-            let light = stage.frames(SIZE, room, &control, Look { known, drawn, turns }).1.expect("denoised");
+            let light = stage.frames(SIZE, room, &control, Look { known, drawn, turns, skies: &[] }).1.expect("denoised");
             picture_of(&format!("colours-{}-{what}", profile.name()), SIZE, &light);
             astray(&light, &truth[usize::from(turns[turns.len() - 1].0 != 0.0)])
         };
@@ -1268,6 +1279,39 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
     assert!(ask(67, false, None, &narrow).iter().all(|said| near(said.0, GREY, 1e-4)));
     let late = ask(67 + 36_000, false, None, &asks);
     assert!(late.iter().all(|said| said.2 < 0.01 && near(said.0, GREY, 0.01)), "{:?}", late[0]);
+    let said = debug_messages();
+    assert!(said.is_empty(), "{said:#?}");
+}
+
+/// The sky goes from day to night at once, as when the hour is changed: the light has to come down
+/// with it, in what is kept of the picture and in the cells, while the eye still gets used to it.
+#[test]
+#[ignore = "run alone on a hardware adapter with ray tracing"]
+fn the_light_of_the_day_does_not_stay_at_night() {
+    const SIZE: [u32; 2] = [1280, 720];
+    const NIGHT: f32 = 0.001;
+    let mut stage = Stage::new();
+    let look = Look { known: true, drawn: false, turns: &[(0.0, 96)], skies: &[NIGHT] };
+    let long = Control { still: true, fog: 0.0, bounces: 8, samples: 4, ..Control::START };
+    let truth = stage.frames(SIZE, Room::of(SIZE, 18, false, false).unwrap(), &long, look).0;
+    let mut late = false;
+    let mean = |light: &[[f32; 3]]| light.iter().map(|c| f64::from(luminance(*c))).sum::<f64>() / light.len() as f64;
+    for profile in &Profile::ALL[1..] {
+        let (room, control) = (profile.room(SIZE).unwrap(), profile.control());
+        let mut control = control;
+        if let Ok(tune) = std::env::var("ORION_PT_TUNE") {
+            control.read(&tune);
+        }
+        for frames in [15, 30, 60, 240] {
+            // (the eye is not there yet: as bright as the exposure makes it)
+            let light = stage.frames(SIZE, room, &control, Look { turns: &[(0.0, 48), (0.0, frames)], skies: &[1.0, NIGHT], ..look }).1.expect("denoised");
+            let exposed = f64::from(NIGHT).powf((1.0 - 3.0 / f64::from(ADAPTS)).powi(frames as i32));
+            let part = mean(&light) / (mean(&truth) * exposed);
+            eprintln!("{} {frames} frames after nightfall: {part:.3} of the light there is", profile.name());
+            late |= frames >= 60 && !(0.85..1.15).contains(&part);
+        }
+    }
+    assert!(!late, "light of the day stays");
     let said = debug_messages();
     assert!(said.is_empty(), "{said:#?}");
 }

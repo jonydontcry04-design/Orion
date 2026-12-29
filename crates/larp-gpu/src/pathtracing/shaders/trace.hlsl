@@ -24,6 +24,7 @@ cbuffer Settings : register(b0)
 // "scenes": 1 if there are two; above 8 bits how long a row of OFF_TINT is, in 256 bytes, 0
 // where the picture's colours are not there.
 #define second (scenes & 1u)
+#define NO_SKY (scenes & 2u) // for tests: what the rest of the light is without it
 // "tune": for how many frames a way and a lamp are kept (2 to this, 0 none),
 // how many pixels around share theirs, then switches.
 #define KEEP_PATHS (tune & 7u)
@@ -734,6 +735,7 @@ template<uint MOST> float3 direct(float3 p, float3 n, float3 geometric, uint tur
 }
 float3 skyLight(float3 d)
 {
+    if (NO_SKY) return 0.0;
     float2 at = octEncode(normalize(float3(d.xy, max(d.z, 0.012)))) * float(SKY_N) + rnd2() - 1.0;
     uint2 q = (uint2)clamp(int2(floor(at + 0.5)), 0, int(SKY_N) - 1);
     float3 v = unpackHalf4(world.Load2(OFF_SKY + (q.y * SKY_N + q.x) * 8u)).rgb;
@@ -775,6 +777,16 @@ void settings()
     float most = lum(max(rgb, was)), jump = most > 0.0 ? lum(abs(rgb - was)) / most : 0.0;
     if (sun.w && old.w) jump = max(jump, 8.0 * distance(asfloat(sun.xyz), asfloat(old.xyz)));
     if (jump > 0.05) change = max(change, saturate(jump));
+    // The sun and the sky together, against what they were lately: twice as much or half of it
+    // within a second or so is not the day that passes. What was kept is dropped ("anotherDay").
+    float there = lum(rgb);
+    [loop] for (uint part = 0; part < 16u; part++)
+        there += 3.14159265 / 16.0 * lum(max(unpackHalf4(world.Load2(OFF_SKY + ((10u + 4u * (part >> 2)) * SKY_N + 10u + 4u * (part & 3u)) * 8u)).rgb, 0.0));
+    float lately = asfloat(world.Load(OFF_CACHE + 72u));
+    if (!isfinite(there)) there = lately;
+    bool other_ = max(there, lately) > 2.0 * max(min(there, lately), 1e-9) && gTick - world.Load(OFF_CACHE + 76u) > 8u;
+    if (other_) { world.Store(OFF_CACHE + 76u, gTick); change = 1.0; }
+    world.Store(OFF_CACHE + 72u, asuint(other_ ? there : lerp(lately, there, 1.0 / 60.0)));
     world.Store4(OFF_CACHE + 32u, sun);
     world.Store3(OFF_CACHE + 48u, asuint(rgb));
     if (!(before >= 0.0) || before > 4.0) before = 0.0;
@@ -794,7 +806,7 @@ void settings()
     bool other = !(moved < 0.5) || !(distance(c.position, k.position) < 5.0);
     world.Store4(OFF_RAYS + 16u, uint4(0u, 0u, 0u, other ? 0u : world.Load(OFF_RAYS + 24u)));
     // The reference adds up the frames for as long as the camera rests.
-    bool rests = REFERENCE && moved < 0.003 && distance(c.position, k.position) < 0.003 && jump <= 0.05;
+    bool rests = REFERENCE && moved < 0.003 && distance(c.position, k.position) < 0.003 && jump <= 0.05 && !other_;
     world.Store(24, rests ? world.Load(24) + 1u : 0u);
 }
 
@@ -1209,4 +1221,43 @@ void notes()
     [loop] for (uint j = 0; j < 72u; j++) dump.Store4(1024u + j * 16u, world.Load4(OFF_PATH + j * 16u));
     dump.Store4(2176u, world.Load4(OFF_CACHE));
     dump.Store4(2192u, world.Load4(OFF_CLEAN));
+    // Where the light around comes from: the sky all around, from its edge up; and what the
+    // lamps give without anything in the way, on the ground and on what faces the four sides,
+    // at the camera and higher up, with the one that gives the most.
+    header();
+    loadLamps();
+    static const float RISE[6] = { 0.005, 0.03, 0.08, 0.2, 0.5, 0.95 };
+    [loop] for (uint r = 0u; r < 6u; r++)
+    {
+        float sum = 0.0;
+        [loop] for (uint a = 0u; a < 32u; a++)
+        {
+            float turn = 6.2831853 * (float(a) + 0.5) / 32.0, wide = sqrt(1.0 - RISE[r] * RISE[r]);
+            uint2 q = min(uint2(octEncode(float3(cos(turn) * wide, sin(turn) * wide, RISE[r])) * float(FINE_N)), FINE_N - 1u);
+            sum += lum(unpackHalf4(world.Load2(OFF_FINE + (q.y * FINE_N + q.x) * 8u)).rgb) / 32.0;
+        }
+        dump.Store(2208u + r * 4u, asuint(sum));
+    }
+    [loop] for (uint h = 0u; h < 3u; h++) [loop] for (uint f = 0u; f < 2u; f++)
+    {
+        float3 at = float3(0.0, 0.0, float(h) * 8.0);
+        float all_ = 0.0, most = 0.0;
+        uint who = 0xffffffffu;
+        [loop] for (uint i = 0u; i < min(gFarN, 256u); i++)
+        {
+            float v = 0.0;
+            [loop] for (uint s = 0u; s < (f ? 4u : 1u); s++)
+            {
+                float3 l; float away;
+                float3 n = f ? float3(s == 0u ? 1.0 : s == 1u ? -1.0 : 0.0, s == 2u ? 1.0 : s == 3u ? -1.0 : 0.0, 0.0) : float3(0.0, 0.0, 1.0);
+                float its = lum(lampLight(lampFar(i), at, n, l, away));
+                if (isfinite(its)) v = max(v, its);
+            }
+            all_ += v;
+            if (v > most) { most = v; who = lampFar(i); }
+        }
+        uint to = 2240u + (h * 2u + f) * 32u;
+        dump.Store4(to, uint4(asuint(all_), asuint(most), who, who == 0xffffffffu ? 0u : asuint(length(lampA(who).xyz))));
+        if (who != 0xffffffffu) dump.Store4(to + 16u, uint4(lampC(who).y, asuint(lampB(who).w), lampClip(who), asuint(lampA(who).w)));
+    }
 }

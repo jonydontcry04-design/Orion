@@ -87,6 +87,8 @@ pub(super) struct Control {
     pub(super) sun_reach: f32,
     pub(super) sun: f32,
     pub(super) lamps: bool,
+    /// Whether the sky gives light; without it, for tests, the rest is seen alone.
+    pub(super) sky: bool,
     pub(super) mirrors: bool,
     /// How many lamps a pixel asks.
     pub(super) picks: u32,
@@ -158,6 +160,7 @@ impl Control {
         sun_reach: 2000.0,
         sun: 1.0,
         lamps: true,
+        sky: true,
         mirrors: true,
         picks: 1,
         cut: 3,
@@ -214,6 +217,7 @@ impl Control {
             "sunreach" => self.sun_reach = v.clamp(1.0, 5000.0),
             "sun" => self.sun = v.clamp(0.0, 1.0),
             "lamps" => self.lamps = v != 0.0,
+            "sky" => self.sky = v != 0.0,
             "mirrors" => self.mirrors = v != 0.0,
             "picks" => self.picks = (v as u32).clamp(1, 8),
             "cut" => self.cut = v as u32 & 31,
@@ -312,6 +316,8 @@ pub(super) const GRID: u32 = 0x2000;
 pub(super) const HINTED: u32 = 0x4000;
 pub(super) const EARLY: u32 = 0x8000;
 pub(super) const CLEAN: u32 = 0x20;
+/// A bit of `scenes` (`trace.hlsl`).
+pub(super) const NO_SKY: u32 = 2;
 
 /// The settings as the passes of ours read them.
 pub(super) fn words(c: &Control, whole: u32, cut: u32, near: bool) -> [u32; 16] {
@@ -332,7 +338,7 @@ pub(super) fn words(c: &Control, whole: u32, cut: u32, near: bool) -> [u32; 16] 
         c.strength.to_bits(),
         c.split.to_bits(),
         whole | ((c.merge * 100.0) as u32) << 8 | cut << 16 | ((c.sharp * 50.0).round() as u32) << 26,
-        u32::from(near),
+        u32::from(near) | when(!c.sky, NO_SKY),
         c.far.to_bits(),
         c.clamp.to_bits(),
         c.gap.to_bits(),

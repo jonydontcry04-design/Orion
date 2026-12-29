@@ -163,6 +163,7 @@ float3 mirrorWay(Pixel s, float2 u)
 // --------------------------------------------------------------------- paths
 float3 skyFine(float3 d)
 {
+    if (NO_SKY) return 0.0;
     float2 at = octEncode(normalize(float3(d.xy, max(d.z, 0.004)))) * float(FINE_N) - 0.5, f = frac(at);
     int2 base = int2(floor(at));
     float3 v = 0;
@@ -435,6 +436,7 @@ void cellsFind(uint cell : SV_DispatchThreadID)
 {
     gTick = world.Load(0);
     if (cell >= CELLS || world.Load(OFF_KEY + cell * 4u) == 0u) return;
+    if (anotherDay()) world.Store(OFF_LIT + cell * 32u + 12u, 0u); // known no more
     if (gTick - world.Load(OFF_ASKED + cell * 4u) > 2u) return;
     uint unused, at;
     world.InterlockedAdd(OFF_CACHE + 4u, 1u, unused);
@@ -547,7 +549,7 @@ bool recallPath(Pixel s, out float3 way, out float far, out float3 face, out flo
 {
     way = s.n; face = -s.n; far = 0.0; came = 0.0; stands = 0.0; age = 0.0;
     uint side = (gTick & 1u) ^ 1u;
-    if (world.Load(OFF_SLOT + 1032u + 4u * side) + 1u != gTick) return false;
+    if (world.Load(OFF_SLOT + 1032u + 4u * side) + 1u != gTick || anotherDay()) return false;
     Camera old = camera(side);
     float3 moved = old.position - gCam.position, p = s.p - moved;
     axes(old);
@@ -1031,7 +1033,7 @@ void fog(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex)
     float4 past = 0.0;
     Camera old = camera(side ^ 1u);
     float2 grid = float2(FOG_X, FOG_Y);
-    if (world.Load(OFF_FOG + 4u * (side ^ 1u)) + 1u == gTick && old.exposure > 0.0)
+    if (world.Load(OFF_FOG + 4u * (side ^ 1u)) + 1u == gTick && old.exposure > 0.0 && !anotherDay())
     {
         float2 middle = (float2(id.xy) + 0.5) / grid;
         float3 p = (gCam.x * (middle.x * 2.0 - 1.0) + gCam.y * (1.0 - 2.0 * middle.y) + gCam.z) * fogDepth(float(id.z) + 0.5) + gCam.position - old.position;

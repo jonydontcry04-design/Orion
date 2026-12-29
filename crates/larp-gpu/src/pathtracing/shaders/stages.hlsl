@@ -1272,7 +1272,7 @@ void evenFind(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex, uint3 g
     float deep = dot(p, gZ), all_ = 0.0, frames = 0.0, strays = 0.0;
     float2 was = (float2(dot(p, gX), -dot(p, gY)) / max(deep, 1e-4) * 0.5 + 0.5) * float2(gFull) / 8.0 - 0.5, f = frac(was);
     int2 first = int2(floor(was));
-    if (deep > 0.05)
+    if (deep > 0.05 && !anotherDay())
         [unroll] for (i = 0u; i < 4u; i++)
         {
             int2 q = first + int2(i & 1u, i >> 1);

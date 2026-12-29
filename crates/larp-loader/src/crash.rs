@@ -14,6 +14,7 @@
 //! does not run for it, and the damaged heap cannot be used to describe it,
 //! so the vectored handler reports it at once without allocating (see
 //! `heap_report`).
+//! A stack overflow is written at once too (see `overflow`).
 
 use std::fmt::{self, Write as _};
 use std::io::Write;
@@ -32,6 +33,8 @@ use windows_sys::Win32::System::LibraryLoader::{
     GetModuleFileNameW, GetModuleHandleExW,
 };
 use windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits;
+
+mod overflow;
 
 const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
 /// Frames listed per report.
@@ -574,8 +577,12 @@ pub(crate) unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i
     }
     if is_fatal(fault.ExceptionCode) {
         match first_chance_verdict(&FIRST_CHANCE_SITES, fault.ExceptionCode, fault.ExceptionAddress as usize) {
+            // A stack overflow goes to the crash log at once: with no stack left the
+            // process can end before the unhandled filter, which writes the rest, runs.
             // SAFETY: as above.
-            FirstChance::Report => unsafe { report("first-chance exception", info, false, None) },
+            FirstChance::Report => unsafe {
+                report("first-chance exception", info, fault.ExceptionCode == EXCEPTION_STACK_OVERFLOW, None)
+            },
             FirstChance::Quiet => {}
             FirstChance::Repeated(n) => report_repeated(fault.ExceptionCode as u32, fault.ExceptionAddress as usize, n),
         }
@@ -1014,6 +1021,7 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool, car
     if let Some(handle) = &mut file {
         write_header(handle);
     }
+    let mut overflow_at = None;
     let file = file.as_mut().map(|f| f as &mut dyn Write);
     report_to_sinks(file, &mut SehStderr, |out| {
         let mut line = |l: &str| report_line(out, l);
@@ -1029,10 +1037,15 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool, car
                 )
                 .as_str(),
             );
+            overflow_at = Some(record.ExceptionAddress as usize);
             return;
         }
         report_details(what, record, context, to_file, card_wait, &mut line);
     });
+    // Said by another thread, once this one's first line is out.
+    if let Some(at) = overflow_at {
+        overflow::describe(at, context, to_file);
+    }
 }
 
 #[inline(never)]

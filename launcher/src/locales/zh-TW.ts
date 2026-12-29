@@ -2598,7 +2598,7 @@ export default {
   "Contact and sun": "接觸與太陽",
   "Lite": "低",
   "Path tracing": "路徑追蹤",
-  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 600 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "真正的路徑追蹤：光線在遊戲本身的表面上反彈，並由 ORION 自己的降噪器在任何顯示卡上清除雜訊。負擔很重：會大幅降低 FPS，並占用最多 600 MB (1080p) 顯示記憶體。需要光線追蹤 1.1 以及 DLSS、FSR 或 XeSS。會取代光線追蹤光照。需要重新啟動。",
+  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "真正的路徑追蹤：光線在遊戲本身的表面上反彈，並由 ORION 自己的降噪器在任何顯示卡上清除雜訊。負擔很重：會大幅降低 FPS，並占用最多 650 MB (1080p) 顯示記憶體。需要光線追蹤 1.1 以及 DLSS、FSR 或 XeSS。會取代光線追蹤光照。需要重新啟動。",
   "macOS setup": "macOS 設定",
   "CrossOver application": "CrossOver 應用程式",
   "CrossOver bottle": "CrossOver 容器",

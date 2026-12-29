@@ -2369,7 +2369,7 @@ export default {
   "Contact and sun": "Styk i słońce",
   "Lite": "Niska",
   "Path tracing": "Path tracing",
-  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 600 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "Prawdziwy path tracing: światło odbija się od powierzchni samej gry, a ORION usuwa szum własnym filtrem na każdej karcie. Bardzo wymagające: kosztuje dużo FPS i do 600 MB (1080p) VRAM. Wymaga ray tracingu 1.1 oraz DLSS, FSR lub XeSS. Zastępuje światło śledzone promieniami. Wymaga ponownego uruchomienia.",
+  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "Prawdziwy path tracing: światło odbija się od powierzchni samej gry, a ORION usuwa szum własnym filtrem na każdej karcie. Bardzo wymagające: kosztuje dużo FPS i do 650 MB (1080p) VRAM. Wymaga ray tracingu 1.1 oraz DLSS, FSR lub XeSS. Zastępuje światło śledzone promieniami. Wymaga ponownego uruchomienia.",
   "macOS setup": "Konfiguracja macOS",
   "CrossOver application": "Aplikacja CrossOver",
   "CrossOver bottle": "Butelka CrossOver",

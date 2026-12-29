@@ -11,6 +11,7 @@ mod first_run;
 mod hardware;
 mod hardware_seen;
 mod instance;
+mod known_good;
 mod memory;
 mod mods;
 mod network;
@@ -1193,6 +1194,7 @@ fn main() {
             shortcut::create_desktop_shortcut,
             shortcut::remove_desktop_shortcut,
             edit_profile,
+            known_good::known_good,
             export_profile,
             load_settings,
             load_vram_observed,

@@ -27,6 +27,8 @@ pub(crate) enum Action {
     Rename(String),
     Select(String),
     Delete,
+    /// To the settings of the last game that went well (`known_good`), under this name.
+    Restore(String),
 }
 
 const MAX_PROFILE_BYTES: u64 = 256 * 1024;
@@ -317,6 +319,26 @@ fn available_name<'a>(config: &Config, name: &'a str) -> Result<&'a str> {
     Ok(name)
 }
 
+/// `name`, or with a number behind it if a profile has it.
+fn free_name(config: &Config, name: &str) -> String {
+    if available_name(config, name).is_ok() {
+        return name.to_owned();
+    }
+    (2..)
+        .map(|index| {
+            let suffix = format!(" ({index})");
+            let prefix: String = name.chars().take(40 - suffix.len()).collect();
+            format!("{prefix}{suffix}")
+        })
+        .find(|candidate| available_name(config, candidate).is_ok())
+        .expect("a free profile name")
+}
+
+/// Whether the file can be imported.
+pub(crate) fn readable(path: &Path) -> Result<()> {
+    read_profile(path).map(drop)
+}
+
 fn snapshot(launch: LaunchOptions, settings: Values) -> SettingsProfile {
     let mut profile = SettingsProfile { launch, settings };
     profile.store_overlay();
@@ -384,19 +406,26 @@ pub(crate) fn edit(base: &Path, mut config: Config, action: Action) -> Result<(C
             }
             let name = name.trim_end().to_owned();
             valid_name(&name)?;
-            let name = if available_name(&config, &name).is_ok() {
-                name
-            } else {
-                (2..)
-                    .map(|index| {
-                        let suffix = format!(" ({index})");
-                        let prefix: String = name.chars().take(40 - suffix.len()).collect();
-                        format!("{prefix}{suffix}")
-                    })
-                    .find(|candidate| available_name(&config, candidate).is_ok())
-                    .expect("a free profile name")
-            };
+            let name = free_name(&config, &name);
             let incoming = snapshot(imported.launch, imported.settings);
+            switch(&mut config, name, Some(&incoming));
+            Some(incoming)
+        }
+        Action::Restore(name) => {
+            let good = read_profile(&crate::known_good::path(base))?;
+            config.normalize_memory_budgets();
+            let incoming = snapshot(good.launch, good.settings);
+            let name = name.trim();
+            valid_name(name)?;
+            // The profile made the last time, if nothing has changed it.
+            let made = config.profiles.iter().find(|(_, p)| **p == incoming);
+            let name = match made.map(|(name, _)| name.clone()) {
+                Some(made) => {
+                    config.profiles.remove(&made);
+                    made
+                }
+                None => free_name(&config, name),
+            };
             switch(&mut config, name, Some(&incoming));
             Some(incoming)
         }
@@ -486,6 +515,11 @@ pub(crate) fn export(config: Config, path: &Path) -> Result<()> {
             .is_some_and(|name| name.eq_ignore_ascii_case("launcher-config.json")),
         "Choose a different name from launcher-config.json."
     );
+    settings::atomic_write(path, &to_json(config)?)
+}
+
+/// The profile in use as a file holds it.
+pub(crate) fn to_json(config: Config) -> Result<Vec<u8>> {
     // Default too: F10 can change settings.ini while it stays selected.
     let settings = if config.paths.data_dir.as_os_str().is_empty() {
         Values::new()
@@ -509,7 +543,7 @@ pub(crate) fn export(config: Config, path: &Path) -> Result<()> {
     }
     let mut json = serde_json::to_vec_pretty(&file)?;
     json.push(b'\n');
-    settings::atomic_write(path, &json)
+    Ok(json)
 }
 
 #[cfg(test)]

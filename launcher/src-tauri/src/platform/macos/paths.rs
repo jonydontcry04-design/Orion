@@ -1,9 +1,7 @@
 use super::{Environment, facts::bottle_name, unpack_once};
 use crate::config::Config;
 use anyhow::{Context, Result, ensure};
-use std::{
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 /// Always the player's Library: the application folder may be read-only, and
 /// writing into a bundle breaks its signature.

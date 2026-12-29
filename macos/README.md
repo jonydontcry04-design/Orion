@@ -5,7 +5,7 @@
 | Part | State |
 | --- | --- |
 | Launcher for Apple silicon and Intel | Written and type-checked. Never linked, opened or used. |
-| Processor and RAM gauges | Written and type-checked. The card's use and memory show as not read, because macOS has no public way to read them for another program. |
+| Processor and RAM gauges | Written and type-checked. The card's use and memory show as not read, because macOS documents no way to read them for other programs. |
 | Application and disk image | The bundle layout has tests that pass. `codesign` and `hdiutil` have never run on it. |
 | Playing with CrossOver or Wine | **Not verified, and probably does not work with this engine as it is.** |
 

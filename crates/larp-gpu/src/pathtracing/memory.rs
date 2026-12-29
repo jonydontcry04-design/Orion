@@ -21,6 +21,8 @@ pub(super) struct Room {
     pub(super) pixels: u32,
     pub(super) cells_log2: u32,
     pub(super) panes: bool,
+    /// Whether a pixel sends two ways of each kind: twice the rays.
+    pub(super) twice: bool,
 }
 
 /// The areas that do not grow with the picture, one after another up to `OFF_PATHS`.
@@ -29,15 +31,20 @@ const SMALL: u64 =
 
 impl Room {
     /// Room for a picture of this size, in whole tiles of 8 x 8.
-    pub(super) fn of([width, height]: [u32; 2], cells_log2: u32, panes: bool) -> Option<Room> {
+    pub(super) fn of([width, height]: [u32; 2], cells_log2: u32, panes: bool, twice: bool) -> Option<Room> {
         let tiles = u64::from(width.div_ceil(8)) * u64::from(height.div_ceil(8));
         let pixels = u32::try_from((tiles * 64).next_multiple_of(1024)).ok()?.max(LEAST);
-        (width != 0 && height != 0 && pixels < MOST).then_some(Room { pixels, cells_log2, panes })
+        (width != 0 && height != 0 && pixels < MOST).then_some(Room { pixels, cells_log2, panes, twice })
     }
 
     /// The second word a shader reads its room from (`gRoom`).
     pub(super) fn word(self) -> u32 {
-        self.cells_log2 | u32::from(self.panes) << 5
+        self.cells_log2 | u32::from(self.panes) << 5 | u32::from(self.twice) << 6
+    }
+
+    /// In how many goes the rays run: one for each pixel at a time.
+    pub(super) fn parts(self) -> u32 {
+        if self.twice { 4 } else { 2 }
     }
 
     /// `OFF_END` of `shared.hlsli`; a test holds them together.
@@ -46,7 +53,7 @@ impl Room {
         let glazed = if self.panes { p } else { 0 };
         let light = 65536 + p * 40 + p / 16 + SMALL + p * 56;
         let cache = 256 + (1u64 << self.cells_log2) * 56 + TODO * 4;
-        let rays = 64 + p * 32 + p * 4;
+        let rays = 64 + p * 16 * u64::from(self.parts()) + p * 4;
         let hints = HINTS * (16 + 512 + 512 + 32) + p * 4;
         let known = 256 + p / 4 * 16 + 16384 * 16 + p / 4 * 3 + 49152 + 17664 + 133120;
         let front = 256 + glazed * 36 + p / 8 + 8192 + 4096 + 16 + p / 4 + 16384 + 256 + glazed * 16;
@@ -56,7 +63,7 @@ impl Room {
 
     /// Whether what is there serves `wanted` too, without holding much more than it needs.
     fn serves(self, wanted: Room) -> bool {
-        (self.cells_log2, self.panes) == (wanted.cells_log2, wanted.panes)
+        (self.cells_log2, self.panes, self.twice) == (wanted.cells_log2, wanted.panes, wanted.twice)
             && self.pixels >= wanted.pixels
             && u64::from(self.pixels) * 10 <= u64::from(wanted.pixels) * 13
     }

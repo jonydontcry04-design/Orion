@@ -202,7 +202,7 @@ impl Own {
             } else {
                 mark("aim");
                 go(&r.aim, x, y, 1);
-                for part in 0..2 {
+                for part in 0..room.parts() {
                     word(6, words[6] | part << 24);
                     self.rays(l, mark, ["shoot", "shade", "leaf sun", "go on"]);
                 }

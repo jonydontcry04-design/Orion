@@ -42,6 +42,10 @@ impl Profile {
         self != Self::Lite
     }
 
+    pub(super) fn room(self, picture: [u32; 2]) -> Option<super::memory::Room> {
+        super::memory::Room::of(picture, self.cells_log2(), self.panes(), self.control().samples > 1)
+    }
+
     /// What our passes may take of the card each frame, in milliseconds, before they do with
     /// less ([`Control::lowered`]). None for the last: it is asked for whatever it costs.
     pub(super) fn budget(self) -> Option<f32> {
@@ -59,11 +63,11 @@ impl Profile {
             // One new path for every other pixel, two bounces, a short reach.
             Self::Off | Self::Lite => Control {
                 bounces: 2, half: true, share: 1, cells: 16, reach: 800.0, sun_reach: 800.0,
-                glass: 0, water: 0, fog: 0.0, spread: 4, ..base
+                glass: 0, water: 0, fog: 0.0, spread: 3, ..base
             },
             // A path for every pixel; water has one for every other.
             Self::Balanced => Control { bounces: 4, cells: 32, reach: 1500.0, sun_reach: 1500.0, water: 2, spread: 4, ..base },
-            Self::High => Control { bounces: 6, cells: 48, spread: 5, ..base },
+            Self::High => Control { picks: 2, bounces: 6, cells: 48, spread: 5, ..base },
             // Two paths and two lamps for every pixel, eight bounces.
             Self::Ultra => Control { samples: 2, picks: 2, bounces: 8, cells: 64, reach: 2500.0, sun_reach: 2500.0, spread: 5, ..base },
         }

@@ -144,7 +144,8 @@ uint heldAt(uint index, uint side) { return OFF_HELD + (side * PIXELS + index) *
 // way (2 x 16). Then as many times 8 bytes, what they found: light, exposed;
 // how far (half), which way it faces (2 x 8 bits).
 #define OFF_RAYS (OFF_TODO + TODO_MAX * 4u)
-#define RAYS (PIXELS * 2u)
+// (two for each pixel, four where a pixel sends two ways of each kind)
+#define RAYS (PIXELS * ((gRoom & 64u) ? 4u : 2u))
 uint rayAt(uint i) { return OFF_RAYS + 64u + i * 8u; }
 uint foundAt(uint i) { return OFF_RAYS + 64u + (RAYS + i) * 8u; }
 // Of woven, brushed and velvety surfaces ("matter"), 4 bytes a pixel: which way

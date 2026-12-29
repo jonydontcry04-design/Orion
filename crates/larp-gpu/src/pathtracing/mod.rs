@@ -30,7 +30,7 @@ use crate::host::HostList;
 use crate::pipeline::host::HostPipeline;
 use config::{CLEAN, Control, EARLY, sun_words, words};
 use gpu::{Own, code, everything, own};
-use memory::{Room, World};
+use memory::World;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::{Relaxed, Release}};
 use std::sync::{Arc, Mutex, OnceLock};
 use windows::Win32::Graphics::Direct3D12::*;
@@ -232,7 +232,7 @@ fn ready() -> Result<([u32; 2], &'static Own, Arc<World>), &'static str> {
     }
     let picture = picture().ok_or(state::NO_UPSCALER)?;
     let profile = running();
-    let room = Room::of(picture, profile.cells_log2(), profile.panes()).ok_or(state::TOO_LARGE)?;
+    let room = profile.room(picture).ok_or(state::TOO_LARGE)?;
     if gpu::refused() {
         return Err(state::REFUSED);
     }

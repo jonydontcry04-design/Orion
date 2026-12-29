@@ -1,3 +1,4 @@
+use super::memory::Room;
 use super::*;
 use std::collections::HashMap;
 
@@ -133,7 +134,8 @@ impl Layout {
                 names.insert(name.to_owned(), (args, body.to_owned()));
             }
         }
-        for (name, value) in [("PIXELS", u64::from(room.pixels)), ("CELLS", 1 << room.cells_log2), ("PANES", if room.panes { room.pixels.into() } else { 0 })] {
+        for (name, value) in [("PIXELS", u64::from(room.pixels)), ("CELLS", 1 << room.cells_log2), ("PANES", if room.panes { room.pixels.into() } else { 0 }),
+            ("RAYS", u64::from(room.pixels) * if room.word() & 64 != 0 { 4 } else { 2 })] {
             names.insert(name.to_owned(), (Vec::new(), value.to_string()));
         }
         Layout { names }
@@ -218,7 +220,7 @@ fn tokens(text: &str) -> Vec<String> {
 fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
     let sizes = [[640, 360], [1280, 720], [1707, 960], [1920, 1080], [2560, 1440]];
     for (size, profile) in sizes.into_iter().flat_map(|s| Profile::ALL[1..].iter().map(move |p| (s, *p))) {
-        let room = Room::of(size, profile.cells_log2(), profile.panes()).unwrap();
+        let room = profile.room(size).unwrap();
         assert!(size[0].next_multiple_of(8) * size[1].next_multiple_of(8) <= room.pixels);
         let l = Layout::read(room);
         let tiles = u64::from(size[0].div_ceil(8)) * u64::from(size[1].div_ceil(8));
@@ -254,21 +256,21 @@ fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
             assert!(l.at(last) + bytes <= l.at(end), "{last} runs into {end}");
         }
     }
-    let l = Layout::read(Room::of([1280, 720], 18, false).unwrap());
+    let l = Layout::read(Room::of([1280, 720], 18, false, false).unwrap());
     assert_eq!((l.at("TODO_MAX"), l.at("HINTS")), (memory::TODO, memory::HINTS));
 }
 
 #[test]
 fn memory_goes_by_the_picture() {
-    let mb = |size, profile: Profile| Room::of(size, profile.cells_log2(), profile.panes()).unwrap().bytes() >> 20;
+    let mb = |size, profile: Profile| profile.room(size).unwrap().bytes() >> 20;
     for profile in &Profile::ALL[1..] {
         eprintln!("{}: {} MB at 1280 x 720, {} MB at 1920 x 1080", profile.name(), mb([1280, 720], *profile), mb([1920, 1080], *profile));
     }
     assert!(mb([1280, 720], Profile::Lite) <= 260, "{}", mb([1280, 720], Profile::Lite));
-    assert!(mb([1280, 720], Profile::Ultra) <= 330);
-    assert!(mb([1920, 1080], Profile::Ultra) <= 620, "as the option's text says");
-    assert_eq!(Room::of([0, 720], 18, false), None);
-    assert_eq!(Room::of([7680, 4320], 18, false), None, "more pixels than a ray's word has bits for");
+    assert!(mb([1280, 720], Profile::Ultra) <= 340);
+    assert!(mb([1920, 1080], Profile::Ultra) <= 650, "as the option's text says");
+    assert_eq!(Room::of([0, 720], 18, false, false), None);
+    assert_eq!(Room::of([7680, 4320], 18, false, false), None, "more pixels than a ray's word has bits for");
 }
 
 /// `compile_shaders.sh` makes each of the shaders there are, and no other lies about.
@@ -454,7 +456,7 @@ fn picture_of(name: &str, [w, h]: [u32; 2], pixels: &[[f32; 3]]) {
 fn the_denoiser_finds_the_light_and_leaves_no_trail() {
     const SIZE: [u32; 2] = [320, 180];
     let [w, h] = SIZE;
-    let room = Room::of(SIZE, 18, false).unwrap();
+    let room = Room::of(SIZE, 18, false, false).unwrap();
     let layout = Layout::read(room);
     let at = |what: &str| layout.at(what);
     let mut bench = Bench::new();
@@ -758,7 +760,7 @@ impl Stage {
 
     /// `frames` of the town with these settings: the light raw, the light denoised (none without
     /// a denoiser), and what each group took on average over the second half of them.
-    fn frames(&mut self, size: [u32; 2], room: Room, control: &Control, frames: u32) -> (Vec<[f32; 3]>, Option<Vec<[f32; 3]>>, Vec<(&'static str, f64)>) {
+    fn frames(&mut self, size: [u32; 2], room: Room, control: &Control, frames: u32) -> (Vec<[f32; 3]>, Option<Vec<[f32; 3]>>, Vec<(&'static str, f64)>, u32, f64) {
         let [w, h] = size;
         let host = crate::host::host().unwrap();
         let world = host.uav_buffer(crate::hostmem::Pool::RayTracing, room.bytes()).expect("memory on the card");
@@ -785,6 +787,7 @@ impl Stage {
         let sun = [0.35f32, -0.45, 0.82];
         let words = words(control, 15, 3, false);
         let mut spent: Vec<(&'static str, f64)> = Vec::new();
+        let mut fastest = f64::MAX;
         for frame in 0..frames {
             let tick = frame + 2;
             let mut head = [0u32; 32];
@@ -822,6 +825,7 @@ impl Stage {
                 }
             });
             if frame >= frames / 2 {
+                fastest = fastest.min(took.iter().map(|(_, ms)| ms).sum());
                 let share = f64::from(frames - frames / 2);
                 for (name, ms) in took {
                     match spent.iter_mut().find(|(n, _)| *n == name) {
@@ -838,7 +842,8 @@ impl Stage {
             let half = self.bench.read(&world, layout.at("OFF_CLEAN") + 8, 1)[0];
             self.bench.read(&world, layout.at(&format!("cleanAt(0, {half})")), n * 4).chunks_exact(4).flat_map(|v| lights(&v[..2])).collect()
         });
-        (raw, clean, spent)
+        let rays = self.bench.read(&world, layout.at("OFF_RAYS"), 1)[0];
+        (raw, clean, spent, rays, fastest)
     }
 }
 
@@ -883,18 +888,25 @@ fn a_frame_on_the_card() {
     for size in [[1280, 720], [1920, 1080]] {
         let reference = (size[0] == 1280).then(|| {
             let control = Control { still: true, fog: 0.0, bounces: 8, samples: 4, ..Control::START };
-            let room = Room::of(size, 18, false).unwrap();
+            let room = Room::of(size, 18, false, false).unwrap();
             let (light, ..) = stage.frames(size, room, &control, 96);
             picture_of("reference", size, &light);
             light
         });
+        let mut rays_before = 0;
         for profile in &Profile::ALL[1..] {
-            let room = Room::of(size, profile.cells_log2(), profile.panes()).unwrap();
+            let room = profile.room(size).unwrap();
             let control = profile.control();
-            let (raw, clean, spent) = stage.frames(size, room, &control, 32);
+            let (raw, clean, spent, rays, fastest) = stage.frames(size, room, &control, 32);
             let total: f64 = spent.iter().map(|(_, ms)| ms).sum();
             let groups: Vec<String> = spent.iter().filter(|(_, ms)| *ms >= 0.05).map(|(name, ms)| format!("{name} {ms:.2}")).collect();
-            eprintln!("{} at {} x {}: {total:.2} ms, {} MB; {}", profile.name(), size[0], size[1], room.bytes() >> 20, groups.join(", "));
+            eprintln!("{} at {} x {}: {total:.2} ms ({fastest:.2} the fastest frame), {} MB, {:.2} rays a pixel; {}", profile.name(), size[0], size[1], room.bytes() >> 20, f64::from(rays) / f64::from(size[0] * size[1]), groups.join(", "));
+            // (Balanced and High send as many: what differs by chance is less than this.)
+            assert!(f64::from(rays) > 0.98 * f64::from(rays_before), "a higher level sends no fewer rays: {rays_before} {rays}");
+            if *profile == Profile::Ultra {
+                assert!(f64::from(rays) > 1.7 * f64::from(rays_before), "two ways of each kind: {rays_before} {rays}");
+            }
+            rays_before = rays;
             let clean = clean.expect("denoised");
             let lit = raw.iter().filter(|c| luminance(**c) > 0.0).count() as f32 / raw.len() as f32;
             assert!(lit > 0.3, "{lit}");

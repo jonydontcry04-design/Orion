@@ -407,6 +407,7 @@ pub enum Diagnosis {
     CompilingShaders { left: u64 },
     FrameCap { cap: u32 },
     GpuBound { busy: f32, fix: GpuFix },
+    /// `frame_generation`: on already, or not to be advised ([`enough_to_generate`]).
     CpuBound { busy: f32, frame_generation: bool, upscaling: bool },
 }
 
@@ -442,15 +443,29 @@ pub fn diagnose(s: &AdvisorSample) -> Diagnosis {
             GpuFix::EnableUpscaling
         } else if s.neural_rendering {
             GpuFix::NeuralRendering
-        } else if !s.frame_generation {
+        } else if !s.frame_generation && enough_to_generate(s) {
             GpuFix::FrameGeneration
         } else {
             GpuFix::UpscalingMode
         };
         Diagnosis::GpuBound { busy, fix }
     } else {
-        Diagnosis::CpuBound { busy, frame_generation: s.frame_generation, upscaling: s.upscaling }
+        Diagnosis::CpuBound {
+            busy,
+            frame_generation: s.frame_generation || !enough_to_generate(s),
+            upscaling: s.upscaling,
+        }
     }
+}
+
+/// The least real frames a second to advise frame generation from, what its
+/// own setting asks for: with fewer, what is shown is smoother and what the
+/// player does arrives later still.
+const GENERATE_FROM: f32 = 40.0;
+
+/// Whether frame generation is advice to give. Not known is.
+fn enough_to_generate(s: &AdvisorSample) -> bool {
+    s.fps.is_none_or(|fps| fps >= GENERATE_FROM)
 }
 
 /// The advisor counts whole game frames every half second. Even 19 frames
@@ -1697,6 +1712,13 @@ mod tests {
         assert_eq!(diagnose(&nr), Diagnosis::GpuBound { busy: 97.0, fix: GpuFix::NeuralRendering });
         let no_fg = AdvisorSample { frame_generation: false, ..s };
         assert_eq!(diagnose(&no_fg), Diagnosis::GpuBound { busy: 97.0, fix: GpuFix::FrameGeneration });
+        // Too few real frames to generate from.
+        for (fps, fix) in [(25.0, GpuFix::UpscalingMode), (39.0, GpuFix::UpscalingMode), (41.0, GpuFix::FrameGeneration)] {
+            let sample = AdvisorSample { fps: Some(fps), ..no_fg };
+            assert_eq!(diagnose(&sample), Diagnosis::GpuBound { busy: 97.0, fix });
+            let tip = diagnose(&AdvisorSample { gpu_busy: Some(54.0), ..sample }).limiter().unwrap().tip.unwrap();
+            assert_eq!(tip.contains("Turn on frame generation"), fps >= 40.0, "{fps}: {tip}");
+        }
         let cpu = AdvisorSample { gpu_busy: Some(54.0), frame_generation: false, ..s };
         assert_eq!(
             diagnose(&cpu),

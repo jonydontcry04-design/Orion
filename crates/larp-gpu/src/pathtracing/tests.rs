@@ -1045,6 +1045,14 @@ fn stray(seen: &[[f32; 3]], truth: &[[f32; 3]], faces: impl Fn(usize) -> bool) -
     ((error / count).sqrt() as f32, (mean / count) as f32)
 }
 
+/// With the words of `ORION_PT_TUNE` (as `LARP_PT_TUNE`), to try what a number is worth.
+fn tuned(mut control: Control) -> Control {
+    if let Ok(tune) = std::env::var("ORION_PT_TUNE") {
+        control.read(&tune);
+    }
+    control
+}
+
 /// Every pass of a frame on the card, in order, for each choice: a town under the sun and an even
 /// sky. What it costs, and how near it comes to the same light summed up over many long paths.
 /// Lamps, glass and water are not in it.
@@ -1064,7 +1072,7 @@ fn a_frame_on_the_card() {
         let mut rays_before = 0;
         for profile in &Profile::ALL[1..] {
             let room = profile.room(size).unwrap();
-            let control = profile.control();
+            let control = tuned(profile.control());
             let (raw, clean, spent, rays, fastest) = stage.frames(size, room, &control, Look { drawn: true, turns: &[(0.0, 32)], ..known });
             let total: f64 = spent.iter().map(|(_, ms)| ms).sum();
             let groups: Vec<String> = spent.iter().filter(|(_, ms)| *ms >= 0.05).map(|(name, ms)| format!("{name} {ms:.2}")).collect();
@@ -1298,10 +1306,7 @@ fn the_light_of_the_day_does_not_stay_at_night() {
     let mean = |light: &[[f32; 3]]| light.iter().map(|c| f64::from(luminance(*c))).sum::<f64>() / light.len() as f64;
     for profile in &Profile::ALL[1..] {
         let (room, control) = (profile.room(SIZE).unwrap(), profile.control());
-        let mut control = control;
-        if let Ok(tune) = std::env::var("ORION_PT_TUNE") {
-            control.read(&tune);
-        }
+        let control = tuned(control);
         for frames in [15, 30, 60, 240] {
             // (the eye is not there yet: as bright as the exposure makes it)
             let light = stage.frames(SIZE, room, &control, Look { turns: &[(0.0, 48), (0.0, frames)], skies: &[1.0, NIGHT], ..look }).1.expect("denoised");

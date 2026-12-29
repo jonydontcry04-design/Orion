@@ -4,9 +4,9 @@ use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
 use crate::text::{self, Face, TextStyle};
 use crate::theme::{Rgb, Theme};
-use crate::{KeyHint, Vram};
+use crate::{KeyHint, Level, Vram};
 
-const CONTROL_RADIUS: f32 = 2.0;
+const CONTROL_RADIUS: f32 = 9.0;
 const BORDER: f32 = 1.0;
 const WHITE: Rgb = Rgb::hex(0xffffff);
 
@@ -19,39 +19,19 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
 }
 
 /// The Orion mark, a ringed planet on a dark tile `size` wide.
-pub fn logo(canvas: &mut Canvas, theme: &Theme, at: Point, size: f32) {
+pub fn logo(canvas: &mut Canvas, at: Point, size: f32) {
     if !size.is_finite() || size <= 0.0 {
         return;
     }
-    let tile = Rect::new(at.x, at.y, size, size);
-    canvas.rounded(tile, size * 0.2, theme.bg.mix(theme.accent, 0.16));
-    canvas.outline(tile, size * 0.2, (size * 0.045).max(1.0), theme.accent);
-    let center = Point::new(at.x + size / 2.0, at.y + size / 2.0);
-    // The ring is an ellipse leaning 20 degrees; its far half sits behind the planet.
-    let (major, minor) = (size * 0.43, size * 0.11);
-    let (sin, cos) = (-20.0_f32).to_radians().sin_cos();
-    let arc = |from: f32, to: f32| -> Vec<Point> {
-        const STEPS: usize = 24;
-        (0..=STEPS)
-            .map(|i| {
-                let a = from + (to - from) * i as f32 / STEPS as f32;
-                let (x, y) = (major * a.cos(), minor * a.sin());
-                Point::new(center.x + x * cos - y * sin, center.y + x * sin + y * cos)
-            })
-            .collect()
-    };
-    let stroke = (size * 0.06).max(1.0);
-    canvas.line(&arc(std::f32::consts::PI, std::f32::consts::TAU), stroke, theme.accent.mix(theme.bg, 0.45));
-    canvas.circle(center, size * 0.25, theme.accent);
-    canvas.circle(Point::new(center.x - size * 0.07, center.y - size * 0.08), size * 0.11, theme.accent.mix(WHITE, 0.45));
-    canvas.line(&arc(0.0, std::f32::consts::PI), stroke, theme.accent.mix(WHITE, 0.6));
+    // The ring reaches past the square; the globe fills most of it.
+    crate::art::planet(canvas, Rect::new(at.x, at.y, size, size), size * 1.5);
 }
 
 const CAP_STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);
 const CAP_HEIGHT: f32 = 20.0;
 const CAP_MIN: f32 = 22.0;
 const CAP_PADDING: f32 = 6.0;
-const CAP_RADIUS: f32 = 2.0;
+const CAP_RADIUS: f32 = 6.0;
 const ARROW_LENGTH: f32 = 10.0;
 const ARROW_HEAD: f32 = 2.2;
 const ARROW_STROKE: f32 = 1.1;
@@ -82,7 +62,7 @@ fn cap_width(key: &str) -> f32 {
 pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32 {
     let rect = Rect::new(at.x, at.y - CAP_HEIGHT / 2.0, cap_width(key), CAP_HEIGHT);
     canvas.rounded(rect, CAP_RADIUS, theme.surface);
-    canvas.fill(Rect::new(rect.x, rect.bottom() - 2.0, rect.width, 2.0), theme.accent);
+    canvas.outline(rect, CAP_RADIUS, 1.0, theme.line_strong);
     if let Some(d) = arrow(key) {
         let c = rect.center();
         let p = |along: f32, across: f32| {
@@ -116,39 +96,28 @@ pub fn key_hint_width(hint: &KeyHint) -> f32 {
     caps + text::measure(&text::fit(&hint.action, HINT_STYLE, ACTION_MAX), HINT_STYLE)
 }
 
-const SLAB_RADIUS: f32 = 2.0;
+const SLAB_RADIUS: f32 = 10.0;
 const SLAB_HIGHLIGHT: f32 = 0.24;
 
-/// The mark of what is chosen: a tinted plate with a bright bar under it.
+/// The mark of what is chosen: a tinted plate.
 pub fn accent_slab(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
     canvas.rounded(rect, SLAB_RADIUS, theme.bg.mix(theme.accent, 0.34));
-    canvas.fill(Rect::new(rect.x, rect.bottom() - 3.0, rect.width, 3.0), theme.accent.mix(WHITE, SLAB_HIGHLIGHT));
 }
 
 /// The radius of a notice's corners.
-pub const CARD_RADIUS: f32 = 12.0;
+pub const CARD_RADIUS: f32 = 16.0;
 
-/// A notice's card over `rect`, the whole panel: a wash from the theme's
-/// accent into its background, a faint edge and a bright hairline along the
-/// top in `mark`. Finish the canvas with `finish_round(CARD_RADIUS)`.
+/// A notice's card over `rect`, the whole panel: a wash from `mark` into the
+/// background and a soft edge of the same colour. Finish the canvas with `finish(CARD_RADIUS)`.
 pub fn card(canvas: &mut Canvas, theme: &Theme, rect: Rect, mark: Rgb) {
-    canvas.wash(rect, 0.0, theme.bg.mix(theme.accent, 0.24), theme.bg.mix(theme.accent, 0.05));
-    canvas.outline(rect, CARD_RADIUS, 1.0, theme.line_strong.mix(theme.accent, 0.25));
-    let inset = CARD_RADIUS + 2.0;
-    if rect.width > 2.0 * inset + 8.0 {
-        let line = Rect::new(rect.x + inset, rect.y, rect.width - 2.0 * inset, 2.0);
-        canvas.rounded(line, 1.0, mark.mix(WHITE, 0.35));
-    }
+    canvas.wash(rect, 0.0, theme.bg.mix(mark, 0.15), theme.bg.mix(theme.accent, 0.05));
+    canvas.outline(rect, CARD_RADIUS, 1.0, theme.bg.mix(mark, 0.3));
 }
 
-/// The edge of a panel drawn already (F9, F10): the card's faint line and
-/// its hairline, over what is there. Finish with `finish_round(CARD_RADIUS)`.
+/// The edge of a panel drawn already (F9, F10): one soft line. Finish with
+/// `finish(CARD_RADIUS)`.
 pub fn card_edge(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
-    canvas.outline(rect, CARD_RADIUS, 1.0, theme.line_strong.mix(theme.accent, 0.25));
-    let inset = CARD_RADIUS + 2.0;
-    if rect.width > 2.0 * inset + 8.0 {
-        canvas.rounded(Rect::new(rect.x + inset, rect.y, rect.width - 2.0 * inset, 2.0), 1.0, theme.accent.mix(WHITE, 0.35));
-    }
+    canvas.outline(rect, CARD_RADIUS, 1.0, theme.line_strong.mix(theme.bg, 0.25));
 }
 
 /// A notice's progress bar: a thin rounded track, filled with the accent
@@ -163,11 +132,9 @@ pub fn slim_meter(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32)
         canvas.shaded(filled, radius, theme.accent.mix(WHITE, 0.3), theme.accent);
     }
 }
-/// A card inside a panel: a darker plate with a bright tick on its top edge.
+/// A card inside a panel: a plate one step above it.
 pub fn plate(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
-    canvas.surface(rect, 2.0, theme.panel);
-    canvas.outline(rect, 2.0, 1.0, theme.line);
-    canvas.fill(Rect::new(rect.x, rect.y, 28.0_f32.min(rect.width), 2.0), theme.accent);
+    canvas.surface(rect, 12.0, theme.surface.mix(theme.panel, 0.3));
 }
 
 const STEP_ARROW: f32 = 34.0;
@@ -250,7 +217,7 @@ pub fn stepper(canvas: &mut Canvas, theme: &Theme, rect: Rect, stepper: &Stepper
             for i in 0..count {
                 let pip = Rect::new(start + i as f32 * pitch, y, PIP_WIDTH, PIP_HEIGHT);
                 let colour = if i == index { theme.accent } else { theme.line_strong };
-                canvas.fill(pip, colour);
+                canvas.rounded(pip, PIP_HEIGHT / 2.0, colour);
             }
         });
     }
@@ -259,13 +226,13 @@ pub fn stepper(canvas: &mut Canvas, theme: &Theme, rect: Rect, stepper: &Stepper
 const SWITCH_INSET: f32 = 3.0;
 
 pub fn switch(canvas: &mut Canvas, theme: &Theme, rect: Rect, on: bool) {
-    // A squared track with a block for a knob.
+    // A round knob on a soft track.
     let end = rect.height.min(rect.width).max(0.0) / 2.0;
     let x = if on { rect.right() - end } else { rect.x + end };
-    canvas.rounded(rect, 3.0, if on { theme.accent } else { theme.line_strong });
+    canvas.rounded(rect, rect.height / 2.0, if on { theme.accent } else { theme.line_strong });
     let half = (end - SWITCH_INSET).max(0.0);
     let knob = Rect::new(x - half, rect.center().y - half, half * 2.0, half * 2.0);
-    canvas.rounded(knob, 2.0, if on { theme.on_accent } else { theme.muted });
+    canvas.rounded(knob, half, if on { theme.on_accent } else { theme.muted });
 }
 
 const THUMB_RADIUS: f32 = 9.0;
@@ -288,14 +255,12 @@ pub fn slider(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32) {
     let x = start + travel * unit(fraction);
     let height = TRACK_HEIGHT.min(rect.height.max(0.0));
     let track = Rect::new(rect.x, middle - height / 2.0, rect.width, height);
-    canvas.fill(track, theme.line_strong);
+    canvas.rounded(track, height / 2.0, theme.line_strong);
     let filled = Rect { width: x - rect.x, ..track };
-    canvas.fill(filled, theme.accent);
-    // The knob is a diamond.
+    canvas.rounded(filled, height / 2.0, theme.accent);
     let r = THUMB_RADIUS.min(rect.width.min(rect.height).max(0.0) / 2.0);
-    let diamond = |r: f32| [Point::new(x, middle - r), Point::new(x + r, middle), Point::new(x, middle + r), Point::new(x - r, middle)];
-    canvas.polygon(&diamond(r), theme.accent.mix(WHITE, 0.25));
-    canvas.polygon(&diamond((r - 3.0).max(0.0)), theme.fg);
+    canvas.circle(Point::new(x, middle), r, theme.accent.mix(WHITE, 0.25));
+    canvas.circle(Point::new(x, middle), (r - 3.0).max(0.0), theme.fg);
 }
 
 /// The fraction a pointer at `x` means on the slider in `rect`.
@@ -352,21 +317,21 @@ pub fn button(
     centered(canvas, inner, label, BUTTON_STYLE, colour);
 }
 
-const METER_RADIUS: f32 = 0.0;
+const METER_RADIUS: f32 = 2.5;
 
 /// A thin bar filled to `fraction`.
 pub fn meter(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32, accent: bool) {
     canvas.rounded(rect, METER_RADIUS, theme.line_strong);
     let filled = Rect { width: rect.width * unit(fraction), ..rect };
-    canvas.rounded(filled, METER_RADIUS, if accent { theme.accent } else { theme.accent.mix(WHITE, 0.5) });
+    canvas.rounded(filled, METER_RADIUS, if accent { theme.accent } else { theme.accent.mix(WHITE, 0.35) });
 }
 
-const SEGMENT_RADIUS: f32 = 0.0;
+const SEGMENT_RADIUS: f32 = 4.0;
 const SEGMENT_GAP: f32 = 1.0;
 const MARK_WIDTH: f32 = 3.0;
 const MARK_EXTRA: f32 = 3.0;
 const MARK_GAP: f32 = 2.0;
-const MARK_RADIUS: f32 = 0.0;
+const MARK_RADIUS: f32 = 1.5;
 
 /// The card's memory: its pools as segments from bright to dim, and a mark
 /// at the target.
@@ -378,8 +343,10 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
     let total: u128 = vram.pools.iter().map(|pool| u128::from(pool.bytes)).sum();
     let scale = total.max(u128::from(vram.budget.max(vram.used))).max(1);
     let position = |bytes: u128| rect.x + rect.width * (bytes.min(scale) as f32 / scale as f32);
-    let limit = vram.target.filter(|&n| n > 0).unwrap_or(vram.budget);
-    let warning = limit > 0 && vram.used > limit;
+    let limit = vram.limit();
+    let level = vram.level();
+    let warning = level != Level::Calm;
+    let alarm = if level == Level::Critical { theme.danger } else { theme.warn };
     let mark = position(u128::from(limit)).min(rect.right() - MARK_WIDTH);
 
     // Leave the marker's ring unpainted so it matches the panel under the bar.
@@ -404,14 +371,15 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
     for (i, pool) in vram.pools.iter().enumerate() {
         bytes += u128::from(pool.bytes);
         let end = position(bytes);
-        let colour = if warning { theme.warn } else { segment_colour(theme, i, vram.pools.len()) };
+        let colour = segment_colour(theme, i, vram.pools.len());
+        let colour = if warning { colour.mix(alarm, 0.7) } else { colour };
         span(canvas, x, end - SEGMENT_GAP, colour);
         span(canvas, x.max(end - SEGMENT_GAP), end, theme.bg);
         x = end;
     }
     // The driver may report usage even when no pool breakdown is available.
     let used = position(u128::from(vram.used));
-    span(canvas, x, used, if warning { theme.warn } else { theme.fg });
+    span(canvas, x, used, if warning { alarm } else { theme.fg });
     span(canvas, x.max(used), rect.right(), theme.line_strong);
     if limit > 0 {
         let marker = Rect::new(mark, rect.y - MARK_EXTRA, MARK_WIDTH, rect.height + 2.0 * MARK_EXTRA);

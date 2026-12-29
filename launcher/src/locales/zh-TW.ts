@@ -2587,4 +2587,13 @@ export default {
   "The archive has no .dll or .asi mod": "壓縮檔中沒有 .dll 或 .asi 模組",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "壓縮檔中的模組位於多個資料夾。請解壓縮後選擇需要的檔案。",
   "{0} is in the mods folder already. Nothing was changed.": "{0} 已在模組資料夾中。未做任何變更。",
+  "This PC right now": "這台電腦目前狀態",
+  "In use": "使用中",
+  "No reading": "無讀數",
+  "Ray-traced light": "光線追蹤光照",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "光線為角落和接觸處加上陰影，最後一項還會加入太陽陰影。光線不會反彈：這不是路徑追蹤。會消耗 FPS 和 VRAM。需要 DLSS、FSR 或 XeSS。需要重新啟動。",
+  "Corners, half res": "角落，半解析度",
+  "Corners": "角落",
+  "Contact": "接觸",
+  "Contact and sun": "接觸與太陽",
 } satisfies Record<string, string>

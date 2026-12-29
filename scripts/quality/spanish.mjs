@@ -24,11 +24,12 @@ const kept = {
     [/^(?:label|button|input|textarea)(?::|, )|^(?:notice error|btn sm|dot live|disabled title=.*|version-picker .*|save-confirm .*)$/, 'selectors and class names'],
     [/The VIrage Team|Segoe UI|GitHub \/ Forgejo|· Orion …|· GitHub · GPLv3|^VIrage Reference$|^(?:Intel XeSS|MFG[ -]Unlocker(?: DLL)?|DLSS INT8|Proton \(umu\)|· AMD Radeon \(Experimental\))$/, 'names and credits'],
     [/^(?:ORION(?: V…)?|Orion · …|FPS|Esc|bindings\.ini · Enabled = 0|… \(mod-profiles\.json\)|Español \(.*\)|Tiếng Việt)$/, 'names, units, keys and languages'],
-    [/^(?:[12] levels? down|ultra (?:quality|performance)|match trigger strength|d-pad \w+|touchpad click \/ View|COMPILE_LIMIT none 0)$/, 'values of settings, shown through t()'],
+    [/^(?:[12] levels? down|ultra (?:quality|performance)|match trigger strength|corners half|contact and sun|d-pad \w+|touchpad click \/ View|COMPILE_LIMIT none 0)$/, 'values of settings, shown through t()'],
     [/^(?:has no matching release stamp|Recommended for$|Matches the recommendation$|Could not be checked \($|Incompatible lighting-tile shaders:$)/, 'what a native message is recognised by'],
     [/^Controller capture stopped:$/, 'the browser console'],
   ],
   native: [
+    [/^\\{1,2}(?:Processor Information|GPU Engine|GPU Adapter Memory)\(/, 'names of Windows counters'],
     [/instance\/startup\.rs|platform\/windows\/desktop\.rs/, 'dialogs with their own texts, Spanish among them'],
     [/^(?:program files(?: \(x86\))?|2 levels down|true, false|Ultra (?:quality|performance)|shader cache errors\.|mesh pipeline checks unsupported on this device\.|0\/0 shaders \(.*)$/, 'values and what the core\'s output is read by'],
     [/^(?:Direct3D 12 Agility SDK|NVIDIA (?:DLSS|Reflex|Streamline)|AMD FidelityFX|Intel XeSS|Universal MFG-Unlocker|LarpCity \(AppData\)|RivaTuner Statistics Server|Resizable BAR$)/, 'names'],
@@ -38,7 +39,7 @@ const kept = {
   ],
   panels: [
     [/overlay\/blend\.rs/, 'shader source and names for the debugger'],
-    [/^(?:performance advisor|settings|overlay): |^(?:Could not save the performance overlay mode|could not save mouse and keyboard controls|written to \{\}|at once.*|at the title's frame reset.*|match trigger strength|, from the next start)$/, 'the log and a value shown through its label'],
+    [/^(?:performance advisor|settings|overlay): |^(?:Could not save the performance overlay mode|could not save mouse and keyboard controls|written to \{\}|at once.*|at the title's frame reset.*|match trigger strength|corners half|contact and sun|, from the next start)$/, 'the log and values shown through their label'],
     [/^(?:invalid step \{index\}|unknown key binding)$/, 'errors no control can cause'],
     [/^ Press Cross or Enter|^Shared GPU memory nearly full, \{\}$/, 'parts of a text es-MX.txt has whole'],
   ],

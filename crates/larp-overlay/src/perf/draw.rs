@@ -1,6 +1,8 @@
-use super::layout::{Block, COLUMN_GAP, LABEL, Layout, PAD, POOL_GAP, POOL_LABEL_X, ROW, TITLE, VALUE, gb, pool_rows};
+use super::layout::{Block, COLUMN_GAP, LABEL, LIMIT_INSET, Layout, METER_X, SIGN, PAD, POOL_GAP, POOL_LABEL_X, ROW, TITLE, VALUE, gb, pool_rows};
 use super::{FrameGeneration, Lows, Vram, graph};
-use crate::lang::word;
+use crate::art::{Icon, icon};
+use crate::lang::{tr, word};
+use crate::Level;
 use crate::text::{Face, TextStyle, baseline, fit, measure};
 use crate::{Canvas, Picture, Point, Rect, Rgb, Theme, widgets};
 
@@ -11,7 +13,7 @@ impl Layout<'_> {
             let y = r.center().y;
             match block {
                 Block::Header(version) => {
-                    widgets::logo(&mut canvas, t, Point::new(r.x, r.y), ROW);
+                    widgets::logo(&mut canvas, Point::new(r.x, r.y), ROW);
                     let brand = TextStyle::new(Face::Heading, 14.5);
                     let end = left(&mut canvas, r.x + ROW + 7.0, y, "ORION", brand, t.fg);
                     let version = fit(version, VALUE, r.right() - end - 10.0);
@@ -22,26 +24,31 @@ impl Layout<'_> {
                 Block::Graph(view) => graph::draw(&mut canvas, t, r, view),
                 Block::Lows(lows) => trio(&mut canvas, t, r, lows),
                 Block::Limiter { heading, tip, urgent } => {
-                    canvas.surface(r, 0.0, t.surface);
-                    canvas.fill(Rect::new(r.x, r.y, 3.0, r.height), t.accent);
+                    let mark = if urgent { t.warn } else { t.accent };
+                    canvas.surface(Rect::new(PAD - 6.0, r.y, r.width - 2.0 * (PAD - 6.0), r.height), 10.0, t.bg.mix(mark, 0.12));
+                    let sign = if urgent { Icon::Warning } else { Icon::Speed };
+                    icon(&mut canvas, Rect::new(PAD + 1.0, r.y + 9.0 + (ROW - 17.0) / 2.0, 17.0, 17.0), sign, mark);
                     let mut middle = r.y + 9.0 + ROW / 2.0;
                     for line in heading {
-                        left(&mut canvas, PAD, middle, &line, TITLE, if urgent { t.warn } else { t.fg });
+                        left(&mut canvas, PAD + LIMIT_INSET, middle, &line, TITLE, if urgent { t.warn } else { t.fg });
                         middle += ROW;
                     }
                     for line in tip {
-                        left(&mut canvas, PAD, middle, &line, LABEL, t.muted);
+                        left(&mut canvas, PAD + LIMIT_INSET, middle, &line, LABEL, t.muted);
                         middle += ROW;
                     }
                 }
-                Block::Meter { label, value, fraction, warn } => {
-                    let bar = Rect::new(r.x + 106.0, y - 2.5, r.width - 106.0 - 72.0, 5.0);
+                Block::Meter { label, value, fraction, warn, sign } => {
+                    let bar = Rect::new(r.x + METER_X, y - 2.5, r.width - METER_X - 62.0, 5.0);
+                    if let Some(sign) = sign {
+                        icon(&mut canvas, Rect::new(r.x, y - 8.0, 16.0, 16.0), sign, t.accent.mix(t.fg, 0.3));
+                    }
                     if let Some(f) = fraction.filter(|f| f.is_finite()) {
                         widgets::meter(&mut canvas, t, bar, f.clamp(0.0, 1.0), false);
                     }
-                    left(&mut canvas, r.x, y, label, LABEL, t.muted);
+                    left(&mut canvas, r.x + SIGN, y, label, LABEL, t.muted);
                     let colour = if warn { t.warn } else { t.fg };
-                    right(&mut canvas, r.right(), y, &fit(&value, VALUE, 62.0), VALUE, colour);
+                    right(&mut canvas, r.right(), y, &fit(&value, VALUE, 56.0), VALUE, colour);
                 }
                 Block::Line { label, value, warn } => {
                     let end = left(&mut canvas, r.x, y, label, LABEL, t.muted);
@@ -54,7 +61,7 @@ impl Layout<'_> {
             }
         }
         widgets::card_edge(&mut canvas, t, Rect::new(0.0, 0.0, self.size.width, self.size.height));
-        canvas.finish_round(widgets::CARD_RADIUS)
+        canvas.finish(widgets::CARD_RADIUS)
     }
 }
 
@@ -68,20 +75,34 @@ pub(super) fn right(c: &mut Canvas, x: f32, y: f32, text: &str, style: TextStyle
     start
 }
 
+/// The colour of a rate the title makes itself: frame generation does not
+/// hide a slow one. Under 30 is serious, under 45 a warning.
+fn pace(t: &Theme, fps: f32) -> Rgb {
+    if fps < 30.0 {
+        t.danger
+    } else if fps < 45.0 {
+        t.warn
+    } else {
+        t.accent.mix(t.fg, 0.55)
+    }
+}
+
 fn rate(c: &mut Canvas, t: &Theme, r: Rect, displayed: f32, real: Option<f32>) {
     let units = TextStyle::new(Face::Bold, 14.0);
     let number = TextStyle::new(Face::Bold, 22.0);
     let label = TextStyle::new(Face::Bold, 13.5);
     let digits = |fps: f32| format!("{:.0}", fps.clamp(0.0, 9999.0));
+    let real_fps = real;
     let real = real.map(digits);
     let side = real.as_ref().map_or(0.0, |value| {
         measure(value, number) + 5.0 + measure(word("real FPS"), label)
     });
     let available = r.width - 8.0 - side.max(measure("FPS", units));
+    let pace = pace(t, real_fps.unwrap_or(displayed));
     let displayed = digits(displayed);
     let mut style = TextStyle::new(Face::Heading, 46.0);
     style.size *= (available / measure(&displayed, style)).min(1.0);
-    let x = left(c, r.x, r.center().y - 0.5, &displayed, style, t.accent.mix(t.fg, 0.55)) + 8.0;
+    let x = left(c, r.x, r.center().y - 0.5, &displayed, style, pace) + 8.0;
     if let Some(value) = real {
         left(c, x, r.y + 8.5, "FPS", units, t.muted);
         // Both runs share the baseline of the lower line in the mock.
@@ -143,23 +164,40 @@ fn trio(c: &mut Canvas, t: &Theme, r: Rect, lows: Lows) {
 
 fn memory(c: &mut Canvas, t: &Theme, r: Rect, vram: &Vram) {
     let y = r.y + ROW / 2.0;
-    left(c, r.x, y, "VRAM", LABEL, t.muted);
-    let target = vram.target.filter(|&n| n > 0).unwrap_or(vram.budget);
+    let target = vram.limit();
+    let mark = match vram.level() {
+        Level::Calm => t.accent.mix(t.fg, 0.3),
+        Level::Warning => t.warn,
+        Level::Critical => t.danger,
+    };
+    icon(c, Rect::new(r.x, y - 8.0, 16.0, 16.0), Icon::Vram, mark);
+    left(c, r.x + SIGN, y, "VRAM", LABEL, t.muted);
     let of = if target > 0 { format!(" {} {:.1} GB", word("of"), gb(target)) } else { " GB".into() };
     let end = right(c, r.right(), y, &of, LABEL, t.muted);
-    let colour = if target > 0 && vram.used > target { t.warn } else { t.fg };
+    let colour = if vram.level() == Level::Calm { t.fg } else { mark };
     right(c, end, y, &format!("{:.1}", gb(vram.used)), VALUE, colour);
 
     let bar = Rect::new(r.x, r.y + ROW + 6.0, r.width, 8.0);
     widgets::vram_bar(c, t, bar, vram);
     let mut index = 0;
     let mut y = bar.bottom() + 8.0 + ROW / 2.0;
+    if target > 0 {
+        // How full, and what is left of what the game may use.
+        left(c, r.x, y, &format!("{:.0}%", vram.used as f64 * 100.0 / target as f64), VALUE, colour);
+        let rest = if vram.used > target {
+            format!("{:.1} GB over", gb(vram.used - target))
+        } else {
+            format!("{:.1} GB free", gb(target - vram.used))
+        };
+        right(c, r.right(), y, &tr(&rest), LABEL, colour.mix(t.muted, 0.5));
+        y += ROW + 1.0;
+    }
     for row in pool_rows(&vram.pools, r.width) {
         let column = if row.len() == 1 { r.width } else { (r.width - COLUMN_GAP) / 2.0 };
         let mut x = r.x;
         for pool in row {
             let colour = widgets::segment_colour(t, index, vram.pools.len());
-            c.fill(Rect::new(x, y - 4.0, 8.0, 8.0), colour);
+            c.rounded(Rect::new(x, y - 4.0, 8.0, 8.0), 2.5, colour);
             let amount = fit(&format!("{:.1}", gb(pool.bytes)), VALUE, column * 0.5);
             let end = right(c, x + column, y, &amount, VALUE, t.fg);
             let label = fit(&pool.name, LABEL, end - x - POOL_LABEL_X - POOL_GAP);

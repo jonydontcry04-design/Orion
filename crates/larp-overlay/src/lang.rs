@@ -191,7 +191,7 @@ impl Notice {
             return self;
         }
         match &mut self {
-            Self::Warning { headline, detail, keys } => {
+            Self::Warning { headline, detail, keys, .. } => {
                 turn(headline);
                 turn(detail);
                 turn_hints(keys);

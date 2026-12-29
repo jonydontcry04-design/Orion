@@ -1006,6 +1006,15 @@ impl Cause {
         self.warning_with_dismiss(DISMISS_OVERRIDDEN.load(Ordering::Relaxed))
     }
 
+    /// Whether memory ran out already, rather than being about to.
+    fn critical(self) -> bool {
+        match self {
+            Self::Vram { usage, .. } => usage.is_some_and(|u| u.used > u.budget),
+            Self::VramRefused { .. } | Self::LowCommit { .. } => true,
+            Self::SharedFull { .. } | Self::Shaders { .. } => false,
+        }
+    }
+
     fn warning_with_dismiss(self, dismiss_overridden: bool) -> Notice {
         let (headline, detail) = match self {
             Self::Vram { usage, fix } => {
@@ -1039,7 +1048,7 @@ impl Cause {
         if !dismiss_overridden {
             keys.push(KeyHint { keys: vec![DISMISS_KEY.into()], action: "Dismiss".into() });
         }
-        Notice::Warning { headline, detail, keys }
+        Notice::Warning { headline, detail, keys, critical: self.critical() }
     }
 }
 
@@ -1186,6 +1195,7 @@ impl LightingCheck {
                         headline: headline.into(),
                         detail: detail.into(),
                         keys: Vec::new(),
+                        critical: false,
                     });
                     *self = Self::Showing(now);
                     return true;
@@ -2162,7 +2172,7 @@ mod tests {
         // Shown again, the alert takes the bar's place.
         assert_eq!(alerts.step(t0 + TICK * 20, conditions(&full), Mode::Always), Some(AlertKind::Vram));
         let banner = alerts.banner(Mode::Always, &diagnose(&full)).unwrap();
-        let Notice::Warning { headline, detail, keys } = banner else { panic!("expected a warning") };
+        let Notice::Warning { headline, detail, keys, .. } = banner else { panic!("expected a warning") };
         assert_eq!(headline, "VRAM is full, 15.1 of 15.0 GB");
         assert_eq!(
             detail,
@@ -2285,7 +2295,7 @@ mod tests {
             }
         }
         for cause in causes([true; KINDS.len()]).into_iter().flatten() {
-            let Notice::Warning { headline, detail, keys } = cause.warning() else { panic!("missing warning") };
+            let Notice::Warning { headline, detail, keys, .. } = cause.warning() else { panic!("missing warning") };
             plain(&headline);
             plain(&detail);
             for key in keys {

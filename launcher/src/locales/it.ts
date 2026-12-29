@@ -2358,4 +2358,13 @@ export default {
   "The archive has no .dll or .asi mod": "L’archivio non contiene mod .dll o .asi",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "L’archivio contiene mod in più cartelle. Estrailo e scegli il file che vuoi.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} è già nella cartella delle mod. Non è stato modificato nulla.",
+  "This PC right now": "Questo PC in questo momento",
+  "In use": "In uso",
+  "No reading": "Nessuna lettura",
+  "Ray-traced light": "Luce in ray tracing",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "I raggi ombreggiano angoli e contatti, e l’ultima scelta aggiunge le ombre del sole. La luce non rimbalza: non è path tracing. Costa FPS e VRAM. Richiede DLSS, FSR o XeSS. Riavvio necessario.",
+  "Corners, half res": "Angoli, mezza risoluzione",
+  "Corners": "Angoli",
+  "Contact": "Contatto",
+  "Contact and sun": "Contatto e sole",
 } satisfies Record<string, string>

@@ -2536,4 +2536,13 @@ export default {
   "The archive has no .dll or .asi mod": "Gói không có mod .dll hoặc .asi nào",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "Gói có mod ở nhiều thư mục. Hãy giải nén và chọn tệp bạn muốn.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} đã có trong thư mục mod. Không có gì thay đổi.",
+  "This PC right now": "Máy tính này lúc này",
+  "In use": "Đang dùng",
+  "No reading": "Không có số đo",
+  "Ray-traced light": "Ánh sáng dò tia",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "Các tia đổ bóng ở góc và chỗ tiếp xúc, lựa chọn cuối thêm bóng của mặt trời. Ánh sáng không nảy: đây không phải path tracing. Tốn FPS và VRAM. Cần DLSS, FSR hoặc XeSS. Cần khởi động lại.",
+  "Corners, half res": "Góc, nửa độ phân giải",
+  "Corners": "Góc",
+  "Contact": "Tiếp xúc",
+  "Contact and sun": "Tiếp xúc và mặt trời",
 } satisfies Record<string, string>

@@ -12,6 +12,7 @@ mod hardware;
 mod hardware_seen;
 mod instance;
 mod known_good;
+mod live;
 mod memory;
 mod mods;
 mod network;
@@ -1204,6 +1205,7 @@ fn main() {
             load_settings,
             load_vram_observed,
             playtime::playtime_seconds,
+            live::live_usage,
             playtime::reset_playtime,
             save_settings,
             load_bindings,

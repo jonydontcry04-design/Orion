@@ -2358,4 +2358,13 @@ export default {
   "The archive has no .dll or .asi mod": "لا يحتوي الأرشيف على تعديل ‎.dll أو ‎.asi",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "يحتوي الأرشيف على تعديلات في عدة مجلدات. فك ضغطه واختر الملف الذي تريده.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} موجود بالفعل في مجلد التعديلات. لم يتغير شيء.",
+  "This PC right now": "هذا الحاسوب الآن",
+  "In use": "قيد الاستخدام",
+  "No reading": "لا توجد قراءة",
+  "Ray-traced light": "إضاءة بتتبع الأشعة",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "تظلل الأشعة الزوايا ومواضع التلامس، ويضيف الخيار الأخير ظلال الشمس. الضوء لا يرتد: هذا ليس تتبع مسار. يستهلك FPS وVRAM. يحتاج إلى DLSS أو FSR أو XeSS. يلزم إعادة التشغيل.",
+  "Corners, half res": "الزوايا، نصف الدقة",
+  "Corners": "الزوايا",
+  "Contact": "التلامس",
+  "Contact and sun": "التلامس والشمس",
 } satisfies Record<string, string>

@@ -1,5 +1,6 @@
 // The top bar: a greeting that opens the notification centre, and the local clock.
 import { backendText } from './backend-text'
+import { artIcon } from './art'
 import { icons } from './controls'
 import { clockParts, greetingKey, msToNextMinute, prefersHour12 } from './greeting'
 import { getLanguage, t } from './i18n'
@@ -13,8 +14,8 @@ import { esc } from './ui'
 import { currentFit, fitReasonLines } from './vram-fit'
 
 const centre = new NotificationCentre()
-const bell = `<svg class="notif-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 1 1 12 0c0 4.5 1.8 6 1.8 6H4.2s1.8-1.5 1.8-6Z"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/></svg>`
-const levelIcons = { critical: icons.warn, warning: icons.warn, info: icons.info }
+const bell = artIcon('bell', 'notif-bell')
+const levelIcons = { critical: artIcon('critical'), warning: artIcon('warning'), info: artIcon('info') }
 const levelLabels = { critical: 'Critical', warning: 'Warning', info: 'Info' }
 
 // "Welcome back" shows for a minute after the launcher opens for a returning
@@ -32,7 +33,7 @@ function orionBar(): string {
         ${bell}<span class="notif-greeting" id="notif-greeting" dir="auto"></span><i class="notif-dot" id="notif-dot" hidden></i>
       </button>
       <div class="orion-clock" role="group" aria-label="${tx('Local time')}">
-        ${icons.clock}
+        ${artIcon('clock')}
         <div class="orion-clock-text"><time id="clock-time" dir="auto"></time><span id="clock-date" dir="auto"></span></div>
       </div>
     </div>

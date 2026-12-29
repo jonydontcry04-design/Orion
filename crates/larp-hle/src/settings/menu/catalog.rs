@@ -443,6 +443,9 @@ options! {
              after a restart, which prepares some shaders again."),
         "full_reflections" => row("Full-detail reflections",
             "Reflections in water and glass look sharper. Costs some FPS. Applies after a restart."),
+        "traced_light" => row("Ray-traced light",
+            "Experimental. Rays shade corners and contacts; the last choice adds sun shadows. No light bounces: not path \
+             tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Applies after a restart."),
         "draw_scale" => row("Draw distance",
             "How far away objects and grass keep their detail. Below 100%, the game also hides more small objects.")
             .slider(),
@@ -727,6 +730,10 @@ pub(super) fn choice(key: &str, text: &'static str) -> Cow<'static, str> {
         ("panel_position", "bottom-right") => "Bottom right",
         ("upscaler", "off") => "TAAU",
         ("upscaler_sharpening", "1") => "1.0",
+        ("traced_light", "corners half") => "Corners, half res",
+        ("traced_light", "corners") => "Corners",
+        ("traced_light", "contact") => "Contact",
+        ("traced_light", "contact and sun") => "Contact and sun",
         ("texture_detail", "1 level down") => "Half",
         ("texture_detail", "2 levels down") => "Quarter",
         ("decoration_resolution_shift" | "lens_flares_screen_res_div_exponent", shift) => match shift {

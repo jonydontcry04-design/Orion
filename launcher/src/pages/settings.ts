@@ -26,6 +26,7 @@ import { filterRow, highlighted, searchTerms } from './settings/search'
 import { changedSettings } from './settings/defaults'
 import { areaOfSection, nextSettingsStop, performanceKeys, settingsAreas } from './settings/areas'
 import './settings/settings.css'
+import { artIcon } from '../art'
 
 export { resetActiveSettingsTab, resetSetting } from './settings/defaults'
 
@@ -128,11 +129,11 @@ function renderSettings(): string {
   return `<div class="settings-shell">
     <div class="area-bar">
       <div class="area-track" role="tablist" aria-label="${tx('Settings')}">
-        ${[['general', 'General', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx=".8"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx=".8"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx=".8"/><rect x="9.1" y="9.1" width="4.4" height="4.4" rx=".8"/></svg>'],
-          ['graphics', 'Graphics', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 13.5h4M8 11v2.5"/></svg>'],
-          ['performance', 'Performance', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l2.6-3.4"/><path d="M2.5 13.5h11"/></svg>'],
-          ['controls', 'Controls', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 5h6.8a3 3 0 0 1 3 3v1.6a1.9 1.9 0 0 1-3.4 1.2l-.7-.8H5.7l-.7.8A1.9 1.9 0 0 1 1.6 9.6V8a3 3 0 0 1 3-3Z"/><path d="M5.2 7v2M4.2 8h2M10.8 8h.1"/></svg>'],
-          ['advanced', 'Advanced', '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"/></svg>']].map(([id, label, icon]) => `<button type="button" role="tab" class="area-tab" id="area-${id}"
+        ${[['general', 'General', artIcon('home')],
+          ['graphics', 'Graphics', artIcon('image')],
+          ['performance', 'Performance', artIcon('speed')],
+          ['controls', 'Controls', artIcon('pad')],
+          ['advanced', 'Advanced', artIcon('advanced')]].map(([id, label, icon]) => `<button type="button" role="tab" class="area-tab" id="area-${id}"
           aria-controls="settings-content" data-settings-area="${id}">${icon}<span>${tx(label)}</span></button>`).join('')}
       </div>
       <div class="search-wrap">

@@ -543,6 +543,13 @@ function renderPane(): void {
   const pane = el('pane')
   if (!canvas || !pane) return
   if (state.tab === 'Play' && !state.firstRunPending) state.tab = 'Settings'
+  if (canvas.dataset.screen !== state.tab) {
+    // A page that opens settles in. Restarting the animation needs the class off for a layout.
+    const pane = el('pane')
+    pane?.classList.remove('is-entering')
+    void pane?.offsetWidth
+    pane?.classList.add('is-entering')
+  }
   canvas.dataset.screen = state.tab
   canvas.dataset.sub = state.subTab
   const sub = el('section-tabs')!
@@ -1094,8 +1101,6 @@ function mountShell(): void {
   listenForClose()
   window.addEventListener('resize', fitShell)
   void document.fonts.ready.then(fitShell)
-  const splashLabel = document.querySelector('.bs-sub')
-  if (splashLabel) splashLabel.textContent = t('Game Launcher')
   const brandMark = orionPlanetMark(84)
   closeDropdown(app)
   app.innerHTML = `
@@ -1109,7 +1114,7 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b class="orion-word" data-word="Orion" data-tauri-drag-region>Orion</b><span class="brand-sub" data-tauri-drag-region>${tx('Game Launcher')}</span></div>
+        <div class="brand" data-tauri-drag-region>${brandMark}<img class="orion-word" src="/brand/art/palabra.webp" alt="ORION" width="150" height="26" data-tauri-drag-region><span class="brand-sub" data-tauri-drag-region>${tx('Game Launcher')}</span></div>
         <nav class="nav" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           <button type="button" class="nv nv-home" aria-pressed="false">${navIcons.Home}<span>${tx('Home')}</span></button>

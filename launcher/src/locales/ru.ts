@@ -2600,4 +2600,13 @@ export default {
   "The archive has no .dll or .asi mod": "В архиве нет модов .dll или .asi",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "В архиве моды лежат в нескольких папках. Распакуйте его и выберите нужный файл.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} уже есть в папке модов. Ничего не изменено.",
+  "This PC right now": "Этот ПК сейчас",
+  "In use": "Используется",
+  "No reading": "Нет данных",
+  "Ray-traced light": "Свет с трассировкой лучей",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "Лучи затеняют углы и места касания, а последний вариант добавляет тени от солнца. Свет не отражается: это не трассировка пути. Снижает FPS и занимает VRAM. Нужен DLSS, FSR или XeSS. Требуется перезапуск.",
+  "Corners, half res": "Углы, половина разрешения",
+  "Corners": "Углы",
+  "Contact": "Касание",
+  "Contact and sun": "Касание и солнце",
 } satisfies Record<string, string>

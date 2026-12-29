@@ -34,7 +34,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         detail: "FPS drops, stutters and blurry textures are likely. \
                  Lower the texture quality or upscaling mode.".into(),
         keys: vec![hint(&["F10"], "Settings"), hint(&["F11"], "Dismiss")],
+        critical: false,
     };
+    let refused = Notice::Warning {
+        headline: "VRAM ran out, 7.4 of 7.2 GB".into(),
+        detail: "The graphics driver refused memory. Missing textures or a crash are possible. Lower the texture quality.".into(),
+        keys: vec![hint(&["F10"], "Settings"), hint(&["F11"], "Dismiss")],
+        critical: true,
+    };
+    save("critical", refused.translated().draw(&theme, scale, 1280.0))?;
     save("warning", warning.clone().translated().draw(&theme, scale, 1280.0))?;
     save("warning-narrow", warning.clone().translated().draw(&theme, scale, 400.0))?;
     save("limiter", Notice::Limiter(limiter()).translated().draw(&theme, scale, 1280.0))?;
@@ -56,7 +64,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         headline: "Loading shaders from the cache".into(),
         detail: Some("Compiling missing shaders".into()),
         done: Some((17_992, 18_204)),
-        warning: Some("Low on virtual memory, up to 2 workers".into()),
+        warning: Some("Low on free RAM, 2 of 8 workers".into()),
     };
     save("progress-warning", compiling.clone().translated().draw(&theme, scale, 1280.0))?;
 

@@ -253,6 +253,15 @@ const RAW_FROM_VARIABLE: u8 = 1;
 /// The settings file has them on, whether or not the variable wins over it.
 const RAW_FROM_FILE: u8 = 2;
 
+/// Read once by `apps/larp`, before the title starts.
+static TRACED_LIGHT: AtomicU8 = AtomicU8::new(0);
+
+/// The traced light the settings ask for.
+pub fn traced_light() -> larp_gpu::tracedlight::Mode {
+    let word = TRACED_LIGHT.load(Ordering::Relaxed);
+    larp_gpu::tracedlight::Mode::ALL.into_iter().find(|mode| *mode as u8 == word).unwrap_or_default()
+}
+
 /// Whether reflections are asked for at full detail at every quality level.
 pub fn full_reflections() -> bool {
     FULL_REFLECTIONS.load(Ordering::Relaxed)
@@ -408,6 +417,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
         Target::TextureSharpness => larp_gpu::parse_texture_sharpness(&text).map(f64::from),
+        Target::TracedLight => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
         Target::RayReconstruction
         | Target::ScreenEffect(_)
         | Target::Hdr
@@ -538,6 +548,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::TextureSharpness => larp_gpu::ask_texture_sharpness(value.unwrap_or(0.0) as u32),
         Target::AnisotropicFiltering => larp_gpu::ask_aniso16(value != Some(0.0)),
         Target::FullReflections => FULL_REFLECTIONS.store(value == Some(1.0), Ordering::Relaxed),
+        Target::TracedLight => TRACED_LIGHT.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
         Target::RawReflections => larp_gpu::rrraw::ask(value == Some(1.0)),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::FirstPersonFov => FIRST_PERSON_FOV.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
@@ -641,6 +652,7 @@ fn ours_status(def: &Setting) -> String {
         | Target::TextureSharpness
         | Target::AnisotropicFiltering
         | Target::FullReflections
+        | Target::TracedLight
         | Target::ScreenEffect(_)
         | Target::DrawScale
         | Target::PanelScale
@@ -1135,6 +1147,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
             | Target::FullReflections
+            | Target::TracedLight
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov
@@ -1198,6 +1211,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
             | Target::FullReflections
+            | Target::TracedLight
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov

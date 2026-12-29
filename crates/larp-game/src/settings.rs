@@ -99,6 +99,8 @@ pub enum Target {
     /// Whether reflections are traced on the full grid at every quality level, as the
     /// title's Ultra does (`apps/larp`, `gi_ultra`): 0 the level's own, 1 the full grid.
     FullReflections,
+    /// Light decided by the layer's own rays: a choice's value is `tracedlight::Mode`.
+    TracedLight,
     /// Whether the title hands its reflections on unfiltered for Ray Reconstruction to clean
     /// (`larp_gpu::rrraw`): 0 off, 1 on.
     RawReflections,
@@ -190,6 +192,7 @@ impl Target {
             Target::TextureSharpness => Some("sharp"),
             Target::AnisotropicFiltering => Some("on"),
             Target::FullReflections => Some("off"),
+            Target::TracedLight => Some("off"),
             Target::RawReflections => Some("off"),
             Target::FirstPerson => Some("off"),
             Target::FirstPersonFov => Some("game"),
@@ -272,6 +275,7 @@ impl Target {
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
             | Target::FullReflections
+            | Target::TracedLight
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov
@@ -701,7 +705,7 @@ impl Setting {
     /// this PC's own, and older launchers refuse a profile with a key they do
     /// not know.
     pub const fn in_profiles(&self) -> bool {
-        !matches!(self.page, Page::Controller)
+        !matches!(self.page, Page::Controller) && !matches!(self.target, Target::TracedLight)
     }
 
     /// Whether the option is given at the launch alone, by its environment
@@ -1327,6 +1331,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("on", 1.0)],
         when: When::Start("the title's quality table is changed at the start"),
         env: Some("LARP_FULL_REFLECTIONS"),
+    },
+    Setting {
+        key: "traced_light",
+        page: Page::Picture,
+        label: "Ray-traced light",
+        about: "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.",
+        target: Target::TracedLight,
+        choices: &[c("off", 0.0), c("corners half", 2.0), c("corners", 1.0), c("contact", 3.0), c("contact and sun", 4.0)],
+        when: When::Start("the title's lighting is hooked before it starts"),
+        env: Some("LARP_TRACED_LIGHT"),
     },
     Setting {
         key: "depth_of_field",

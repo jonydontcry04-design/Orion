@@ -17,6 +17,8 @@ Todo lo descrito se ejecutó en una sola PC (Windows 11, una tarjeta AMD de 8 GB
 - **Paneles.** F9 y F10 están en español de México y usan los colores del launcher.
 - **Diagnóstico.** Un desbordamiento de pila ahora indica en el registro de fallos qué lo provocó, y `LARP_AB_RUN` compara una opción activada y desactivada dentro de una misma ejecución.
 - **Caché.** La traducción de los sombreadores no cambió desde la 1.0.0: conserva tu caché. El programa nuevo vuelve a crear sus pipelines en el primer inicio.
+- **Luz con trazado de rayos.** Desactivada de forma predeterminada y experimental, en Gráficos y F10: los rayos sombrean las esquinas, o los contactos, o los contactos y las sombras del sol. Necesita DXR 1.1, shader model 6.6 y DLSS, FSR o XeSS; si falta alguno, conserva la luz del propio juego. La luz no rebota: no es path tracing. Adaptada de larp-more-better v0.9.1 (GPL-3.0-or-later), con un filtro propio de ORION que respeta los bordes. Requiere **0 recompilaciones de sombreadores**.
+- **Imagen nueva.** El launcher, F9, F10 y los avisos se rediseñaron en torno al planeta, con una sola familia de iconos. Inicio muestra el uso de GPU, VRAM, CPU y RAM en vivo, tal como lo da Windows. F9 muestra qué tan llena está la memoria de la tarjeta y cuánta queda, y los avisos distinguen una falla de una advertencia.
 
 ## 1.0.0 - Primera versión de ORION
 

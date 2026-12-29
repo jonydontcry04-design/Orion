@@ -2514,4 +2514,13 @@ export default {
   "The archive has no .dll or .asi mod": "アーカイブに .dll または .asi の MOD がありません",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "アーカイブ内の MOD が複数のフォルダーに分かれています。展開して必要なファイルを選んでください。",
   "{0} is in the mods folder already. Nothing was changed.": "{0} はすでに MOD フォルダーにあります。何も変更していません。",
+  "This PC right now": "このPCの現在の状態",
+  "In use": "使用中",
+  "No reading": "測定値なし",
+  "Ray-traced light": "レイトレースライト",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "光線で隅や接触部分に影を付け、最後の選択肢では太陽の影も加えます。光は反射しないため、パストレーシングではありません。FPSとVRAMを消費します。DLSS、FSR、XeSSのいずれかが必要です。再起動後に適用されます。",
+  "Corners, half res": "隅（半分の解像度）",
+  "Corners": "隅",
+  "Contact": "接触",
+  "Contact and sun": "接触と太陽",
 } satisfies Record<string, string>

@@ -2358,4 +2358,13 @@ export default {
   "The archive has no .dll or .asi mod": "Arşivde .dll veya .asi modu yok",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "Arşivde birden fazla klasörde mod var. Arşivi açın ve istediğiniz dosyayı seçin.",
   "{0} is in the mods folder already. Nothing was changed.": "{0} zaten mod klasöründe. Hiçbir şey değiştirilmedi.",
+  "This PC right now": "Bu bilgisayar şu anda",
+  "In use": "Kullanımda",
+  "No reading": "Ölçüm yok",
+  "Ray-traced light": "Işın izlemeli ışık",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "Işınlar köşeleri ve temas noktalarını gölgeler, son seçenek güneş gölgelerini de ekler. Işık sekmez: bu path tracing değildir. FPS ve VRAM harcar. DLSS, FSR veya XeSS gerekir. Yeniden başlatma gerekir.",
+  "Corners, half res": "Köşeler, yarım çözünürlük",
+  "Corners": "Köşeler",
+  "Contact": "Temas",
+  "Contact and sun": "Temas ve güneş",
 } satisfies Record<string, string>

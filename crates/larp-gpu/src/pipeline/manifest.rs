@@ -482,6 +482,25 @@ const RUNTIME_ONLY: &[&str] = &[
     // Window placement only. Resolution and HDR still count separately.
     "LARP_DISPLAY",
     "LARP_WINDOW_MEMORY",
+    // Rays of the layer's own for the lighting, with shaders the build carries: no shader of the
+    // title is made another way for them.
+    "LARP_TRACED_LIGHT",
+    "LARP_STANDALONE_RTAO",
+    "LARP_RTAO_HALF_RES",
+    "LARP_PT_LITE",
+    "LARP_PT_ENABLE_SUN",
+    "LARP_PT_SUN_SPP",
+    "LARP_PT_SUN_RADIUS_DEG",
+    "LARP_PT_GI_SPP",
+    "LARP_PT_GI_RADIUS",
+    "LARP_PT_GI_STRENGTH",
+    "LARP_PT_CONTACT_MASK",
+    "LARP_PT_RTAO_RADIUS",
+    "LARP_PT_RTAO_STRENGTH",
+    "LARP_PT_AO_RECEIVER_BEGIN",
+    "LARP_PT_AO_RECEIVER_END",
+    "LARP_PT_SPLIT_X",
+    "LARP_PT_FILTER",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
@@ -1851,6 +1870,40 @@ mod tests {
             assert!(RUNTIME_ONLY.contains(&key), "{key}");
             assert!(affects_blobs(OsStr::new(&format!("{key}_EXTRA"))), "{key}_EXTRA");
             for value in ["0", "1", "both", "bluetooth", "-6"] {
+                let mut changed = base.clone();
+                changed.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
+                assert_eq!(base.identity(), changed.identity(), "{key}={value}");
+                assert_eq!(decode(&bytes, &changed.identity()).unwrap().get(&name(1)), Some(&name(2)));
+            }
+        }
+    }
+
+    #[test]
+    fn traced_light_switches_preserve_blob_and_manifest_identity() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        for key in [
+            "LARP_TRACED_LIGHT",
+            "LARP_STANDALONE_RTAO",
+            "LARP_RTAO_HALF_RES",
+            "LARP_PT_LITE",
+            "LARP_PT_ENABLE_SUN",
+            "LARP_PT_SUN_SPP",
+            "LARP_PT_SUN_RADIUS_DEG",
+            "LARP_PT_GI_SPP",
+            "LARP_PT_GI_RADIUS",
+            "LARP_PT_GI_STRENGTH",
+            "LARP_PT_CONTACT_MASK",
+            "LARP_PT_RTAO_RADIUS",
+            "LARP_PT_RTAO_STRENGTH",
+            "LARP_PT_AO_RECEIVER_BEGIN",
+            "LARP_PT_AO_RECEIVER_END",
+            "LARP_PT_SPLIT_X",
+            "LARP_PT_FILTER",
+        ] {
+            assert!(RUNTIME_ONLY.contains(&key), "{key}");
+            assert!(affects_blobs(OsStr::new(&format!("{key}_EXTRA"))), "{key}_EXTRA");
+            for value in ["0", "1", "0.5", "0xDA"] {
                 let mut changed = base.clone();
                 changed.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
                 assert_eq!(base.identity(), changed.identity(), "{key}={value}");

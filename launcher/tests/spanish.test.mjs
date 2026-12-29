@@ -48,3 +48,16 @@ test('the native catalogue keeps every value of the English text', async () => {
     assert.ok(spanish.trim() && spanish !== english || /^Orion \{0\}/.test(english), english)
   }
 })
+
+// Names, units and words Spanish spells the same. A new text left in English is not in this list.
+const SAME = new Set(`Router|Internet ({0})|Cable, {0} Mbps|Wi-Fi, {0} Mbps|Simple|HDR|Mouse|General|Beta|GPU|VRAM|PS5 Pro|CPU|Auto|Auto (PC)|Auto ({0})
+Base|Boost|Mods|Plugins|Scripts|SDL|Orion|Vice|Leonida|Error|Experimental|Gamma|Hardware|LMB|MMB|RMB|LarpCity (AppData)|Launcher|Magenta|Natural|Panel|Pipelines
+NVIDIA Reflex|Reflex Frame Warp|Reflex 2 Frame Warp|RTX Reflex 2 Frame Warp|RTX Ray Reconstruction|DLSS Frame Gen + Reflex|DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker
+Intel XeSS 3.0.2|Intel XeSS SR + FG|RivaTuner Statistics Server|Resizable BAR|Ultimate Edition|Vice City Pack|Ultra|VSync|Zinc|rcas|{0} nits|{0} GiB|{0} KiB|{0} MiB
+DualSense|DualSense Edge|Options / Menu|Options|Bluetooth|USB|Radio`.split(/[|\n]/))
+
+test('a text is the same in Spanish and English only where Spanish says it so', async () => {
+  const { default: spanish } = await import('../src/locales/es.ts')
+  const same = Object.entries(spanish).filter(([english, value]) => value === english && /[a-z]{3}/i.test(english) && !SAME.has(english))
+  assert.deepEqual(same.map(([english]) => english), [])
+})

@@ -2562,4 +2562,13 @@ export default {
   "The archive has no .dll or .asi mod": "압축 파일에 .dll 또는 .asi 모드가 없습니다",
   "The archive has mods in several folders. Unpack it and choose the file you want.": "압축 파일의 모드가 여러 폴더에 있습니다. 압축을 풀고 원하는 파일을 선택하세요.",
   "{0} is in the mods folder already. Nothing was changed.": "{0}이(가) 이미 모드 폴더에 있습니다. 변경된 것은 없습니다.",
+  "This PC right now": "현재 이 PC 상태",
+  "In use": "사용 중",
+  "No reading": "측정값 없음",
+  "Ray-traced light": "레이 트레이싱 조명",
+  "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.": "광선으로 모서리와 맞닿은 곳에 음영을 넣고, 마지막 선택은 태양 그림자도 더합니다. 빛이 반사되지 않으므로 패스 트레이싱이 아닙니다. FPS와 VRAM을 사용합니다. DLSS, FSR 또는 XeSS가 필요합니다. 재시작해야 합니다.",
+  "Corners, half res": "모서리, 절반 해상도",
+  "Corners": "모서리",
+  "Contact": "접촉",
+  "Contact and sun": "접촉 및 태양",
 } satisfies Record<string, string>

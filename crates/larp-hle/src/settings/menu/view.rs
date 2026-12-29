@@ -317,6 +317,13 @@ pub(super) fn status(s: &State, item: Item) -> Option<Status> {
             if framegen::report(s, key).blocked && s.menu.frame_gen.running.is_none() {
                 return Some(Status { text: "Frame generation is not running.".into(), problem: true });
             }
+            // Asked for in this run and not there: the reason, in place of a value that is not true.
+            if opt.def.target == OptionTarget::TracedLight {
+                let light = larp_gpu::tracedlight::state();
+                if let Some(why) = light.reason.filter(|_| light.asked != larp_gpu::tracedlight::Mode::Off) {
+                    return Some(Status { text: format!("Not tracing: {why}."), problem: false });
+                }
+            }
             if waits_for_start(s, opt, opt.wanted) {
                 let running = opt.running.map(|i| opt.def.choices[i].value).or_else(|| default_value(s, opt));
                 format!("This run: {}", value(opt, running))

@@ -703,7 +703,7 @@ export const postfxFields: string[] = [
 ]
 
 /** World detail & population: lower to cut CPU load in the city (applied live). */
-export const worldFields: string[] = ['texture_detail', 'texture_sharpness', 'anisotropic_filtering', 'full_reflections', 'draw_scale', 'crowd_density', 'traffic_density']
+export const worldFields: string[] = ['texture_detail', 'texture_sharpness', 'anisotropic_filtering', 'full_reflections', 'traced_light', 'draw_scale', 'crowd_density', 'traffic_density']
 
 export const neuralRenderingFields = [
   'neural_rendering',
@@ -805,6 +805,7 @@ export const friendlyDescriptions: Record<string, string> = {
   texture_sharpness: 'Sharp keeps fine detail when upscaling. Choose Soft if metal grating or fabric shimmers. Off looks blurrier.',
   anisotropic_filtering: 'Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game’s own, lower levels. After a change, the next start prepares some shaders again.',
   full_reflections: 'Reflections in water and glass look sharper. Costs some FPS.',
+  traced_light: 'Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.',
   decoration_resolution_shift: 'Controls tattoo and decal sharpness (0 = full, 3 = 1/8). Restart required.',
   motion_blur: '',
   depth_of_field: 'Blurs objects outside the focus area.',
@@ -986,6 +987,13 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
     { value: 'default', label: 'Full', matches: ['default', 'full'] },
     { value: '1 level down', label: 'Half' },
     { value: '2 levels down', label: 'Quarter' },
+  ],
+  traced_light: [
+    { value: 'default', label: 'Off', matches: ['default', 'off'] },
+    { value: 'corners half', label: 'Corners, half res' },
+    { value: 'corners', label: 'Corners' },
+    { value: 'contact', label: 'Contact' },
+    { value: 'contact and sun', label: 'Contact and sun' },
   ],
   texture_sharpness: [
     { value: 'default', label: 'Sharp', matches: ['default', 'sharp'] },

@@ -1,6 +1,7 @@
 //! What shows at the top of the picture: a warning, the limiter bar and the
 //! shaders' progress.
 
+use crate::art::{Icon, icon};
 use crate::canvas::{Canvas, Picture};
 use crate::geometry::{Point, Rect, Size};
 use crate::text::{self, Face, TextStyle};
@@ -10,7 +11,8 @@ use crate::{KeyHint, Limiter, count, widgets};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
     /// Something hurts the frame rate, and what helps.
-    Warning { headline: String, detail: String, keys: Vec<KeyHint> },
+    /// `critical` when something is failing now, not merely close to it.
+    Warning { headline: String, detail: String, keys: Vec<KeyHint>, critical: bool },
     /// What limits the frame rate, on one line.
     Limiter(Limiter),
     /// Work before or during play, with a bar while its length is known.
@@ -33,17 +35,21 @@ impl Notice {
         let Size { width, height } = layout.size;
         let mut canvas = Canvas::panel(layout.size, scale, theme.bg, opacity);
         let whole = Rect::new(0.0, 0.0, width, height);
-        // One card for every notice; a warning's hairline is in the warning
-        // colour, so the two read apart before any word does.
-        let warning = matches!(self, Self::Warning { .. });
-        widgets::card(&mut canvas, theme, whole, if warning { theme.warn } else { theme.accent });
-        if warning {
-            warning_icon(&mut canvas, theme, height);
+        // One card for every notice, tinted by how serious it is, so they
+        // read apart before any word does.
+        let (mark, sign) = match self {
+            Self::Warning { critical: true, .. } => (theme.danger, Some(Icon::Critical)),
+            Self::Warning { .. } => (theme.warn, Some(Icon::Warning)),
+            _ => (theme.accent, None),
+        };
+        widgets::card(&mut canvas, theme, whole, mark);
+        if let Some(sign) = sign {
+            let middle = Point::new(ICON_WIDTH / 2.0 + 4.0, height / 2.0);
+            canvas.circle(middle, 20.0, theme.bg.mix(mark, 0.2));
+            icon(&mut canvas, Rect::new(middle.x - 12.0, middle.y - 12.5, 24.0, 24.0), sign, mark);
         }
         if let Some((at, size)) = layout.logo {
-            widgets::logo(&mut canvas, theme, at, size);
-            let x = at.x + size + LOGO_GAP / 2.0;
-            canvas.fill(Rect::new(x, at.y + 2.0, 1.0, size - 4.0), theme.line_strong);
+            widgets::logo(&mut canvas, at, size);
         }
         for line in layout.lines {
             let colour = match line.tone {
@@ -59,13 +65,13 @@ impl Notice {
         if let Some((rect, fraction)) = layout.meter {
             widgets::slim_meter(&mut canvas, theme, rect, fraction);
         }
-        canvas.finish_round(widgets::CARD_RADIUS)
+        canvas.finish(widgets::CARD_RADIUS)
     }
 
     fn layout(&self, most: f32) -> Layout<'_> {
         let most = most.max(1.0);
         match self {
-            Self::Warning { headline, detail, keys } => warning(headline, detail, keys, most),
+            Self::Warning { headline, detail, keys, .. } => warning(headline, detail, keys, most),
             Self::Limiter(limit) => limiter(limit, most),
             Self::Progress { headline, detail, done, warning } => {
                 progress(headline, detail.as_deref(), *done, warning.as_deref())
@@ -106,31 +112,10 @@ impl Layout<'_> {
 }
 
 const ICON_WIDTH: f32 = 56.0;
-/// Between the Orion mark and a progress notice's headline; a hairline
-/// stands in the middle of it.
+/// Between the Orion mark and a progress notice's headline.
 const LOGO_GAP: f32 = 18.0;
-const LOGO: f32 = 22.0;
+const LOGO: f32 = 26.0;
 const BODY: TextStyle = TextStyle::new(Face::Regular, 14.5);
-
-fn warning_icon(canvas: &mut Canvas, theme: &Theme, height: f32) {
-    // Orion's alert: a ringed-planet beacon with a mark in it, on the card.
-    let middle = height / 2.0;
-    let center = Point::new((ICON_WIDTH - 2.0) / 2.0, middle);
-    let r = 13.0_f32.min(middle - 6.0).max(4.0);
-    let hex = |r: f32| -> Vec<Point> {
-        (0..6)
-            .map(|i| {
-                let (sin, cos) = (std::f32::consts::FRAC_PI_3 * i as f32 + std::f32::consts::FRAC_PI_6).sin_cos();
-                Point::new(center.x + r * cos, center.y + r * sin)
-            })
-            .collect()
-    };
-    canvas.polygon(&hex(r + 3.0), theme.accent);
-    canvas.polygon(&hex(r), theme.bg.mix(theme.accent, 0.12));
-    let stroke = (r * 0.2).max(1.5);
-    canvas.line(&[Point::new(center.x, center.y - r * 0.5), Point::new(center.x, center.y + r * 0.1)], stroke, theme.warn);
-    canvas.circle(Point::new(center.x, center.y + r * 0.48), stroke * 0.62, theme.warn);
-}
 
 fn warning<'a>(headline: &str, detail: &str, keys: &'a [KeyHint], most: f32) -> Layout<'a> {
     const TITLE: TextStyle = TextStyle::new(Face::Heading, 18.0);
@@ -260,6 +245,7 @@ mod tests {
                 KeyHint { keys: vec!["F10".into()], action: "Settings".into() },
                 KeyHint { keys: vec!["F11".into()], action: "Dismiss".into() },
             ],
+            critical: false,
         };
         let wide = notice.layout(1280.0);
         assert_eq!(wide.lines.len(), 2);

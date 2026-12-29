@@ -74,6 +74,7 @@ function showProfileEditor(kind: 'create' | 'rename'): void {
 }
 
 type ProfileAction = { kind: 'create' | 'import' | 'rename' | 'select'; name: string } | { kind: 'delete' }
+  | { kind: 'restore'; name: string }
 
 function profileError(error: unknown): string {
   if (typeof error === 'string' && error.startsWith('profile-field:')) {
@@ -157,7 +158,8 @@ async function editProfile(action: ProfileOperation): Promise<void> {
     state.settingsLoaded = true
     state.saveFlashText = ''
     clearTrimUndo(true)
-    setNotice()
+    if (action.kind === 'restore') setNotice(t('Your last working settings are selected. The ones you had are still in your profiles.'))
+    else setNotice()
     views.renderPane()
   } catch (error) {
     setNotice(action.kind === 'export' ? t('Could not export the profile.') : profileError(error), true)
@@ -222,6 +224,9 @@ async function runProfileAction(name: string): Promise<void> {
         if (path && selected === state.config.activeProfile) await editProfile({ kind: 'export', path })
         break
       }
+      case 'profile-restore-good':
+        await editProfile({ kind: 'restore', name: t('Last settings that worked') })
+        break
       case 'profile-rename':
         showProfileEditor('rename')
         break

@@ -16,7 +16,7 @@ pub struct Picture {
     /// Premultiplied display RGB and its matching eight-bit alpha plane.
     pub pixels: Vec<[u8; 3]>,
     pub alpha: Vec<u8>,
-    /// Length of the cut corner in pixels, also used by previews with a binary clip.
+    /// Radius of the corners in pixels, also used by previews with a binary clip.
     pub corner: u32,
 }
 
@@ -28,8 +28,9 @@ impl Picture {
         }
         let radius = self.corner.min(self.width / 2).min(self.height / 2) as f64;
         let dy = radius - y.min(self.height - 1 - y) as f64 - 0.5;
-        // Orion's corners are cut straight, not rounded.
-        let inset = (dy - 0.5).max(0.0).round() as u32;
+        // The same quarter circle as `finish`, for a clip that only
+        // takes whole pixels.
+        let inset = if dy > 0.0 { (radius - (radius * radius - dy * dy).max(0.0).sqrt()).round() as u32 } else { 0 };
         inset..self.width - inset
     }
 }
@@ -429,9 +430,8 @@ impl Canvas {
         }
     }
 
-    /// As [`Self::finish`], with the corners rounded by `radius` instead of
-    /// cut: the notices' shape.
-    pub fn finish_round(mut self, radius: f32) -> Picture {
+    /// The picture, its corners rounded by `radius`.
+    pub fn finish(mut self, radius: f32) -> Picture {
         let corner = self.corner(radius);
         let r = corner as f32;
         for y in 0..corner {
@@ -454,34 +454,6 @@ impl Canvas {
             }
         }
         Picture { corner, alpha: self.alpha, width: self.width, height: self.height, pixels: self.pixels }
-    }
-
-    pub fn finish(mut self, corner: f32) -> Picture {
-        let corner = self.corner(corner);
-        for y in 0..corner {
-            for x in 0..corner {
-                // A straight cut across the corner.
-                let cover = (x + y) as f32 + 1.5 - corner as f32;
-                if cover >= 1.0 {
-                    break;
-                }
-                for row in [y, self.height - 1 - y] {
-                    for col in [x, self.width - 1 - x] {
-                        let i = (row * self.width + col) as usize;
-                        let mask = |v| (f32::from(v) * cover.max(0.0)).round() as u8;
-                        self.pixels[i] = self.pixels[i].map(mask);
-                        self.alpha[i] = mask(self.alpha[i]);
-                    }
-                }
-            }
-        }
-        Picture {
-            corner,
-            alpha: self.alpha,
-            width: self.width,
-            height: self.height,
-            pixels: self.pixels,
-        }
     }
 }
 

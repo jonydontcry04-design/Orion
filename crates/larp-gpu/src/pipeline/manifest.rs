@@ -61,6 +61,9 @@ const RECORD: usize = 32;
 /// diagnostics, and this switch itself.
 const RUNTIME_ONLY: &[&str] = &[
     "LARP_AB_RUN",
+    // Whether every blob is loaded at the start (`crate::drivercheck`): when
+    // one is made, never how.
+    "LARP_DRIVER_SHADERS_CHECK",
     "LARP_MESH_DRAIN",
     "LARP_QUEUE_COALESCE",
     "LARP_CACHE_GC",
@@ -481,6 +484,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_WINDOW_MEMORY",
     // Rays of the layer's own for the lighting, with shaders the build carries: no shader of the
     // title is made another way for them.
+    "LARP_TRACED_LIGHT",
     "LARP_STANDALONE_RTAO",
     "LARP_RTAO_HALF_RES",
     "LARP_PT_LITE",
@@ -1632,6 +1636,7 @@ mod tests {
             "LARP_CACHE_GC", "LARP_CACHE_GC_GRACE_DAYS",
             "LARP_D3D12_DRED",
             "LARP_AB_RUN",
+            "LARP_DRIVER_SHADERS_CHECK",
             "LARP_MESH_DRAIN",
             "LARP_THROTTLE_NV_COMPILER",
             "LARP_TEXEVENTS_DEFER_BLOCKED",
@@ -1878,6 +1883,7 @@ mod tests {
         let base = parts();
         let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
         for key in [
+            "LARP_TRACED_LIGHT",
             "LARP_STANDALONE_RTAO",
             "LARP_RTAO_HALF_RES",
             "LARP_PT_LITE",

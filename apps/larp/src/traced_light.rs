@@ -639,7 +639,11 @@ const OTHER_CODE: &str = "the game's code is not as expected";
 /// # Safety
 /// `image` is the title's mapped image with the hash `hash`; none of its threads runs yet.
 pub(crate) unsafe fn install(hash: &str, image: usize) {
-    let mode = Mode::at_start(|name| std::env::var(name).ok());
+    // The separate variables are for tests and win over the option.
+    let mode = match Mode::at_start(|name| std::env::var(name).ok()) {
+        Mode::Off => larp_hle::settings::traced_light(),
+        mode => mode,
+    };
     if mode == Mode::Off {
         return;
     }

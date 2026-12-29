@@ -76,6 +76,10 @@ const SNAPSHOT: &[&str] = &[
     "frame_generator",
     "ray_reconstruction",
     "hdr",
+    // What a quality preset sets besides: the launcher's Automatic learns from runs of one.
+    "draw_scale",
+    "crowd_density",
+    "traffic_density",
 ];
 
 #[derive(Default)]

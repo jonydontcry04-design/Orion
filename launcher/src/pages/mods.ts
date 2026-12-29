@@ -156,6 +156,17 @@ async function chooseModFolder(clear: boolean): Promise<void> {
   catch (error) { state.config.paths.modsDir = old; throw error }
 }
 
+type AddedMod = { mods: string[]; settings: string[]; leftOut: number }
+
+async function addMod(): Promise<void> {
+  const path = await open({ multiple: false, filters: [{ name: t('Mods'), extensions: ['zip', 'dll', 'asi'] }] })
+  if (typeof path !== 'string') return
+  const added = await invoke<AddedMod>('add_mod', { config: state.config, path })
+  const names = added.mods.join(', ')
+  setNotice(t('Added and turned off: {0}. Turn it on when you want to use it.', names)
+    + (added.leftOut ? ' ' + t('Files in the archive that were not copied: {0}.', added.leftOut) : ''))
+}
+
 const checks: ModChecks = new Map()
 let progress = ''
 
@@ -261,6 +272,9 @@ async function runModAction(name: string, triggerBtn?: HTMLButtonElement): Promi
       break
     case 'mods-open':
       await invoke('open_mods_folder', { config: state.config, kind: triggerBtn?.dataset.folder })
+      break
+    case 'mods-add':
+      await changeMods(addMod)
       break
     case 'mods-clear':
     case 'mods-browse':

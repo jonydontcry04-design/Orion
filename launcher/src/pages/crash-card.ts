@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import type { Crash } from '../api/diagnostics'
 import { icons } from '../controls'
 import { setNotice } from '../feedback'
@@ -23,11 +24,23 @@ export function renderCrashCard(crash: Crash): string {
     <div class="console-actions">
       ${crash.id === 'mission-call' || crash.id === 'mission-read' ? `<button type="button" class="btn sm" data-tab="Saves">${icons.folder}<span>${tx('Saves')}</span></button>` : ''}
       ${state.config?.launch.disableNativeMods !== false ? '' : `<button type="button" class="btn sm" data-action="retry-without-mods">${icons.play}<span>${tx('Play once without mods')}</span></button>`}
+      <button type="button" class="btn sm" id="restore-good" data-action="profile-restore-good" hidden>${icons.revert}<span>${tx('Restore last working settings')}</span></button>
       <button type="button" class="btn sm primary" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy report')}</span></button>
       <button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>
       <button type="button" class="btn sm" id="view-crash-log" data-tab="Logs">${icons.console}<span>${tx('View log')}</span></button>
       ${details ? `<code dir="ltr">${esc(details)}</code>` : ''}
     </div>`
+}
+
+// Only when an earlier game went well with other settings than those in use.
+async function offerKnownGood(): Promise<void> {
+  const button = el('restore-good')
+  if (!button || !state.config) return
+  try {
+    button.hidden = !await invoke<boolean>('known_good', { config: state.config })
+  } catch {
+    // The card's other ways out do not depend on this one.
+  }
 }
 
 // IDs describe the diagnosis and can recur on a later run. An active status
@@ -66,6 +79,7 @@ export function updateCrashCard(): void {
   announcedCrash = crash.id
   host.innerHTML = renderCrashCard(crash)
   host.hidden = false
+  void offerKnownGood()
   el('dismiss-crash')!.onclick = () => {
     if (state.updateInstalling || !state.process) return
     state.process.crash = null

@@ -1,119 +1,84 @@
-// Orion backdrop: a neon ringed planet turning in space, drawn by one fragment
-// shader. It runs at a capped frame rate, at reduced resolution, and stops while
-// the window is hidden so it never competes with the game for the GPU.
+// The Orion planet, alive: the terrain painted in Photoshop (public/brand/art/mapa.jpg)
+// wrapped on a globe and lit by one fragment shader. It keeps the light, the ring and the
+// colours of the still in planeta.webp. Capped at 30 frames a second and stopped while the
+// window is hidden or the game runs, so it never competes with the game for the GPU.
 
 const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`
 
 const FRAG = `precision highp float;
-uniform vec2 uRes; uniform float uT; uniform vec2 uC; uniform float uR;
+uniform vec2 uRes; uniform float uT; uniform vec2 uC; uniform float uR; uniform float uDawn; uniform sampler2D uMap;
 
-float hash(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec3 x){
-  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float fbm(vec3 p){ float a = .5, s = 0.; for(int i = 0; i < 5; i++){ s += a * noise(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
-
-const vec3 NEON = vec3(.82, .22, 1.);
-const vec3 HOT = vec3(1., .55, .98);
-const vec3 CYAN = vec3(.35, .75, 1.);
+float hash(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+float grain(float r){ float i = floor(r), f = fract(r); f = f * f * (3. - 2. * f); return mix(hash(i), hash(i + 1.), f) * 2. - 1.; }
 
 void main(){
-  vec2 frag = gl_FragCoord.xy;
-  vec2 uv = frag / uRes;
-  vec2 p = (frag - uC) / uR;
-  float d = length(p);
+  vec2 p = (gl_FragCoord.xy - uC) / uR;
+  float d = length(p), px = 1.5 / uR;
+  // At dawn the sun comes from behind the globe to its place.
+  vec3 L = normalize(mix(vec3(.62, .78, -.55), vec3(.52, .74, .42), uDawn));
+  vec4 o = vec4(0.);
 
-  // Space: deep gradient, drifting nebula, twinkling stars.
-  vec3 col = mix(vec3(.012, .006, .03), vec3(.06, .015, .13), uv.y * .8 + .1);
-  float neb = fbm(vec3(uv * vec2(2.4, 1.6) + vec2(uT * .006, 0.), uT * .012));
-  col += vec3(.36, .08, .62) * pow(neb, 3.) * 1.5;
-  col += vec3(.1, .16, .5) * pow(fbm(vec3(uv * 3. + 9., uT * .01)), 4.) * 1.2;
-  vec2 sg = frag / 3.2; vec2 si = floor(sg); float sr = hash2(si);
-  if(sr > .985){
-    vec2 sc = fract(sg) - .5 - (vec2(hash2(si + 3.1), hash2(si + 7.7)) - .5) * .6;
-    float tw = .55 + .45 * sin(uT * (1. + sr * 5.) + sr * 90.);
-    col += vec3(.9, .82, 1.) * smoothstep(.34, 0., length(sc)) * tw * (sr - .985) * 90.;
+  // The ring: a plane 24 degrees over, seen at a shallow angle.
+  float c = .9135, s = .4067;
+  vec2 q = vec2(p.x * c + p.y * s, (-p.x * s + p.y * c) / .235);
+  float r = length(q);
+  float soft = 1.2 * px / .235;
+  float dust = smoothstep(1.24, 1.30, r) * smoothstep(1.545, 1.51, r) * .5
+    + smoothstep(1.575 - soft, 1.585, r) * smoothstep(1.625 + soft, 1.61, r)
+    + smoothstep(1.65, 1.67, r) * smoothstep(1.86, 1.72, r) * .4;
+  dust *= .74 + .22 * grain(r * 64.) + .24 * grain(r * 23. + 40.);
+  float ringLight = .42 + .58 * smoothstep(-1., .9, q.x / max(r, .001));
+  vec3 ringCol = mix(vec3(.23, .075, .565), vec3(.66, .33, .97), smoothstep(1.26, 1.56, r));
+  ringCol = mix(ringCol, vec3(.97, .93, 1.), smoothstep(1.565, 1.6, r) * smoothstep(1.64, 1.61, r)) * ringLight * 1.15;
+  ringCol *= mix(.35, 1., uDawn);
+  vec4 ring = vec4(ringCol, 1.) * clamp(dust, 0., 1.);
+  bool front = q.y < 0.;
+
+  // Air around the globe, brighter towards the sun.
+  float towards = dot(normalize(p + .0001), normalize(L.xy));
+  float air = exp(-max(d - 1., 0.) * 5.5) * (.16 + .3 * smoothstep(-.6, 1., towards)) + exp(-max(d - 1., 0.) * 34.) * .5 * smoothstep(-.5, .9, towards);
+  o = vec4(vec3(.475, .145, .91) * air, air * .5);
+  if(!front) o = ring + o * (1. - ring.a);
+
+  if(d < 1. + px){
+    float z = sqrt(max(0., 1. - d * d));
+    vec3 n = normalize(vec3(p, z));
+    // Lean 20 degrees, then turn.
+    float a = 2.35 + uT * .022, ca = cos(a), sa = sin(a);
+    vec3 m = vec3(n.x * .9397 + n.y * .342, -n.x * .342 + n.y * .9397, n.z);
+    vec3 g = vec3(ca * m.x + sa * m.z, m.y, -sa * m.x + ca * m.z);
+    float lon = atan(g.z, g.x) / 6.28318, lat = .5 - asin(clamp(g.y, -1., 1.)) / 3.14159;
+    vec2 uv = vec2(lon, lat);
+    vec3 alb = texture2D(uMap, uv).rgb;
+    vec3 k = vec3(.4, .3, .3);
+    float h = dot(alb, k), e = .0011;
+    float gx = dot(texture2D(uMap, uv + vec2(e, 0.)).rgb, k) - h, gy = dot(texture2D(uMap, uv - vec2(0., e * 2.)).rgb, k) - h;
+    // The slope of the terrain, back on the screen.
+    vec3 east = normalize(vec3(-g.z, 0., g.x) + 1e-4), north = cross(east, g);
+    vec3 slope = east * gx + north * gy;
+    vec3 back = vec3(ca * slope.x - sa * slope.z, slope.y, sa * slope.x + ca * slope.z);
+    back = vec3(back.x * .9397 - back.y * .342, back.x * .342 + back.y * .9397, back.z);
+    vec3 nn = normalize(n - back * 5.5);
+    float geo = dot(n, L), light = clamp(dot(nn, L), 0., 1.) * smoothstep(-.18, .35, geo);
+    alb = mix(alb * alb * 1.25, alb, .35) * vec3(.92, .94, 1.);
+    vec3 col = alb * (light * 1.75 + .06) + alb * clamp(dot(nn, normalize(vec3(-.8, -.25, .5))), 0., 1.) * vec3(.12, .05, .22);
+    float edge = 1. - z;
+    col += vec3(.62, .3, 1.) * pow(edge, 2.3) * smoothstep(-.35, .75, geo) * 1.1 + vec3(1., .93, 1.) * pow(edge, 7.) * smoothstep(0., .8, geo) * .9;
+    col += vec3(.18, .07, .42) * pow(edge, 3.) * smoothstep(.2, -.8, geo);
+    // The ring's shadow on the ground.
+    float rs = length(vec2(q.x - .05, q.y + .72));
+    col *= 1. - .5 * smoothstep(1.2, 1.34, rs) * smoothstep(1.75, 1.6, rs) * step(q.y, 0.);
+    float cover = clamp((1. - d) / px + .5, 0., 1.);
+    o = mix(o, vec4(col, 1.), cover);
   }
-
-  // Ring plane, seen at a shallow angle. Orthographic view down -z.
-  vec3 n = normalize(vec3(-.30, .93, .21));
-  vec3 u = normalize(cross(n, vec3(0., 0., 1.)));
-  vec3 v = cross(n, u);
-  float t = dot(vec3(p, 0.), n) / n.z;
-  vec3 q = vec3(p, -t);
-  float rr = length(q);
-  float ang = atan(dot(q, v), dot(q, u));
-  float band = smoothstep(1.32, 1.42, rr) * smoothstep(2.25, 2.0, rr);
-  float grooves = .55 + .45 * sin(rr * 46.) * sin(rr * 17. + 1.3);
-  float gap = smoothstep(.0, .035, abs(rr - 1.74));
-  float flow = .7 + .3 * noise(vec3(ang * 5. - uT * .5, rr * 9., 0.));
-  float ring = band * grooves * gap * flow;
-  float comet = pow(max(0., cos(ang - uT * .42)), 60.) + .6 * pow(max(0., cos(ang + 2.1 - uT * .3)), 90.);
-  vec3 ringCol = mix(NEON, HOT, smoothstep(1.4, 1.75, rr)) * ring * .8 + vec3(1., .85, 1.) * comet * band * .9;
-  float ringGlow = smoothstep(2.5, 1.8, rr) * smoothstep(1.15, 1.45, rr) * .12;
-
-  float sz = d < 1. ? sqrt(1. - d * d) : -9.;
-  bool ringFront = q.z > sz;
-
-  if(d >= 1.){
-    // Atmosphere halo.
-    float halo = exp(-(d - 1.) * 7.);
-    col += NEON * halo * .55 + HOT * exp(-(d - 1.) * 30.) * .45;
-    col += vec3(.3, .08, .55) * exp(-(d - 1.) * 1.8) * .22;
-  } else {
-    vec3 N = vec3(p, sz);
-    float a = uT * .07;
-    vec3 s = vec3(N.x * cos(a) + N.z * sin(a), N.y, -N.x * sin(a) + N.z * cos(a));
-    s = vec3(s.x, s.y * .97 - s.z * .24, s.y * .24 + s.z * .97);
-    float land = fbm(s * 2.3 + 3.);
-    float mask = smoothstep(.46, .58, land);
-    vec3 L = normalize(vec3(-.62, .5, .6));
-    float diff = clamp(dot(N, L), 0., 1.);
-    float night = smoothstep(.35, -.05, dot(N, L));
-    vec3 sea = mix(vec3(.05, .015, .14), vec3(.2, .06, .46), fbm(s * 5.));
-    vec3 rock = mix(vec3(.2, .06, .46), vec3(.5, .24, .86), fbm(s * 7. + 2.));
-    vec3 surf = mix(sea * .7, rock, mask) * (.1 + .95 * diff);
-    // Neon latitude and longitude lines, strongest on the night side.
-    float lat = asin(clamp(s.y, -1., 1.)), lon = atan(s.z, s.x);
-    float gl = smoothstep(.06, 0., abs(fract(lat * 5.73) - .5) - .44) + smoothstep(.05, 0., abs(fract(lon * 3.82) - .5) - .45);
-    surf += mix(NEON, CYAN, .35 + .35 * sin(lon * 2. + uT * .3)) * gl * (.1 + .5 * night);
-    // City lights along the coasts, and a pulse sweeping around the globe.
-    float city = step(.72, noise(s * 42.)) * smoothstep(.44, .52, land) * smoothstep(.66, .54, land);
-    surf += HOT * city * night * 1.4;
-    float sweep = pow(max(0., cos(lon - uT * .5)), 40.);
-    surf += NEON * sweep * (.12 + .3 * mask);
-    // Ring shadow and rim light.
-    surf *= 1. - .35 * band * step(q.z, sz) * 0.;
-    float fres = pow(1. - sz, 2.6);
-    surf += NEON * fres * .7 + HOT * pow(1. - sz, 8.) * .6;
-    col = surf;
-  }
-
-  if(d >= 1. || ringFront){
-    col = col * (1. - ring * .55) + ringCol + NEON * ringGlow;
-  }
-
-  // A small moon riding outside the ring.
-  float ma = uT * .11 + 1.;
-  vec3 m = 2.75 * (cos(ma) * u + sin(ma) * v);
-  float md = length(p - m.xy) / .085;
-  if(md < 1. && (d >= 1. || m.z > 0.)){
-    float mz = sqrt(1. - md * md);
-    float ml = clamp(dot(normalize(vec3((p - m.xy) / .085, mz)), normalize(vec3(-.62, .5, .6))), 0., 1.);
-    col = mix(vec3(.05, .02, .12), vec3(.75, .55, 1.), ml) + NEON * pow(1. - mz, 3.) * .8;
-  }
-
-  float vig = smoothstep(1.25, .35, length(uv - .5));
-  col *= .55 + .45 * vig;
-  col = col * .86 / (1. + col * .4);
-  gl_FragColor = vec4(pow(col, vec3(1.02)), 1.);
+  if(front) o = ring + o * (1. - ring.a);
+  gl_FragColor = vec4(min(o.rgb, vec3(1.)), clamp(o.a, 0., 1.)) * smoothstep(0., .25, uDawn + .02);
 }`
 
-export function startOrionPlanet(canvas: HTMLCanvasElement, at = { x: 0.56, y: 0.56, r: 0.3 }): void {
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' })
+type Place = { x: number; y: number; r: number; dawn?: boolean }
+
+export function startOrionPlanet(canvas: HTMLCanvasElement, at: Place = { x: 0.56, y: 0.56, r: 0.3 }): void {
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'low-power' })
   if (!gl) return
   const compile = (type: number, source: string) => {
     const shader = gl.createShader(type)!
@@ -132,36 +97,34 @@ export function startOrionPlanet(canvas: HTMLCanvasElement, at = { x: 0.56, y: 0
   const loc = gl.getAttribLocation(program, 'p')
   gl.enableVertexAttribArray(loc)
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
-  const uRes = gl.getUniformLocation(program, 'uRes')
-  const uT = gl.getUniformLocation(program, 'uT')
-  const uC = gl.getUniformLocation(program, 'uC')
-  const uR = gl.getUniformLocation(program, 'uR')
-  canvas.classList.add('is-live')
+  const [uRes, uT, uC, uR, uDawn] = ['uRes', 'uT', 'uC', 'uR', 'uDawn'].map(name => gl.getUniformLocation(program, name))
 
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const start = performance.now()
+  let start = 0
   let last = 0
+  let ready = false
   // The loop stops outright while the window is hidden or the game runs,
   // so the launcher costs the GPU nothing during play.
   const idle = () => document.hidden || document.documentElement.classList.contains('orion-quiet')
     || document.documentElement.classList.contains('orion-away')
   let running = false
   const wake = () => {
-    if (running || idle() || !canvas.isConnected) return
+    if (running || !ready || idle() || !canvas.isConnected) return
     running = true
     requestAnimationFrame(frame)
   }
   document.addEventListener('visibilitychange', wake)
   window.addEventListener('orion-wake', wake)
   const frame = (now: number) => {
+    // A page that hides the planet stops it too.
     if (!canvas.isConnected || idle()) {
       running = false
       return
     }
     requestAnimationFrame(frame)
-    if (now - last < 32) return
+    if (now - last < 32 || !canvas.clientWidth) return
     last = now
-    const scale = 0.8
+    const scale = Math.min(window.devicePixelRatio || 1, 1.25)
     const w = Math.max(2, Math.round(canvas.clientWidth * scale))
     const h = Math.max(2, Math.round(canvas.clientHeight * scale))
     if (canvas.width !== w || canvas.height !== h) {
@@ -169,11 +132,27 @@ export function startOrionPlanet(canvas: HTMLCanvasElement, at = { x: 0.56, y: 0
       canvas.height = h
       gl.viewport(0, 0, w, h)
     }
+    const time = (now - start) / 1000
+    const dawn = !at.dawn || still ? 1 : 1 - (1 - Math.min(1, time / 1.7)) ** 3
     gl.uniform2f(uRes, w, h)
-    gl.uniform1f(uT, still ? 12 : (now - start) / 1000 + 12)
+    gl.uniform1f(uT, still ? 0 : time)
     gl.uniform2f(uC, w * at.x, h * at.y)
     gl.uniform1f(uR, Math.min(w, h) * at.r)
+    gl.uniform1f(uDawn, dawn)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  wake()
+
+  const map = new Image()
+  map.onload = () => {
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, map)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    start = performance.now()
+    ready = true
+    canvas.classList.add('is-live')
+    canvas.parentElement?.classList.add('is-live')
+    wake()
+  }
+  map.src = '/brand/art/mapa.jpg'
 }

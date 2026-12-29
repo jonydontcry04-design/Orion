@@ -1,8 +1,23 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 - Automatic settings, recovery and a home page
 
-- **Traced light.** Off by default and experimental: `LARP_STANDALONE_RTAO=1` has rays decide how much of the game's indirect light reaches corners and contacts, on any card with DXR 1.1 and shader model 6.6. `LARP_RTAO_HALF_RES=1` traces one pixel in four. `LARP_PT_LITE=1` traces contact shading instead, and with `LARP_PT_ENABLE_SUN=1` the shadows of the sun too. None of them bounces light: this is not path tracing. Adapted from larp-more-better v0.9.1 (GPL-3.0-or-later), with an edge-aware filter of ORION's own. Requires **0 shader rebuilds**.
+Everything here was run on one PC (Windows 11, an AMD card with 8 GB). Other cards and systems are supported by the code but were not tested for this release.
+
+- **Automatic quality.** A new choice beside the quality presets picks the one for this PC from the card's memory, the display and what fits, and from the launcher's own benchmarks once there are any. New installations start on it. It says why it chose, and Undo goes back.
+- **Last settings that worked.** After a crash, the launcher offers the settings of the last game of ten minutes or more that ended well. The settings in use stay as a profile, and mods are never touched.
+- **Launcher.** A home page, a top bar, notices in one place and settings grouped by area. It hides and rests while the game runs and comes back when it ends. It starts in Mexican Spanish and asks for Resizable BAR when Windows says it is off.
+- **Shaders the AMD driver lost.** On AMD cards the compiled code lives in the driver's own cache. When that cache was emptied, ORION counted every shader as ready and the driver compiled them again during play. ORION now notices and has them compiled at the menu instead. `LARP_DRIVER_SHADERS_CHECK=0` turns it off. After Clancy 3.1.1.
+- **Add a mod from a file.** The Mods page takes a ZIP, .dll or .asi file. What it adds is turned off and never replaces a file.
+- **Frame generation advice.** F9 and F10 no longer advise frame generation below 40 real frames a second.
+- **Connection check.** Shows where a slow connection starts: the PC, the router, the provider or the server.
+- **Updates.** Only ORION's own releases are read, and only after asking. An interrupted download continues, and an update that never opens offers the version it replaced.
+- **Stability.** Late shaders share one second of waiting per frame, a particle program is never given more work than a card takes, and ray tracing builds a scene only after its parts.
+- **Panels.** F9 and F10 are in Mexican Spanish and use the launcher's palette.
+- **Diagnostics.** A stack overflow now names who led to it in the crash log, and `LARP_AB_RUN` compares a switch with itself off inside one run.
+- **Cache.** The shader translation did not change from 1.0.0: keep your cache. The new program makes its pipelines again at the first start.
+- **Ray-traced light.** Off by default and experimental, in Graphics and F10: rays shade corners, or contacts, or contacts and the shadows of the sun. It needs DXR 1.1, shader model 6.6 and DLSS, FSR or XeSS, and keeps the game's own light where any of them is missing. No light bounces: this is not path tracing. Adapted from larp-more-better v0.9.1 (GPL-3.0-or-later), with an edge-aware filter of ORION's own. Requires **0 shader rebuilds**.
+- **A new look.** The launcher, F9, F10 and the notices are redrawn around the planet with one icon family. Home shows live GPU, VRAM, CPU and RAM use as Windows gives it. F9 shows how full the card's memory is and what is left, and notices tell a failure from a warning.
 
 ## 1.0.0 - First ORION release
 

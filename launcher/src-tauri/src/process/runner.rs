@@ -345,7 +345,9 @@ impl Runner {
             for line in crate::diagnostics::startup_memory_lines(&hardware) {
                 output.note(line);
             }
+            let trial = crate::known_good::Trial::start(&base, &config, kind, Instant::now());
             let result = runner.run(&ctx, first, &config, &root, nvidia, &mut output);
+            let ended = Instant::now();
             let cancelled = runner.active.lock().unwrap().cancelled;
             // A signal delivery or wait error is a failure even after Stop.
             output.status.cancelled =
@@ -444,6 +446,9 @@ impl Runner {
                 }
             };
             output.note(&message);
+            if let Some(trial) = trial {
+                trial.end(!output.status.cancelled && !output.status.failed, ended);
+            }
             let outcome = if output.status.cancelled {
                 crate::diagnostics::Outcome::Stopped
             } else if output.status.failed {

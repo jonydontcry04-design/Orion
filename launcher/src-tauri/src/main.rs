@@ -11,6 +11,8 @@ mod first_run;
 mod hardware;
 mod hardware_seen;
 mod instance;
+mod known_good;
+mod live;
 mod memory;
 mod mods;
 mod network;
@@ -938,6 +940,11 @@ fn check_mods_dir(config: Config, path: PathBuf) -> Reply<PathBuf> {
 }
 
 #[tauri::command]
+fn add_mod(state: State<'_, Launcher>, config: Config, path: PathBuf) -> Reply<mods::add::Added> {
+    change_mod(&state, || mods::add::add(&config, &path))
+}
+
+#[tauri::command]
 fn toggle_mod(state: State<'_, Launcher>, config: Config, path: PathBuf, enabled: bool) -> Reply<PathBuf> {
     change_mod(&state, || mods::set_enabled(&config, &path, enabled))
 }
@@ -1193,10 +1200,12 @@ fn main() {
             shortcut::create_desktop_shortcut,
             shortcut::remove_desktop_shortcut,
             edit_profile,
+            known_good::known_good,
             export_profile,
             load_settings,
             load_vram_observed,
             playtime::playtime_seconds,
+            live::live_usage,
             playtime::reset_playtime,
             save_settings,
             load_bindings,
@@ -1228,6 +1237,7 @@ fn main() {
             list_mod_profiles,
             edit_mod_profile,
             check_mods_dir,
+            add_mod,
             toggle_mod,
             open_mods_folder,
             toggle_vise,

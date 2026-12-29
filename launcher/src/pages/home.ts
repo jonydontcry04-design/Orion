@@ -1,8 +1,10 @@
 // Home: the hero banner and a few cards. Every figure comes from state the launcher
 // already holds. A card with nothing real to say is left out.
 import { invoke } from '@tauri-apps/api/core'
+import { artIcon } from '../art'
 import { icons } from '../controls'
 import { getLanguage, t } from '../i18n'
+import { liveView, startLive } from '../live'
 import { orionLockup, orionScene } from '../orion-scene'
 import { shadersReady } from '../preparation'
 import { renderProfileSelect } from '../profiles'
@@ -29,8 +31,8 @@ function homeView(): string {
         ${orionLockup()}
         <p class="hero-tags"><span>${tx('Play the game')}</span><i></i><span>${tx('Customize')}</span><i></i><span>${tx('Enjoy')}</span></p>
       </div>
-      <p class="hero-motto"><span>${tx('Your experience,')}</span><b>${tx('our focus.')}</b></p>
     </section>
+    ${liveView()}
     <div class="home-cards" id="home-cards"></div>
   </div>`
 }
@@ -114,7 +116,7 @@ function updatesCard(): string {
   const action = !automatic ? ''
     : available ? `<button type="button" class="btn sm primary" data-action="review-update">${tx('Update v{0}', info!.latestVersion)}</button>`
     : `<button type="button" class="btn sm ghost" data-action="check-update"${state.updateChecking || state.updateInstalling ? ' disabled' : ''}>${tx('Check for updates')}</button>`
-  return `<p class="o-figure"><b dir="ltr">v${esc(state.boot.appVersion)}</b></p>
+  return `<p class="o-figure"><b dir="ltr">ORION V${esc(state.boot.appVersion)}</b></p>
     <p class="o-note">${chip(available ? 'warn' : automatic && info ? 'ok' : 'idle', status)}</p>
     ${action ? `<div class="o-card-foot">${action}</div>` : ''}`
 }
@@ -125,18 +127,19 @@ function activityCard(): string {
 }
 
 const cards: [id: string, title: string, icon: string, body: () => string][] = [
-  ['status', 'System status', icons.shieldCheck, statusCard],
-  ['game', 'Game', icons.folder, gameCard],
-  ['profile', 'Profile', icons.settings, profileCard],
-  ['vram', 'Approx. VRAM fit', icons.benchmark, vramCard],
-  ['updates', 'Updates', icons.download, updatesCard],
-  ['activity', 'Recent activity', icons.clock, activityCard],
+  ['status', 'System status', artIcon('ok'), statusCard],
+  ['game', 'Game', artIcon('folder'), gameCard],
+  ['profile', 'Profile', artIcon('profile'), profileCard],
+  ['vram', 'Approx. VRAM fit', artIcon('vram'), vramCard],
+  ['updates', 'Updates', artIcon('refresh'), updatesCard],
+  ['activity', 'Recent activity', artIcon('clock'), activityCard],
 ]
 
 /** Redraw the cards whose content changed. Focus stays where it was. */
 function updateHome(): void {
   const host = el('home-cards')
   if (!host || !state.boot || !state.config) return
+  startLive()
   for (const [id, title, icon, body] of cards) {
     const html = body()
     let card = el('home-' + id)

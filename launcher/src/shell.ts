@@ -2,6 +2,7 @@ import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
 import { parents } from './pages/settings/sections'
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
+import { applyAutomatic } from './auto-preset'
 import { applyGraphicsPreset, resetExperimental, undoGraphicsPreset } from './graphics-presets'
 import { clearTrimUndo, handleFitAction } from './vram-fit'
 import { setPlayWhenDone } from './preparation'
@@ -542,6 +543,13 @@ function renderPane(): void {
   const pane = el('pane')
   if (!canvas || !pane) return
   if (state.tab === 'Play' && !state.firstRunPending) state.tab = 'Settings'
+  if (canvas.dataset.screen !== state.tab) {
+    // A page that opens settles in. Restarting the animation needs the class off for a layout.
+    const pane = el('pane')
+    pane?.classList.remove('is-entering')
+    void pane?.offsetWidth
+    pane?.classList.add('is-entering')
+  }
   canvas.dataset.screen = state.tab
   canvas.dataset.sub = state.subTab
   const sub = el('section-tabs')!
@@ -787,6 +795,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
   if (name.startsWith('profile-')) return runProfileAction(name)
   switch (name) {
     case 'mods-refresh':
+    case 'mods-add':
     case 'mods-link':
     case 'mods-check':
     case 'mods-open':
@@ -904,6 +913,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'graphics-preset':
       clearTrimUndo()
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
+      break
+    case 'graphics-auto':
+      clearTrimUndo()
+      await applyAutomatic()
       break
     case 'undo-preset':
       undoGraphicsPreset()
@@ -1101,7 +1114,7 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b class="orion-word" data-word="Orion" data-tauri-drag-region>Orion</b><span class="brand-sub" data-tauri-drag-region>Game Launcher</span></div>
+        <div class="brand" data-tauri-drag-region>${brandMark}<img class="orion-word" src="/brand/art/palabra.webp" alt="ORION" width="150" height="26" data-tauri-drag-region><span class="brand-sub" data-tauri-drag-region>Game Launcher</span></div>
         <nav class="nav" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           <button type="button" class="nv nv-home" aria-pressed="false">${navIcons.Home}<span>${tx('Home')}</span></button>
@@ -1135,7 +1148,7 @@ function mountShell(): void {
       </main>
 
       ${actionbar()}
-      <p class="orion-foot"><b>Orion</b><bdi dir="ltr">v${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>Powered by passion</span></p>
+      <p class="orion-foot"><b>ORION</b><bdi dir="ltr">V${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>Powered by passion</span></p>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 

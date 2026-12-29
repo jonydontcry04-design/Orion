@@ -1,5 +1,6 @@
 import { renderRunnerSetup, requiredSetupFailure, runnerBlocked } from '../runner-settings'
 import type { ImportResult } from '../api/saves'
+import { applyAutomatic } from '../auto-preset'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
 import { renderNoticeActions, setNotice } from '../feedback'
@@ -241,7 +242,12 @@ async function finishSetup(): Promise<void> {
   views.updateChrome()
   try {
     // A fully auto-detected installation may never have needed a config write.
-    if (state.boot.firstRun) await saveConfig()
+    if (state.boot.firstRun) {
+      await saveConfig()
+      // A new installation starts on the preset for this PC. The game may already
+      // be running when Play finished the setup: its settings are then left alone.
+      if (!isBusyProcess()) await applyAutomatic()
+    }
     state.firstRunPending = false
     // The choice made above now applies: start the downloads it allows.
     state.runtimeAuto?.changed()

@@ -39,7 +39,7 @@ const script = launcherScript([registry, ...tabs, ...handlers].map(node => node.
 function fixture() {
   const calls = []
   const canvas = { dataset: {}, scrollTop: 120, classList: { toggle: (_, active) => { canvas.logs = active } } }
-  const pane = { setAttribute: (key, value) => { pane[key] = value } }
+  const pane = { classList: { add() {}, remove() {} }, setAttribute: (key, value) => { pane[key] = value } }
   const page = label => ({ render: () => label })
   const state = {
     closeDropdown() {}, syncDropdowns() {}, dropdownTarget: field => field,
@@ -52,7 +52,7 @@ function fixture() {
     el(id) {
       if (id === 'canvas') return canvas
       if (id === 'pane') return pane
-      return { dataset: {}, querySelector() {}, scrollTo() {}, focus: () => calls.push('focus ' + id), scrollIntoView: () => calls.push('scroll ' + id) }
+      return { dataset: {}, classList: { add() {}, remove() {} }, querySelector() {}, scrollTo() {}, focus: () => calls.push('focus ' + id), scrollIntoView: () => calls.push('scroll ' + id) }
     },
     updateChrome() {},
     renderProfileControls: () => 'PROFILE BAR',

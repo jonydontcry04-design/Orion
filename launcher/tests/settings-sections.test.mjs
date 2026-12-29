@@ -124,7 +124,7 @@ test('Arabic VRAM ranges isolate both ends together while each value stays isola
 })
 
 test('the search box advertises all three shortcuts', () => {
-  const s = { search: '', settingsTabs: [], config: {}, icons: {}, tx: String, esc: String,
+  const s = { search: '', settingsTabs: [], config: {}, icons: {}, artIcon: () => '', tx: String, esc: String,
     profileLabel: String, renderProfileControls: () => '' }
   runHandlers(s, 'renderSettings')
   assert.match(s.renderSettings(), /id="setting-search"[^>]*aria-keyshortcuts="\/ Control\+k Control\+f"/)

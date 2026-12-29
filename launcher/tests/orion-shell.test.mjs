@@ -224,7 +224,7 @@ test('Q and E walk every Settings stop in tab order and wrap', () => {
 
 test('the shell shows the version from its one source and keeps names and paths out of Home', () => {
   const shell = src('shell.ts')
-  assert.match(shell, /class="orion-foot"><b>Orion<\/b><bdi dir="ltr">v\$\{esc\(state\.boot\.appVersion\)\}<\/bdi>/)
+  assert.match(shell, /class="orion-foot"><b>ORION<\/b><bdi dir="ltr">V\$\{esc\(state\.boot\.appVersion\)\}<\/bdi>/)
   assert.doesNotMatch(shell + src('topbar.ts') + src('pages/home.ts'), /v?2\.0\.0/)
   const home = src('pages/home.ts')
   assert.doesNotMatch(home, /paths\.(gameDir|larpExe|dataDir|cacheDir)\b(?!\s*(\)|&&|\?|!))[^\n]*esc\(/, 'no folder is printed')

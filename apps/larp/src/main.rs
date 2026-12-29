@@ -27,7 +27,7 @@ mod weather;
 use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 
 /// The process's allocator: mimalloc v3 (3.3.2), whose per-thread heaps
 /// keep the translation workers and the recording threads from queueing on
@@ -84,7 +84,7 @@ static BUILD_ID: &str = concat!("ORION-BUILD-ID:", env!("ORION_BUILD_ID"), ";");
 #[command(
     name = "orion",
     version,
-    about = "Orion - Run an Xbox Series title natively on Windows"
+    about = "Orion - Ejecuta un juego de Xbox Series de forma nativa en Windows"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -93,108 +93,107 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Replay a private descriptor table trace on the CPU with the title closed.
+    /// Repite en la CPU una traza privada de tablas de descriptores, con el juego cerrado.
     #[cfg(feature = "replay")]
     ReplayTables {
-        /// Complete .vkt captured with LARP_TABLE_REPLAY_CAPTURE.
+        /// Archivo .vkt completo capturado con LARP_TABLE_REPLAY_CAPTURE.
         capture: PathBuf,
-        /// New directory for the verification report and timing samples.
+        /// Carpeta nueva para el informe de verificación y las mediciones.
         #[arg(long)]
         out: PathBuf,
-        /// Even number of four-slot control blocks, from 2 through 64.
+        /// Número par de bloques de control de cuatro ranuras, de 2 a 64.
         #[arg(long, default_value_t = 12)]
         iterations: u32,
-        /// Number of worker threads across independent recorded lanes.
+        /// Hilos de trabajo repartidos entre los carriles grabados.
         #[arg(long, default_value_t = 1)]
         workers: usize,
     },
-    /// Replay one private HDR sharpening capture without starting the title.
+    /// Repite una captura privada de nitidez HDR sin iniciar el juego.
     #[cfg(feature = "replay")]
     Replay {
-        /// A complete .vkr captured with LARP_REPLAY_CAPTURE.
+        /// Archivo .vkr completo capturado con LARP_REPLAY_CAPTURE.
         capture: PathBuf,
-        /// New directory for raw samples, metadata and HLSL.
+        /// Carpeta nueva para las muestras, los metadatos y el HLSL.
         #[arg(long)]
         out: PathBuf,
-        /// Trusted local compute DXIL. Defaults to the tiled version of the same shader.
+        /// DXIL de cálculo local de confianza. Si falta, la versión en mosaicos del mismo sombreador.
         #[arg(long)]
         candidate: Option<PathBuf>,
-        /// Even number of ABBA/BAAB blocks in each of A/A and A/B.
+        /// Número par de bloques ABBA/BAAB en A/A y en A/B.
         #[arg(long, default_value_t = 24)]
         blocks: u32,
     },
-    /// Summarise one PE image: headers, sections, imports, TLS, build id.
+    /// Resume una imagen PE: cabeceras, secciones, importaciones, TLS e identificador.
     Inspect {
         file: PathBuf,
-        /// List every imported function.
+        /// Muestra todas las funciones importadas.
         #[arg(long)]
         imports: bool,
-        /// List every exported function.
+        /// Muestra todas las funciones exportadas.
         #[arg(long)]
         exports: bool,
     },
-    /// Aggregate the imports of every PE image under the given paths and
-    /// show which ones our runtime covers. Defaults to the game directory
-    /// (`LARP_GAME_DIR`).
+    /// Reúne las importaciones de las imágenes PE de las rutas dadas y muestra
+    /// cuáles cubre el núcleo. Sin rutas, usa la carpeta del juego (`LARP_GAME_DIR`).
     Census {
         paths: Vec<PathBuf>,
-        /// Do not count host pass-through as covered.
+        /// No cuenta como cubiertas las que se pasan a Windows.
         #[arg(long)]
         strict: bool,
-        /// List every missing `dll!function`, most used first.
+        /// Muestra cada `dll!función` que falta, primero las más usadas.
         #[arg(long)]
         missing: bool,
     },
-    /// List the `dll!export` pairs an import library describes.
+    /// Muestra los pares `dll!exportación` de una biblioteca de importación.
     LibExports {
         lib: PathBuf,
-        /// List every export, not just per-DLL counts.
+        /// Muestra cada exportación, no solo el total por DLL.
         #[arg(long)]
         list: bool,
     },
-    /// Find shader containers in files or directories (also inside engine
-    /// archives, if uncompressed) and report their layout.
+    /// Busca sombreadores en archivos o carpetas (también dentro de los archivos
+    /// del motor sin comprimir) y describe su formato.
     ShaderInfo {
         paths: Vec<PathBuf>,
-        /// Print one line per container found.
+        /// Muestra una línea por cada contenedor.
         #[arg(long)]
         verbose: bool,
-        /// Also list the decoded native instructions (implies --verbose).
+        /// Muestra también las instrucciones nativas (incluye --verbose).
         #[arg(long)]
         disasm: bool,
     },
-    /// Run every shader found (containers, SGD5 files) through the
-    /// translator and report what it cannot handle yet.
+    /// Pasa por el traductor todos los sombreadores que encuentra (contenedores y
+    /// archivos SGD5) e indica cuáles no admite todavía.
     Translate {
         paths: Vec<PathBuf>,
-        /// Measure original translations without loading replacements or a device.
+        /// Mide las traducciones originales sin cargar reemplazos ni un dispositivo.
         #[arg(long, requires = "profile", conflicts_with_all = ["pipelines", "list"])]
         digests: Option<PathBuf>,
         #[arg(long, requires = "digests", conflicts_with_all = ["pipelines", "list"])]
         profile: Option<String>,
-        /// Compare every retained value placement symbolically and report undecided forms.
+        /// Compara de forma simbólica la ubicación de cada valor conservado e indica las dudosas.
         #[arg(long, requires = "digests")]
         check_placement: bool,
         #[arg(long, hide = true, requires = "digests")]
         promoted_only: bool,
         #[arg(long, hide = true, requires = "digests")]
         reverse: bool,
-        /// Check emitted DXIL with dxil.dll's validator (`LARP_DXIL`,
-        /// else the newest Windows SDK's).
+        /// Comprueba el DXIL generado con el validador de dxil.dll (`LARP_DXIL`
+        /// o el del SDK de Windows más reciente).
         #[arg(long)]
         validate: bool,
-        /// Also create a host D3D12 pipeline for each emitted shader.
+        /// Crea también un pipeline de D3D12 por cada sombreador generado.
         #[arg(long)]
         pipelines: bool,
-        /// Print one line per program and outcome.
+        /// Muestra una línea por programa y resultado.
         #[arg(long)]
         list: bool,
-        /// Worker threads (default: every logical core; with --pipelines
-        /// 3/4 of them, 2 to 24, fewer on low commit headroom).
+        /// Hilos de trabajo. Si falta, todos los núcleos lógicos; con --pipelines,
+        /// 3/4 de ellos, de 2 a 24, o menos si queda poca memoria.
         #[arg(long)]
         jobs: Option<usize>,
     },
-    /// Generate and check all release translation profiles in isolated workers.
+    /// Genera y comprueba en procesos aislados los perfiles de traducción de una versión.
     ShaderManifest {
         paths: Vec<PathBuf>,
         #[arg(long)]
@@ -203,8 +202,8 @@ enum Command {
         check: bool,
         #[arg(long)]
         jobs: Option<usize>,
-        /// Reuse successful DXIL checks across runs in a trusted local file
-        /// (defaults to LARP_DXIL_VALIDATE_CACHE, otherwise this run only).
+        /// Reutiliza las comprobaciones de DXIL correctas en un archivo local de confianza
+        /// (LARP_DXIL_VALIDATE_CACHE; sin ella, solo en esta ejecución).
         #[arg(long, value_name = "PATH", conflicts_with = "worker")]
         validation_cache: Option<PathBuf>,
         #[arg(long, hide = true)]
@@ -212,71 +211,107 @@ enum Command {
         #[arg(long, hide = true, requires = "worker")]
         validated_cache: Option<PathBuf>,
     },
-    /// Verify the embedded translation manifest and optionally compare a prior set.
+    /// Verifica el manifiesto de traducción incluido y, si se pide, lo compara con otro.
     ShaderKey {
         #[arg(long)]
         diff: Option<PathBuf>,
         #[arg(long, requires = "diff")]
         require_equal: bool,
     },
-    /// Pre-warm the gameplay disk shader cache (`LARP_CACHE_DIR/shaders`)
-    /// using the exact same host device limits and cache key as `orion run`.
+    /// Prepara antes de jugar la caché de sombreadores en disco (`LARP_CACHE_DIR/shaders`)
+    /// con los mismos límites del dispositivo y la misma clave que `orion run`.
     PrepareShaders {
         paths: Vec<PathBuf>,
-        /// Match the console selected for gameplay.
-        #[arg(long, value_enum, default_value_t = Console::SeriesX)]
+        /// La misma consola con la que vas a jugar: series-x (predeterminada) o series-s.
+        #[arg(long, value_enum, default_value_t = Console::SeriesX, hide_default_value = true, hide_possible_values = true)]
         console: Console,
-        /// Also warm host D3D12 pipelines for each translated shader (alias for full).
+        /// Prepara también los pipelines de D3D12 de cada sombreador (equivale a full).
         #[arg(long, conflicts_with = "prepare_mode")]
         pipelines: bool,
-        /// Choose offline preparation. Without either flag, only translate shaders.
-        #[arg(long, value_enum)]
+        /// Tipo de preparación: fast (solo traduce, predeterminada), balanced (también los de
+        /// cálculo y los gráficos ya usados) o full (todos los pipelines).
+        #[arg(long, value_enum, hide_possible_values = true)]
         prepare_mode: Option<translate::PrepareMode>,
-        /// Worker threads. Pipeline checks default to 3/4 of logical CPUs,
-        /// capped at 24 (8 on AMD). Low memory can reduce concurrency.
+        /// Hilos de trabajo. Con pipelines, 3/4 de los núcleos lógicos, hasta 24
+        /// (8 en AMD). Con poca memoria pueden ser menos.
         #[arg(long)]
         jobs: Option<usize>,
     },
-    /// Prepare, map and bind a title executable; with --execute, run it.
+    /// Prepara y enlaza el ejecutable del juego; con --execute, lo inicia.
     Run {
         exe: PathBuf,
-        /// What unimplemented imports do when called.
-        #[arg(long, value_enum, default_value_t = Unimplemented::Trap)]
+        /// Qué hacen las importaciones sin implementar: trap (se detiene, predeterminada) o zero.
+        #[arg(long, value_enum, default_value_t = Unimplemented::Trap, hide_default_value = true, hide_possible_values = true)]
         unimplemented: Unimplemented,
-        /// Disable host pass-through (everything must be implemented by us).
+        /// No pasa nada a Windows: todo debe estar implementado en el núcleo.
         #[arg(long)]
         strict: bool,
-        /// Actually start the title. Without it, stop after binding.
+        /// Inicia el juego. Sin esta opción, se detiene después de enlazar.
         #[arg(long)]
         execute: bool,
-        /// The console model the title sees (device type, memory).
-        #[arg(long, value_enum, default_value_t = Console::SeriesX)]
+        /// La consola que ve el juego: series-x (predeterminada) o series-s.
+        #[arg(long, value_enum, default_value_t = Console::SeriesX, hide_default_value = true, hide_possible_values = true)]
         console: Console,
-        /// Target in MB for lowering texture and geometry category budgets,
-        /// relative to the console's streaming pool. The native total pool
-        /// stays available for required loads. The title drops levels to fit
-        /// the category targets.
+        /// Objetivo en MB para reducir la memoria de texturas y geometría respecto a
+        /// la de la consola. La memoria total sigue disponible para las cargas
+        /// necesarias; el juego baja niveles de detalle para ajustarse.
         #[arg(long, value_name = "MB")]
         stream_budget: Option<u64>,
-        /// The budget of the card's memory the layer goes by, in MB, in
-        /// place of the system's where it is lower: for a card other
-        /// programs share, or to run as a smaller card.
+        /// Memoria de la tarjeta que se usa, en MB, si es menor que la que indica el
+        /// sistema: para compartirla con otros programas o simular una tarjeta menor.
         #[arg(long, value_name = "MB")]
         card_budget: Option<u64>,
-        /// Arguments for the title, after `--` (it reads the whole command
-        /// line; a title that relaunches itself passes some).
+        /// Argumentos para el juego, después de `--`.
         #[arg(last = true)]
         title_args: Vec<String>,
     },
-    /// Show the paths the environment gives (`LARP_GAME_DIR`,
-    /// `LARP_CACHE_DIR`, `LARP_DATA_DIR`) and check them.
+    /// Muestra y comprueba las rutas que indica el entorno (`LARP_GAME_DIR`,
+    /// `LARP_CACHE_DIR` y `LARP_DATA_DIR`).
     Config,
-    /// Configure the NVIDIA shader heap for Orion.
-    /// Returns 0 on success, 1 on failure, 2 if administrator rights are
-    /// required, or 3 if no NVIDIA driver settings are available.
+    /// Configura la memoria de sombreadores de NVIDIA para Orion.
+    /// Devuelve 0 si funcionó, 1 si falló, 2 si hacen falta permisos de
+    /// administrador o 3 si no hay ajustes del controlador de NVIDIA.
     // VILauncher reports the hyphenated spelling (#668).
     #[command(visible_alias = "nv-profile")]
     Nvprofile,
+}
+
+impl Cli {
+    /// Reads the command line, with clap's own help words in Spanish. Its error
+    /// lines stay as they are: the launcher recognises them.
+    fn read<I, T>(args: I) -> Result<Self, clap::Error>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let mut command = Self::command();
+        command.build();
+        Self::from_arg_matches(&in_spanish(command).try_get_matches_from(args)?)
+    }
+}
+
+fn in_spanish(mut command: clap::Command) -> clap::Command {
+    let usage = command.render_usage().to_string();
+    let usage = usage.trim_start_matches("Usage: ").replace("[OPTIONS]", "[OPCIONES]").replace("COMMAND", "COMANDO");
+    let about = (command.get_name() == "help").then_some("Muestra esta ayuda o la de un comando");
+    command = command
+        .override_usage(usage)
+        .help_template("{before-help}{about-with-newline}\nUso: {usage}\n\n{all-args}{after-help}")
+        .subcommand_help_heading("Comandos")
+        .mut_args(|arg| {
+            let arg = match arg.get_id().as_str() {
+                "help" => arg.help("Muestra esta ayuda").long_help(None::<&str>),
+                "version" => arg.help("Muestra la versión"),
+                _ => arg,
+            };
+            let heading = if arg.is_positional() { "Argumentos" } else { "Opciones" };
+            arg.help_heading(heading)
+        })
+        .mut_subcommands(in_spanish);
+    match about {
+        Some(about) => command.about(about),
+        None => command,
+    }
 }
 
 impl Command {
@@ -329,7 +364,7 @@ fn require_avx2() {
     if !runs_avx2() {
         use std::io::Write;
         let _ = std::io::stderr().write_all(
-            b"Error: this build of Orion needs a processor with AVX2 (x86-64-v3), and this one does not have it.\n",
+            "Error: esta versión de Orion necesita un procesador con AVX2 (x86-64-v3) y este no lo tiene.\n".as_bytes(),
         );
         std::process::exit(1);
     }
@@ -341,7 +376,7 @@ fn main() -> Result<()> {
     larp_gpu::startup::begin();
     #[cfg(windows)]
     tune_allocator();
-    let cli = Cli::try_parse();
+    let cli = Cli::read(std::env::args_os());
     // The title's 32-bit graphics heap needs 185 MB in one piece below 4 GB.
     // Keep its place before the log's thread, the mods, the title's images
     // and the drivers can take it. Nothing but a run of the title needs it.
@@ -520,15 +555,15 @@ fn show_config() -> Result<()> {
     let cfg = larp_core::Config::load()?;
     let game = match &cfg.game_dir {
         Some(p) if p.exists() => format!("{}", p.display()),
-        Some(p) => format!("{}  (does not exist)", p.display()),
-        None => "(not set)".to_owned(),
+        Some(p) => format!("{}  (no existe)", p.display()),
+        None => "(sin definir)".to_owned(),
     };
-    println!("game_dir    : {game}");
-    println!("cache_dir   : {}", cfg.cache_dir.display());
-    println!("data_dir    : {}", cfg.data_dir.display());
+    println!("Juego  : {game}");
+    println!("Caché  : {}", cfg.cache_dir.display());
+    println!("Datos  : {}", cfg.data_dir.display());
     for p in cfg.game_dir.iter().chain([&cfg.cache_dir, &cfg.data_dir]) {
         if let Err(e) = larp_core::ensure_outside_repo(p) {
-            println!("POLICY VIOLATION: {e}");
+            println!("RUTA NO PERMITIDA: {e}");
         }
     }
     Ok(())
@@ -622,6 +657,23 @@ mod tests {
         assert!(matches!(cli.command, Command::Translate {
             digests: None, profile: None, list: true, pipelines: true, ..
         }));
+    }
+
+    #[test]
+    fn the_help_is_in_spanish_and_the_commands_still_parse() {
+        let help = |args: &[&str]| Cli::read([&["orion"], args].concat()).err().expect("help").to_string();
+        for args in [&["--help"][..], &["help"], &["run", "--help"], &["help", "run"], &["prepare-shaders", "-h"], &["config", "--help"], &["nvprofile", "--help"]] {
+            let text = help(args);
+            assert!(text.contains("Uso: orion") && text.contains("Opciones:"), "{args:?} {text}");
+            for english in ["Usage", "Commands:", "Options:", "Arguments:", "Print ", "[default", "[possible", "OPTIONS", "COMMAND"] {
+                assert!(!text.contains(english), "{args:?} {english}: {text}");
+            }
+        }
+        // The launcher looks for clap's own sentence.
+        assert!(help(&["config", "--console"]).contains("unexpected argument '--console'"));
+        let cli = Cli::read(["orion", "run", "game.exe", "--execute", "--console", "series-s", "--", "-again"]).unwrap();
+        assert!(cli.command.starts_title());
+        assert!(matches!(Cli::read(["orion", "nv-profile"]).unwrap().command, Command::Nvprofile));
     }
 
     #[test]

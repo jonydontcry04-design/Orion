@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Traced ambient occlusion.** Off by default and experimental: `LARP_STANDALONE_RTAO=1` has rays decide how much of the game's indirect light reaches corners and contacts, on any card with DXR 1.1 and shader model 6.6. `LARP_RTAO_HALF_RES=1` traces one pixel in four. Adapted from larp-more-better v0.9.1 (GPL-3.0-or-later), with an edge-aware filter of ORION's own. Requires **0 shader rebuilds**.
+- **Traced light.** Off by default and experimental: `LARP_STANDALONE_RTAO=1` has rays decide how much of the game's indirect light reaches corners and contacts, on any card with DXR 1.1 and shader model 6.6. `LARP_RTAO_HALF_RES=1` traces one pixel in four. `LARP_PT_LITE=1` traces contact shading instead, and with `LARP_PT_ENABLE_SUN=1` the shadows of the sun too. None of them bounces light: this is not path tracing. Adapted from larp-more-better v0.9.1 (GPL-3.0-or-later), with an edge-aware filter of ORION's own. Requires **0 shader rebuilds**.
 
 ## 1.0.0 - First ORION release
 

@@ -11,7 +11,7 @@
 //! after a frame in which ours was written; where the scene is about to be lit, ours is written.
 //! A frame that was told to read ours and cannot be traced gets the title's own light in it.
 
-use larp_hle::tracedlight::{self, Light, Mode, Refusal, Scene, Surfaces};
+use larp_hle::tracedlight::{self, Lane, Light, Mode, Refusal, Scene, Surfaces};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{AcqRel, Acquire, Relaxed, Release}};
 
@@ -24,6 +24,12 @@ const LIGHT_ON: [usize; 2] = [0x876_A0D8, 0x876_A180];
 const LIGHT_TURN: usize = 0x876_A128;
 const LIGHT_VIEWS: usize = 0x876_A210;
 const LIGHT_TARGETS: usize = 0x876_A1F0;
+/// The mask of the sun's shadows, and what the scene's lighting reads it as.
+const SUN_TARGET: usize = 0x84D_CC30;
+const SUN_KEY: usize = 0x8FC_F874;
+/// The strongest light in the sky: where it is, how strong, its colour; and where the sun is.
+const SKY_LIGHT: [usize; 3] = [0x861_7F90, 0x861_7FA0, 0x861_7FB0];
+const SUN: usize = 0x861_7E50;
 /// How many resources have a state the title tracks.
 const TRACKED: usize = 0xA94_3AB8;
 const VIEWPORTS: usize = 0xA94_BBB0;
@@ -36,6 +42,9 @@ const FAR_SELECTOR: usize = 0x852_7E02;
 /// Functions of the title.
 const LIGHTING: usize = 0x35D_B660;
 const LIGHT_VIEW: usize = 0x55B_EEA0;
+const BIND_SUN: usize = 0x1D_9830;
+const BIND_TEXTURE: usize = 0x4E2_F6F0;
+const SUN_OF_FRAME: usize = 0x329_3020;
 const MAKE_TARGETS: usize = 0x570_6610;
 const FREE_TARGETS: usize = 0x355_CBE0;
 const TELL_JITTER: usize = 0x6E_3250;
@@ -74,6 +83,8 @@ fn sites() -> Vec<Site> {
         site(CALL, 0x15B_6596, LIGHTING, lighting as *const () as usize),
         site(CALL, 0x20_667B, LIGHT_VIEW, light_view as *const () as usize),
         site(CALL, 0x35D_B817, LIGHT_VIEW, light_view_again as *const () as usize),
+        site(CALL, 0x1D_9615, BIND_SUN, bind_sun as *const () as usize),
+        site(CALL, 0x35D_BF42, SUN_OF_FRAME, sun_again as *const () as usize),
         site(JUMP, 0x356_3140, MAKE_TARGETS, make_targets as *const () as usize),
         site(CALL, 0x56F_EF0C, MAKE_TARGETS, make_targets as *const () as usize),
         site(CALL, 0x355_CB6E, FREE_TARGETS, free_targets as *const () as usize),
@@ -235,11 +246,11 @@ impl Gate {
     }
 }
 
-/// The lights of a frame: the title's indirect light.
-const LIGHTS: usize = 1;
-const INDIRECT: usize = 0;
-/// The title's numbers for the formats of our targets: half floats in four channels.
-const FORMATS: [u8; LIGHTS] = [10];
+/// The lights of a frame, by [`Lane`].
+const LANES: [Lane; 2] = [Lane::Indirect, Lane::Sun];
+const LIGHTS: usize = LANES.len();
+/// The title's numbers for the formats of our targets: half floats in four channels, and a byte.
+const FORMATS: [u8; LIGHTS] = [10, 61];
 
 static TARGETS: [AtomicUsize; LIGHTS] = [const { AtomicUsize::new(0) }; LIGHTS];
 static GATES: [Gate; LIGHTS] = [const { Gate::new() }; LIGHTS];
@@ -290,11 +301,13 @@ unsafe fn target(i: usize) -> Option<usize> {
     unsafe { shown(target) }.map(|_| target)
 }
 
-/// The view of the title's own light `i` that the frame reads.
-unsafe fn stock(i: usize) -> Result<usize, Refusal> {
-    debug_assert_eq!(i, INDIRECT);
+/// The view of the title's own light that the frame reads.
+unsafe fn stock(lane: Lane) -> Result<usize, Refusal> {
     // SAFETY: the title's globals.
     unsafe {
+        if lane == Lane::Sun {
+            return shown(global(SUN_TARGET)).ok_or(Refusal::Surface);
+        }
         if LIGHT_ON.iter().any(|&rva| read::<u8>(base() + rva) != 1) {
             return Err(Refusal::LightOff);
         }
@@ -311,25 +324,43 @@ unsafe fn stock(i: usize) -> Result<usize, Refusal> {
     }
 }
 
-/// The view of light `i` to give the title in place of its own. `first`: where a frame asks for
-/// it the first time.
-unsafe fn ours(i: usize, first: bool) -> Option<usize> {
-    if !wanted()[i] {
-        return None;
-    }
+/// Our target to give the title in place of its own light. `first`: where a frame asks for it the
+/// first time.
+unsafe fn ours(lane: Lane, first: bool) -> Option<usize> {
+    let i = lane as usize;
     let told = frame_of(viewport()?)?;
     // SAFETY: as these functions'.
     unsafe {
         let target = target(i)?;
         let gate = &GATES[i];
-        let ours = if first { stock(i).is_ok() && gate.tell(told.frame) } else { gate.told(told.frame) };
-        if ours { shown(target) } else { None }
+        let ours = if first { wanted()[i] && stock(lane).is_ok() && gate.tell(told.frame) } else { gate.told(told.frame) };
+        ours.then_some(target)
     }
 }
 
-/// The lights the running mode traces.
+/// The lights to trace: no sun is where it is down, too weak to throw a shadow or not the
+/// strongest light of the sky. The title's mask holds the moon's shadows then.
 fn wanted() -> [bool; LIGHTS] {
-    [tracedlight::running() != Mode::Off]
+    let mode = tracedlight::running();
+    LANES.map(|lane| mode.traces(lane) && (lane == Lane::Indirect || to_sun().is_some()))
+}
+
+/// Towards the sun, one long, if its light is the one that throws shadows.
+fn to_sun() -> Option<[f32; 3]> {
+    // SAFETY: four floats of the title's image each.
+    let vector = |rva: usize| unsafe { read::<[f32; 4]>(base() + rva) };
+    let [direction, strength, tint] = SKY_LIGHT.map(vector);
+    sun_of(direction, vector(SUN), strength[0], tint)
+}
+
+fn sun_of(direction: [f32; 4], sun: [f32; 4], strength: f32, tint: [f32; 4]) -> Option<[f32; 3]> {
+    const DARKEST: f32 = 1e-4;
+    let [direction, sun, tint] = [direction, sun, tint].map(|[x, y, z, _]| [x, y, z]);
+    let dot = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>();
+    let one_long = direction.iter().all(|v| v.is_finite()) && (0.98..1.02).contains(&dot(direction, direction));
+    let is_sun = dot(direction, sun) > 0.9999 * (dot(direction, direction) * dot(sun, sun)).sqrt();
+    let shines = tint.iter().any(|v| v * strength > DARKEST);
+    (one_long && is_sun && direction[2] > 0.0 && shines).then_some(direction)
 }
 
 unsafe fn title_light_view() -> usize {
@@ -345,7 +376,7 @@ unsafe extern "system" fn light_view() -> usize {
     // SAFETY: called where the title asks for its own.
     unsafe {
         let title = title_light_view();
-        ours(INDIRECT, true).unwrap_or(title)
+        ours(Lane::Indirect, true).and_then(|target| shown(target)).unwrap_or(title)
     }
 }
 
@@ -354,7 +385,30 @@ unsafe extern "system" fn light_view_again() -> usize {
     // SAFETY: as above.
     unsafe {
         let title = title_light_view();
-        ours(INDIRECT, false).unwrap_or(title)
+        ours(Lane::Indirect, false).and_then(|target| shown(target)).unwrap_or(title)
+    }
+}
+
+/// In place of the title giving the scene's lighting the mask of the sun's shadows.
+unsafe extern "system" fn bind_sun() {
+    // SAFETY: called where the title binds its own; the call is the title's for any texture.
+    unsafe {
+        if let Some(target) = ours(Lane::Sun, true) {
+            let bind: unsafe extern "system" fn(u32, usize) = std::mem::transmute(base() + BIND_TEXTURE);
+            bind(u32::from(read::<u16>(base() + SUN_KEY)), backing(target));
+            return;
+        }
+        let original: unsafe extern "system" fn() = std::mem::transmute(base() + BIND_SUN);
+        original();
+    }
+}
+
+/// The target of that mask where the title asks for its state.
+unsafe extern "system" fn sun_again() -> usize {
+    // SAFETY: as above.
+    unsafe {
+        let original: unsafe extern "system" fn() -> usize = std::mem::transmute(base() + SUN_OF_FRAME);
+        ours(Lane::Sun, false).unwrap_or_else(|| original())
     }
 }
 
@@ -407,13 +461,13 @@ unsafe fn scene() -> Option<Scene> {
     }
 }
 
-/// The calling thread's list and what light `i` is made from, all asked to be readable on it.
-unsafe fn surfaces(i: usize) -> Result<(usize, Surfaces), Refusal> {
+/// The calling thread's list and what a light is made from, all asked to be readable on it.
+unsafe fn surfaces(lane: Lane) -> Result<(usize, Surfaces), Refusal> {
     let context = context().ok_or(Refusal::NoContext)?;
     // SAFETY: the title's globals and live views.
     unsafe {
-        let ours = shown(TARGETS[i].load(Acquire)).ok_or(Refusal::NoTarget)?;
-        let light = stock(i)?;
+        let ours = shown(TARGETS[lane as usize].load(Acquire)).ok_or(Refusal::NoTarget)?;
+        let light = stock(lane)?;
         let depth = global(DEPTH);
         let size = extent(depth).ok_or(Refusal::Surface)?;
         let depth = shown(depth).ok_or(Refusal::Surface)?;
@@ -427,20 +481,21 @@ unsafe fn surfaces(i: usize) -> Result<(usize, Surfaces), Refusal> {
         }
         views.iter().for_each(|&view| readable(context, view));
         let ids = views.map(|view| resource(view));
-        let surfaces = Surfaces { size, ids, light: read(light + 0x18), target: read(ours + 0x18) };
+        let surfaces = Surfaces { lane, size, ids, light: read(light + 0x18), target: read(ours + 0x18) };
         Ok((open_list(context), surfaces))
     }
 }
 
-unsafe fn trace(i: usize, viewport: usize, told: Told, scene: Option<Scene>) -> Result<(), Refusal> {
+unsafe fn trace(lane: Lane, viewport: usize, told: Told, scene: Option<Scene>) -> Result<(), Refusal> {
     let scene = scene.ok_or(Refusal::NoScene)?;
     // SAFETY: a viewport record of the title's; the rest as `surfaces`.
     unsafe {
-        let (list, surfaces) = surfaces(i)?;
+        let (list, surfaces) = surfaces(lane)?;
         let record = base() + VIEWPORTS + VIEWPORT_BYTES * viewport;
         let [near, far, fov_degrees, aspect] = read::<[f32; 4]>(record + 0x6D0);
         let camera = larp_hle::dlssfg::Camera { matrix: read(record + 0xC0), near, far, fov_degrees, aspect };
-        tracedlight::trace(list, &Light { surfaces, scene, camera, jitter: told.jitter, frame: told.frame })
+        let to_sun = to_sun();
+        tracedlight::trace(list, &Light { surfaces, scene, camera, jitter: told.jitter, to_sun, frame: told.frame })
     }
 }
 
@@ -489,11 +544,15 @@ unsafe extern "system" fn lighting() {
             || unsafe { scene() },
             |i, scene| match (at, told) {
                 // SAFETY: as above.
-                (Some(at), Some(told)) => counted(unsafe { trace(i, at, told, scene) }),
+                (Some(at), Some(told)) => counted(unsafe { trace(LANES[i], at, told, scene) }),
                 _ => false,
             },
             // SAFETY: as above.
-            |i| counted(unsafe { surfaces(i).and_then(|(list, surfaces)| tracedlight::keep_stock(list, &surfaces)) }),
+            |i| {
+                counted(unsafe {
+                    surfaces(LANES[i]).and_then(|(list, surfaces)| tracedlight::keep_stock(list, &surfaces))
+                })
+            },
         );
     }
     // SAFETY: the title's own function, which takes nothing.
@@ -515,12 +574,12 @@ unsafe extern "system" fn make_targets(argument: usize) {
 
 unsafe fn make_ours() {
     GATES.iter().for_each(Gate::clear);
-    let wanted = wanted();
+    let mode = tracedlight::running();
     // SAFETY: the title's functions, called as it calls them, on the thread that makes targets.
     unsafe {
         let size = extent(global(NORMAL));
         for (i, format) in FORMATS.into_iter().enumerate() {
-            let Some([width, height]) = size.filter(|_| wanted[i]) else {
+            let Some([width, height]) = size.filter(|_| mode.traces(LANES[i])) else {
                 free_ours(i);
                 continue;
             };
@@ -585,7 +644,7 @@ pub(crate) unsafe fn install(hash: &str, image: usize) {
         return;
     }
     // SAFETY: as this function's contract.
-    match unsafe { place(hash, image) } {
+    match unsafe { place(hash, image, mode) } {
         Ok(()) => {
             tracedlight::installed(mode);
             tracing::info!(mode = mode.name(), "traced light: installed");
@@ -596,11 +655,11 @@ pub(crate) unsafe fn install(hash: &str, image: usize) {
 
 /// # Safety
 /// As [`install`].
-unsafe fn place(hash: &str, image: usize) -> Result<(), &'static str> {
+unsafe fn place(hash: &str, image: usize, mode: Mode) -> Result<(), &'static str> {
     if hash != crate::run::gi_ultra::BUILD {
         return Err(OTHER_TITLE);
     }
-    tracedlight::supported()?;
+    tracedlight::supported(mode)?;
     let sites = sites();
     // SAFETY: the known image: every site lies in its code.
     if sites.iter().any(|site| unsafe { read::<[u8; 5]>(image + site.at) } != site.bytes()) {
@@ -734,6 +793,36 @@ mod tests {
         assert_eq!(radius(), Some(300.0));
         scene[0x394..0x398].copy_from_slice(&f32::NAN.to_le_bytes());
         assert_eq!(radius(), Some(250.0));
+    }
+
+    #[test]
+    fn only_the_sun_when_it_shines_is_traced() {
+        let sun = [0.4277, -0.3309, 0.8412, 0.0];
+        let white = [1.0; 4];
+        let day = Some([0.4277, -0.3309, 0.8412]);
+        assert_eq!(sun_of(sun, sun, 96660.14, white), day);
+        for scale in [0.5, 0.993, 1.007, 20000.0] {
+            let scaled = sun.map(|v| v * scale);
+            assert_eq!(sun_of(sun, scaled, 96660.14, white), day, "{scale}");
+            assert_eq!(sun_of([0.0, 0.6, 0.8, 0.0], scaled, 0.3, white), None, "the moon, {scale}");
+        }
+        let down = [0.4277, -0.3309, -0.8412, 0.0];
+        assert_eq!(sun_of(down, down, 96660.14, white), None);
+        for dark in [0.0, 1e-5, -1.0, f32::NAN] {
+            assert_eq!(sun_of(sun, sun, dark, white), None, "{dark}");
+        }
+        for unusable in [[0.0; 4], [f32::NAN; 4], [f32::INFINITY; 4]] {
+            assert_eq!(sun_of(unusable, sun, 1.0, white), None, "{unusable:?}");
+            assert_eq!(sun_of(sun, unusable, 1.0, white), None, "{unusable:?}");
+        }
+    }
+
+    #[test]
+    fn a_light_that_is_not_wanted_leaves_the_other_alone() {
+        let gates = [const { Gate::new() }; LIGHTS];
+        let work = lit(&gates, Some(1), [true, false], true);
+        assert_eq!(work, Work { scenes: 1, traced: vec![0], kept: vec![] });
+        assert!(gates[0].tell(2) && !gates[1].tell(2));
     }
 
     #[test]

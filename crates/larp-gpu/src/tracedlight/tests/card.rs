@@ -375,7 +375,7 @@ fn the_titles_light_is_copied_whole_without_a_ray() {
         shows(&normal, DXGI_FORMAT_R8G8B8A8_UNORM),
         shows(&light, format),
     ];
-    let made = bench.job(reads).copy_stock(&words).unwrap();
+    let made = bench.job(reads).copy_stock(Image::Light, &words).unwrap();
     let read = bench.read(&made, FLOAT, 8);
     assert_eq!(bench.work.made(), (1, 1), "one slot and one texture");
     bench.finish();
@@ -395,7 +395,7 @@ fn a_plain_wall_keeps_the_titles_light_to_the_last_bit() {
     let far = bench.scene(&[EMPTY], 0xDA);
     let params = Params::default();
     let words = frame(lens(SIZE), SIZE, &params).words();
-    let whole = bench.job(reads(&wall)).occlusion(Shader::Occlusion, [near, far], &words, true).unwrap();
+    let whole = bench.job(reads(&wall)).full(Shader::Occlusion, [near, far], &words, true).unwrap();
     let whole = bench.read(&whole, FLOAT, 8);
     let (images, _) = bench.work.history.advance(1, 1);
     let words = frame(lens(SIZE), SIZE, &params.at_half()).words();
@@ -424,7 +424,7 @@ fn a_corner_darkens_as_much_as_it_should_and_the_filter_calms_it() {
         let words = Frame { index, ..frame(lens(SIZE), SIZE, &params) }.words();
         let mut readings = Vec::new();
         for filtered in [false, true] {
-            let made = bench.job(reads(&wall)).occlusion(Shader::Occlusion, [near, far], &words, filtered).unwrap();
+            let made = bench.job(reads(&wall)).full(Shader::Occlusion, [near, far], &words, filtered).unwrap();
             readings.push(bench.read(&made, FLOAT, 8));
         }
         let (images, _) = bench.work.history.advance(1, 1);
@@ -464,7 +464,7 @@ fn occlusion_does_not_reach_over_an_edge() {
     let far = bench.scene(&[EMPTY], 0xDA);
     let params = Params::default();
     let words = frame(lens(SIZE), SIZE, &params).words();
-    let whole = bench.job(reads(&surfaces)).occlusion(Shader::Occlusion, [near, far], &words, true).unwrap();
+    let whole = bench.job(reads(&surfaces)).full(Shader::Occlusion, [near, far], &words, true).unwrap();
     let whole = bench.read(&whole, FLOAT, 8);
     let (images, _) = bench.work.history.advance(1, 1);
     let words = frame(lens(SIZE), SIZE, &params.at_half()).words();
@@ -475,5 +475,77 @@ fn occlusion_does_not_reach_over_an_edge() {
         assert!(read.down(32).iter().all(|v| (v - 1.0).abs() < 1e-3), "{name}: over the edge");
         assert!((read.halves(48, 32)[0] - 1.0).abs() < 1e-3, "{name}: the lone pixel");
         assert!(mean(&read.down(20)) < 0.9, "{name}: the near side is dark, {}", mean(&read.down(20)));
+    }
+}
+
+#[test]
+#[ignore = "requires a ray tracing tier 1.1 device"]
+fn contact_shading_darkens_a_corner_alone_and_never_all_the_way() {
+    let mut bench = Bench::new();
+    let light = [0.6, 0.4, 0.25, 0.75];
+    let wall = wall(&mut bench, light);
+    let near = bench.scene(&standing_out(at_wall(32)), 0x58);
+    let far = bench.scene(&[EMPTY], 0x58);
+    let params = Params::default();
+    let words = Frame { rays: Rays::Contact, ..frame(lens(SIZE), SIZE, &params) }.words();
+    let made = bench.job(reads(&wall)).full(Shader::Contact, [near, far], &words, true).unwrap();
+    let read = bench.read(&made, FLOAT, 8);
+    bench.finish();
+    let corner = read.down(33);
+    assert!(mean(&corner) < 0.95 * 0.6 && corner.iter().all(|&v| v > 0.59 * 0.6), "{}", mean(&corner));
+    for y in 0..SIDE {
+        assert_eq!(read.at(60, y), halves(light), "far from it, row {y}");
+    }
+}
+
+/// Towards us, so that what stands before the wall shades it.
+const SUN: [f32; 3] = [0.0, -1.0, 0.0];
+
+#[test]
+#[ignore = "requires a ray tracing tier 1.1 device"]
+fn the_suns_shadows_come_from_both_structures_and_the_sky_keeps_the_titles() {
+    let mut bench = Bench::new();
+    let sky = |y: usize| y < 8;
+    let stock = |x: usize, y: usize| 40 + ((x + y * SIDE) * 7 % 200) as u8;
+    let mask = DXGI_FORMAT_R8_UNORM;
+    let depth = bench.picture(DXGI_FORMAT_R32_FLOAT, |_, y| {
+        (if sky(y) { 0.0 } else { depth_at(WALL) }).to_le_bytes().to_vec()
+    });
+    let normal = bench.picture(DXGI_FORMAT_R8G8B8A8_UNORM, |_, _| TOWARDS_US.to_vec());
+    let stocks = bench.picture(mask, |x, y| vec![stock(x, y)]);
+    let reads = [shows(&depth, DXGI_FORMAT_R32_FLOAT), shows(&normal, DXGI_FORMAT_R8G8B8A8_UNORM), shows(&stocks, mask)];
+    // On the left one before the wall; far behind the camera one over the upper half.
+    let near = bench.scene(&[sheet(9.0, at_wall(24), -600.0)], 0xA0);
+    let far = bench.scene(&[[[-900.0, -200.0, 0.0], [900.0, -200.0, 0.0], [0.0, -200.0, 900.0]]], 0xA0);
+    let params = Params::default();
+    // The far structure begins where the near one ends, short of what stands in it.
+    let near_ends = NearSphere::of_live(150.0);
+    let words = Frame { rays: Rays::Sun(SUN), near: near_ends, ..frame(lens(SIZE), SIZE, &params) }.words();
+    let made = [false, true].map(|filtered| {
+        let made = bench.job(reads).full(Shader::Sun, [near, far], &words, filtered).unwrap();
+        bench.read(&made, mask, 1)
+    });
+    let split = Params { split_x: 0.25, ..params };
+    let words = Frame { rays: Rays::Sun(SUN), ..frame(lens(SIZE), SIZE, &split) }.words();
+    let halved = bench.job(reads).full(Shader::Sun, [near, far], &words, true).unwrap();
+    let halved = bench.read(&halved, mask, 1);
+    let kept = bench.job(reads).copy_stock(Image::Sun, &words).unwrap();
+    let kept = bench.read(&kept, mask, 1);
+    bench.finish();
+    for (x, y) in (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y))) {
+        assert_eq!(kept.at(x, y), [stock(x, y)], "copied ({x}, {y})");
+        for (filtered, read) in made.iter().enumerate() {
+            let found = read.at(x, y)[0];
+            match (x, y) {
+                _ if sky(y) => assert_eq!(found, stock(x, y), "sky ({x}, {y})"),
+                (..22, _) => assert_eq!(found, 0, "behind the near one ({x}, {y}) {filtered}"),
+                (28.., ..24) => assert_eq!(found, 0, "behind the far one ({x}, {y}) {filtered}"),
+                (28.., 40..) => assert_eq!(found, 255, "in the sun ({x}, {y}) {filtered}"),
+                _ => {}
+            }
+        }
+        if x < 16 {
+            assert_eq!(halved.at(x, y), [stock(x, y)], "left of the divider ({x}, {y})");
+        }
     }
 }

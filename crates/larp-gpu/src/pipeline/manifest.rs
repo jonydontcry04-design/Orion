@@ -483,6 +483,10 @@ const RUNTIME_ONLY: &[&str] = &[
     // title is made another way for them.
     "LARP_STANDALONE_RTAO",
     "LARP_RTAO_HALF_RES",
+    "LARP_PT_LITE",
+    "LARP_PT_ENABLE_SUN",
+    "LARP_PT_SUN_SPP",
+    "LARP_PT_SUN_RADIUS_DEG",
     "LARP_PT_GI_SPP",
     "LARP_PT_GI_RADIUS",
     "LARP_PT_GI_STRENGTH",
@@ -1876,6 +1880,10 @@ mod tests {
         for key in [
             "LARP_STANDALONE_RTAO",
             "LARP_RTAO_HALF_RES",
+            "LARP_PT_LITE",
+            "LARP_PT_ENABLE_SUN",
+            "LARP_PT_SUN_SPP",
+            "LARP_PT_SUN_RADIUS_DEG",
             "LARP_PT_GI_SPP",
             "LARP_PT_GI_RADIUS",
             "LARP_PT_GI_STRENGTH",

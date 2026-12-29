@@ -13,10 +13,21 @@ use std::sync::Arc;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 
+/// Which of the title's lights a pass stands in for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum Lane {
+    /// The indirect light the scene is lit with.
+    Indirect = 0,
+    /// The mask of the sun's shadows, the square root of how much of it is seen.
+    Sun = 1,
+}
+
 /// The scene's depth, its normals, the title's light and the target of ours, as the title made
 /// each, with the shader views of the last two.
 #[derive(Clone, Copy, Debug)]
 pub struct Surfaces {
+    pub lane: Lane,
     pub size: [u32; 2],
     pub ids: [usize; 4],
     pub light: u64,
@@ -79,9 +90,15 @@ fn family(format: DXGI_FORMAT, typeless: DXGI_FORMAT) -> bool {
 }
 
 /// The formats the title's light may be read in; the target is as our textures are.
-fn formats(stock: DXGI_FORMAT, target: DXGI_FORMAT) -> Result<(), Refusal> {
-    let readable = matches!(stock, DXGI_FORMAT_R9G9B9E5_SHAREDEXP | DXGI_FORMAT_R16G16B16A16_FLOAT);
-    if readable && target == DXGI_FORMAT_R16G16B16A16_FLOAT { Ok(()) } else { Err(Refusal::Format) }
+fn formats(lane: Lane, stock: DXGI_FORMAT, target: DXGI_FORMAT) -> Result<(), Refusal> {
+    let (readable, ours) = match lane {
+        Lane::Indirect => (
+            matches!(stock, DXGI_FORMAT_R9G9B9E5_SHAREDEXP | DXGI_FORMAT_R16G16B16A16_FLOAT),
+            DXGI_FORMAT_R16G16B16A16_FLOAT,
+        ),
+        Lane::Sun => (stock == DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM),
+    };
+    if readable && target == ours { Ok(()) } else { Err(Refusal::Format) }
 }
 
 struct Checked {
@@ -92,7 +109,7 @@ struct Checked {
 fn check(asked: &Surfaces) -> Result<Checked, Refusal> {
     let stock = typed(asked.light, asked.ids[2]).ok_or(Refusal::Format)?;
     let target = typed(asked.target, asked.ids[3]).ok_or(Refusal::Format)?;
-    formats(stock, target)?;
+    formats(asked.lane, stock, target)?;
     let [d, n, l, t] = asked.ids.map(Surface::of);
     let surfaces = [d?, n?, l?, t?];
     // SAFETY: plain queries of live resources.
@@ -241,9 +258,12 @@ mod tests {
     #[test]
     fn the_light_is_read_as_the_title_reads_it_and_written_as_ours() {
         let (shared, float) = (DXGI_FORMAT_R9G9B9E5_SHAREDEXP, DXGI_FORMAT_R16G16B16A16_FLOAT);
-        assert_eq!([shared, float].map(|stock| formats(stock, float)), [Ok(()); 2]);
-        assert_eq!(formats(shared, shared), Err(Refusal::Format));
-        assert_eq!(formats(DXGI_FORMAT_R8_UNORM, float), Err(Refusal::Format));
+        assert_eq!([shared, float].map(|stock| formats(Lane::Indirect, stock, float)), [Ok(()); 2]);
+        assert_eq!(formats(Lane::Indirect, shared, shared), Err(Refusal::Format));
+        let mask = DXGI_FORMAT_R8_UNORM;
+        assert_eq!(formats(Lane::Sun, mask, mask), Ok(()));
+        assert_eq!(formats(Lane::Indirect, mask, float), Err(Refusal::Format));
+        assert_eq!(formats(Lane::Sun, float, float), Err(Refusal::Format));
         assert!(family(float, DXGI_FORMAT_R16G16B16A16_TYPELESS) && !family(float, DXGI_FORMAT_R8_TYPELESS));
     }
 }

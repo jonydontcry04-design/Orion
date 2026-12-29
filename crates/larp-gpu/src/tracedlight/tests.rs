@@ -4,7 +4,7 @@
 use super::camera::*;
 use super::config::Params;
 use super::gpu::{self, Image};
-use super::{Mode, Refusal};
+use super::{Lane, Mode, Refusal};
 
 mod card;
 
@@ -49,6 +49,16 @@ fn nothing_is_traced_unless_a_plain_yes_asks_for_it() {
         assert_eq!(at(&[("LARP_STANDALONE_RTAO", yes)]), Mode::Occlusion);
     }
     assert_eq!(at(&[("LARP_STANDALONE_RTAO", "1"), ("LARP_RTAO_HALF_RES", "1")]), Mode::OcclusionHalf);
+    assert_eq!(at(&[("LARP_PT_ENABLE_SUN", "1")]), Mode::Off);
+    assert_eq!(at(&[("LARP_PT_LITE", "1"), ("LARP_STANDALONE_RTAO", "1")]), Mode::Contact);
+    assert_eq!(at(&[("LARP_PT_LITE", "1"), ("LARP_PT_ENABLE_SUN", "1")]), Mode::ContactAndSun);
+}
+
+#[test]
+fn only_one_mode_touches_the_suns_shadows() {
+    let sun: Vec<_> = Mode::ALL.into_iter().filter(|mode| mode.traces(Lane::Sun)).collect();
+    assert_eq!(sun, [Mode::ContactAndSun]);
+    assert!(Mode::ALL.into_iter().all(|mode| mode.traces(Lane::Indirect) == (mode != Mode::Off)));
 }
 
 #[test]
@@ -67,6 +77,8 @@ fn every_mode_and_refusal_has_its_number_and_a_name_that_promises_no_path_tracin
 #[test]
 fn settings_are_kept_in_range_and_unreadable_ones_ignored() {
     let read = env(&[
+        ("LARP_PT_SUN_SPP", "0"),
+        ("LARP_PT_SUN_RADIUS_DEG", "9"),
         ("LARP_PT_GI_SPP", "99"),
         ("LARP_PT_GI_RADIUS", " 0.01 "),
         ("LARP_PT_GI_STRENGTH", "NaN"),
@@ -75,8 +87,16 @@ fn settings_are_kept_in_range_and_unreadable_ones_ignored() {
         ("LARP_PT_SPLIT_X", "0.5"),
         ("LARP_PT_FILTER", "0"),
     ]);
-    let expected =
-        Params { gi_spp: 8, gi_radius: 0.25, contact_mask: 0x5A, split_x: 0.5, filter: false, ..Params::default() };
+    let expected = Params {
+        sun_spp: 1,
+        sun_radius_deg: 3.0,
+        gi_spp: 8,
+        gi_radius: 0.25,
+        contact_mask: 0x5A,
+        split_x: 0.5,
+        filter: false,
+        ..Params::default()
+    };
     assert_eq!(Params::default().with_env(read), expected);
     for mask in ["0", "0x100", "0x", "-1"] {
         assert_eq!(Params::default().with_env(env(&[("LARP_PT_CONTACT_MASK", mask)])), Params::default());
@@ -103,7 +123,7 @@ impl Shader {
 }
 
 fn frame(lens: Lens, size: [u32; 2], params: &Params) -> Frame<'_> {
-    Frame { lens, size, index: 77, params, near: NearSphere::of_live(300.0), history: 0 }
+    Frame { rays: Rays::Occlusion, lens, size, index: 77, params, near: NearSphere::of_live(300.0), history: 0 }
 }
 
 #[test]
@@ -168,6 +188,29 @@ fn the_words_carry_the_frame_at_the_shaders_offsets() {
     assert_eq!(&words[50..54], &[768, 512, 1, 1]);
     // Of passes that are not here.
     assert!([16..20, 28..35, 36..44, 54..56].into_iter().all(|at| words[at].iter().all(|&w| w == 0)));
+}
+
+#[test]
+fn the_suns_words_name_nothing_of_the_titles_that_is_not_there() {
+    let params = Params { sun_spp: 4, ..Params::default() };
+    let of = |rays| Frame { rays, ..frame(lens(RENDER), RENDER, &params) }.words();
+    let words = of(Rays::Sun([0.0, -1.0, 0.0]));
+    let expected = [0.0, -1.0, 0.0, cone_height(0.27)].map(f32::to_bits);
+    assert_eq!(words[16..20], expected);
+    assert_eq!(&words[20..25], &[1536, 1024, 77, 1 | 2, 4], "both structures");
+    assert_eq!(words[44..46], [260.0f32, 300.0].map(f32::to_bits));
+    assert!([28..35, 36..44, 46..56].into_iter().all(|at| words[at].iter().all(|&w| w == 0)));
+    let contact = of(Rays::Contact);
+    assert_eq!(&contact[16..25], &[0, 0, 0, 0, 1536, 1024, 77, 1, 2]);
+    assert_eq!(contact[44..], words[44..]);
+}
+
+#[test]
+fn the_cone_height_keeps_the_precision_of_a_small_sun() {
+    for degrees in [0.05f32, 0.27, 3.0] {
+        let exact = 1.0 - f64::from(degrees).to_radians().cos();
+        assert!((f64::from(cone_height(degrees)) / exact - 1.0).abs() < 1e-6, "{degrees}");
+    }
 }
 
 #[test]

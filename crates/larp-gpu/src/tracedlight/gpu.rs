@@ -33,13 +33,17 @@ pub(super) enum Shader {
     HalfTrace,
     HalfApply,
     Filter,
+    Contact,
+    Sun,
 }
 
-const SHADERS: [(&str, &[u8]); 4] = [
+const SHADERS: [(&str, &[u8]); 6] = [
     ("ambient occlusion", include_bytes!("shaders/pt_standalone_ao.dxil")),
     ("half-resolution ambient occlusion", include_bytes!("shaders/pt_ao_trace.dxil")),
     ("half-resolution ambient occlusion, applied", include_bytes!("shaders/pt_ao_apply.dxil")),
     ("filter", include_bytes!("shaders/filter.dxil")),
+    ("contact shading", include_bytes!("shaders/pt_contact_ao.dxil")),
+    ("sun shadows", include_bytes!("shaders/pt_sun_shadow.dxil")),
 ];
 
 pub(super) struct Pass {
@@ -87,6 +91,18 @@ pub(super) fn verdict(rays: Option<i32>, model: Option<i32>) -> Result<(), &'sta
     Ok(())
 }
 
+pub(super) const NO_HEAPS: &str = "the graphics card or its driver has no resource binding tier 3";
+
+/// The sun's shader names its textures by their place in the heap, though none is told here.
+pub(super) fn binds_sun(device: &ID3D12Device) -> Result<(), &'static str> {
+    let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS::default();
+    let (data, size) = ((&raw mut options).cast(), size_of_val(&options) as u32);
+    // SAFETY: the feature's own structure, of the size told.
+    let told = unsafe { device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, data, size) };
+    let tier = told.is_ok().then_some(options.ResourceBindingTier.0);
+    if tier.is_some_and(|tier| tier >= D3D12_RESOURCE_BINDING_TIER_3.0) { Ok(()) } else { Err(NO_HEAPS) }
+}
+
 /// Whether `device` runs these shaders, whoever made it.
 pub(super) fn supported(device: &ID3D12Device) -> Result<(), &'static str> {
     let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS5::default();
@@ -125,15 +141,19 @@ pub(super) enum Image {
     /// The half-resolution occlusion of this frame and the one before, in turns.
     HalfA,
     HalfB,
+    /// As [`Self::Traced`] and [`Self::Light`], of the sun's mask.
+    TracedSun,
+    Sun,
 }
 
-const IMAGES: usize = 4;
+const IMAGES: usize = 6;
 
 impl Image {
-    fn format(self) -> DXGI_FORMAT {
+    pub(super) fn format(self) -> DXGI_FORMAT {
         match self {
             Self::Traced | Self::Light => DXGI_FORMAT_R16G16B16A16_FLOAT,
             Self::HalfA | Self::HalfB => DXGI_FORMAT_R16G16_FLOAT,
+            Self::TracedSun | Self::Sun => DXGI_FORMAT_R8_UNORM,
         }
     }
 
@@ -360,6 +380,8 @@ pub(super) enum Kind {
     Stock = 0,
     /// The part of the title's light that was kept.
     Share = 1,
+    /// The part of the sun that is seen, of which the title's mask holds the square root.
+    Sun = 2,
 }
 
 /// One frame's work on `list`, over the title's depth, normals and light.
@@ -380,13 +402,13 @@ impl Job<'_> {
     }
 
     /// The title's light in our texture, for a title's texture no copy can fill.
-    pub(super) fn copy_stock(mut self, words: &[u32; WORDS]) -> Option<ID3D12Resource> {
+    pub(super) fn copy_stock(mut self, output: Image, words: &[u32; WORDS]) -> Option<ID3D12Resource> {
         let pass = pass(&self.host.device, Shader::Filter)?;
-        let light = self.work.image(self.host, Image::Light)?;
+        let light = self.work.image(self.host, output)?;
         let slot = self.begin(words)?;
         // Not read, but the descriptor has to be of something.
         let unread = self.reads[2];
-        self.filter(&slot, pass, unread, &light, Image::Light.format(), Kind::Stock, 0);
+        self.filter(&slot, pass, unread, &light, output.format(), Kind::Stock, 0);
         Some(light)
     }
 
@@ -410,9 +432,9 @@ impl Job<'_> {
         });
     }
 
-    /// Ambient occlusion at every pixel, over the title's indirect light. `scene`: the near
-    /// structure and the far one.
-    pub(super) fn occlusion(
+    /// Rays at every pixel over the title's light, or towards the sun over its shadow mask.
+    /// `scene`: the near structure and the far one.
+    pub(super) fn full(
         mut self,
         shader: Shader,
         scene: [u64; 2],
@@ -420,16 +442,29 @@ impl Job<'_> {
         filtered: bool,
     ) -> Option<ID3D12Resource> {
         let device = &self.host.device;
+        let (raw, smooth, kind, radius) = match shader {
+            Shader::Sun => (Image::TracedSun, Image::Sun, Kind::Sun, 1),
+            _ => (Image::Traced, Image::Light, Kind::Share, 2),
+        };
         let traced_by = pass(device, shader)?;
         let filter = if filtered { Some(pass(device, Shader::Filter)?) } else { None };
-        let traced = self.work.image(self.host, Image::Traced)?;
-        let light = if filtered { Some(self.work.image(self.host, Image::Light)?) } else { None };
+        let traced = self.work.image(self.host, raw)?;
+        let light = if filtered { Some(self.work.image(self.host, smooth)?) } else { None };
         let slot = self.begin(words)?;
-        let format = Image::Traced.format();
+        let format = raw.format();
         show(device, &slot, 0, &self.reads, Source { resource: &traced, format });
-        run(self.list, device, traced_by, &slot, (0, 4), 4, &traced, self.work.size, |cmd| self.scene(cmd, scene));
+        run(self.list, device, traced_by, &slot, (0, 4), 4, &traced, self.work.size, |cmd| {
+            self.scene(cmd, scene);
+            if shader == Shader::Sun {
+                for unread in 8..=13 {
+                    // SAFETY: a live buffer: the shader's own checks keep it from reading what
+                    // the title's hit records, constants and slots would be.
+                    unsafe { cmd.SetComputeRootShaderResourceView(unread, slot.constants()) };
+                }
+            }
+        });
         let (Some(filter), Some(light)) = (filter, light) else { return Some(traced) };
-        self.filter(&slot, filter, Source { resource: &traced, format }, &light, format, Kind::Share, 2);
+        self.filter(&slot, filter, Source { resource: &traced, format }, &light, format, kind, radius);
         Some(light)
     }
 

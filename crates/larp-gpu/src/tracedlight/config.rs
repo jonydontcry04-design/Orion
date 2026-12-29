@@ -2,7 +2,9 @@
 //! Adapted from larp-more-better v0.9.1 (`crates/larp-gpu/src/pt/config.rs`, GPL-3.0-or-later).
 
 /// The variables that tune the passes, and what each sets. None of them turns a pass on.
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 12] = [
+    "LARP_PT_SUN_SPP",
+    "LARP_PT_SUN_RADIUS_DEG",
     "LARP_PT_GI_SPP",
     "LARP_PT_GI_RADIUS",
     "LARP_PT_GI_STRENGTH",
@@ -39,6 +41,9 @@ fn ray_mask(text: &str) -> Option<u32> {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Params {
+    /// Rays towards the sun of each pixel, and the sun's radius as seen from the ground.
+    pub(super) sun_spp: u32,
+    pub(super) sun_radius_deg: f32,
     pub(super) gi_spp: u32,
     pub(super) gi_radius: f32,
     pub(super) gi_strength: f32,
@@ -59,6 +64,8 @@ pub(super) struct Params {
 impl Default for Params {
     fn default() -> Self {
         Self {
+            sun_spp: 2,
+            sun_radius_deg: 0.27,
             gi_spp: 2,
             gi_radius: 1.75,
             gi_strength: 0.42,
@@ -85,6 +92,8 @@ impl Params {
         };
         let count = |most: u32| value.parse::<u32>().ok().map(|v| v.clamp(1, most));
         match name {
+            "LARP_PT_SUN_SPP" => self.sun_spp = count(16)?,
+            "LARP_PT_SUN_RADIUS_DEG" => self.sun_radius_deg = number(0.05, 3.0)?,
             "LARP_PT_GI_SPP" => self.gi_spp = count(8)?,
             "LARP_PT_GI_RADIUS" => self.gi_radius = number(0.25, 12.0)?,
             "LARP_PT_GI_STRENGTH" => self.gi_strength = number(0.0, 1.0)?,

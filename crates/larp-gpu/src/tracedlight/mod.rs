@@ -1,5 +1,5 @@
 //! Lighting traced by the card in place of what the title estimates on the screen: off unless
-//! asked for. So far the ambient occlusion of the indirect light.
+//! asked for: how much of its indirect light reaches corners and contacts, and the sun's shadows.
 //!
 //! Adapted from larp-more-better v0.9.1 (`crates/larp-gpu/src/pt`, GPL-3.0-or-later). The title's
 //! hooks (`apps/larp`, `traced_light`) have the title sample a texture of ours in place of its own
@@ -18,9 +18,9 @@ mod surfaces;
 #[cfg(test)]
 mod tests;
 
-pub use surfaces::Surfaces;
+pub use surfaces::{Lane, Surfaces};
 
-use camera::{Frame, Lens, NearSphere};
+use camera::{Frame, Lens, NearSphere, Rays};
 use config::Params;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::{Acquire, Relaxed, Release}};
@@ -35,10 +35,15 @@ pub enum Mode {
     Occlusion = 1,
     /// The same at half the width and height, gathered over frames. Costs least.
     OcclusionHalf = 2,
+    /// Short rays from every pixel, out to 100 m: only what touches or nearly does darkens.
+    Contact = 3,
+    /// The same, and rays towards the sun in place of the title's shadow maps.
+    ContactAndSun = 4,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 3] = [Mode::Off, Mode::Occlusion, Mode::OcclusionHalf];
+    pub const ALL: [Mode; 5] =
+        [Mode::Off, Mode::Occlusion, Mode::OcclusionHalf, Mode::Contact, Mode::ContactAndSun];
 
     fn of(word: u8) -> Self {
         Self::ALL.into_iter().find(|mode| *mode as u8 == word).unwrap_or(Self::Off)
@@ -47,6 +52,9 @@ impl Mode {
     /// As the variables of this start ask for it.
     pub fn at_start(read: impl Fn(&str) -> Option<String>) -> Self {
         let on = |name: &str| config::opted_in(read(name).as_deref());
+        if on("LARP_PT_LITE") {
+            return if on("LARP_PT_ENABLE_SUN") { Self::ContactAndSun } else { Self::Contact };
+        }
         match (on("LARP_STANDALONE_RTAO"), on("LARP_RTAO_HALF_RES")) {
             (false, _) => Self::Off,
             (true, false) => Self::Occlusion,
@@ -60,6 +68,15 @@ impl Mode {
             Self::Off => "Off",
             Self::Occlusion => "Traced ambient occlusion",
             Self::OcclusionHalf => "Traced ambient occlusion, half resolution",
+            Self::Contact => "Traced contact shading",
+            Self::ContactAndSun => "Traced contact shading and sun shadows",
+        }
+    }
+
+    pub fn traces(self, lane: Lane) -> bool {
+        match lane {
+            Lane::Indirect => self != Self::Off,
+            Lane::Sun => self == Self::ContactAndSun,
         }
     }
 }
@@ -127,10 +144,14 @@ fn work() -> std::sync::MutexGuard<'static, Option<gpu::Work>> {
     WORK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Whether the card runs the passes, and if not, why.
-pub fn supported() -> Result<(), &'static str> {
+/// Whether the card runs `mode`, and if not, why.
+pub fn supported(mode: Mode) -> Result<(), &'static str> {
+    if mode == Mode::Off {
+        return Ok(());
+    }
     let host = crate::host::host().ok_or("there is no Direct3D 12 graphics card")?;
-    gpu::supported(&host.device)
+    gpu::supported(&host.device)?;
+    if mode.traces(Lane::Sun) { gpu::binds_sun(&host.device) } else { Ok(()) }
 }
 
 /// The title's hooks are in place, and `mode` was asked for at this start.
@@ -184,6 +205,8 @@ pub fn prepare(size: [u32; 2]) {
         Mode::Off => return,
         Mode::Occlusion => &[Shader::Occlusion, Shader::Filter],
         Mode::OcclusionHalf => &[Shader::HalfTrace, Shader::HalfApply, Shader::Filter],
+        Mode::Contact => &[Shader::Contact, Shader::Filter],
+        Mode::ContactAndSun => &[Shader::Contact, Shader::Sun, Shader::Filter],
     };
     let Some(host) = crate::host::host() else { return };
     for &shader in shaders {
@@ -219,6 +242,8 @@ pub struct Light {
     pub camera: crate::dlssfg::Camera,
     /// In pixels.
     pub jitter: [f32; 2],
+    /// Towards the sun, one long. Only its lane needs it.
+    pub to_sun: Option<[f32; 3]>,
     /// Counts the frames.
     pub frame: u64,
 }
@@ -235,9 +260,11 @@ pub fn refused(why: Refusal) {
 /// just asked for all four textures to be readable by shaders.
 pub unsafe fn trace(command: usize, light: &Light) -> Result<(), Refusal> {
     let mode = running();
-    if mode == Mode::Off {
+    let lane = light.surfaces.lane;
+    if !mode.traces(lane) {
         return Err(Refusal::LightOff);
     }
+    let sun = light.to_sun.filter(|_| lane == Lane::Sun);
     let size = light.surfaces.size;
     let host = crate::host::host().ok_or(Refusal::Dispatch)?;
     let lens = Lens::of_camera(&light.camera, size, light.jitter).ok_or(Refusal::NoView)?;
@@ -249,29 +276,29 @@ pub unsafe fn trace(command: usize, light: &Light) -> Result<(), Refusal> {
             let near = NearSphere::of_live(light.scene.near_radius);
             with_work(host, size, |work| {
                 let index = light.frame as u32;
-                let mut frame = Frame { lens, size, index, params: &params, near, history: 0 };
-                match mode {
-                    Mode::Off => None,
-                    Mode::Occlusion => {
-                        crate::cardzones::own(list, "layer: traced ambient occlusion");
-                        let words = frame.words();
-                        gpu::Job { list, host, work, reads }.occlusion(
-                            gpu::Shader::Occlusion,
-                            scene,
-                            &words,
-                            params.filter,
-                        )
+                let mut frame = Frame { rays: Rays::Occlusion, lens, size, index, params: &params, near, history: 0 };
+                let (zone, shader) = match (mode, lane) {
+                    (_, Lane::Sun) => {
+                        frame.rays = Rays::Sun(sun?);
+                        ("layer: traced sun shadows", gpu::Shader::Sun)
                     }
-                    Mode::OcclusionHalf => {
+                    (Mode::OcclusionHalf, _) => {
                         crate::cardzones::own(list, "layer: traced ambient occlusion, half resolution");
                         let params = params.at_half();
                         frame.params = &params;
                         let (images, history) = work.history.advance(epoch(), light.frame);
                         frame.history = history;
                         let words = frame.words();
-                        gpu::Job { list, host, work, reads }.half_occlusion(scene[0], images, &words)
+                        return gpu::Job { list, host, work, reads }.half_occlusion(scene[0], images, &words);
                     }
-                }
+                    (Mode::Contact | Mode::ContactAndSun, _) => {
+                        frame.rays = Rays::Contact;
+                        ("layer: traced contact shading", gpu::Shader::Contact)
+                    }
+                    _ => ("layer: traced ambient occlusion", gpu::Shader::Occlusion),
+                };
+                crate::cardzones::own(list, zone);
+                gpu::Job { list, host, work, reads }.full(shader, scene, &frame.words(), params.filter)
             })?
             .ok_or(Refusal::Dispatch)
         })
@@ -290,10 +317,14 @@ pub unsafe fn keep_stock(command: usize, surfaces: &Surfaces) -> Result<(), Refu
     let host = crate::host::host().ok_or(Refusal::Dispatch)?;
     let mut words = [0; camera::WORDS];
     words[20..22].copy_from_slice(&surfaces.size);
+    let output = match surfaces.lane {
+        Lane::Indirect => gpu::Image::Light,
+        Lane::Sun => gpu::Image::Sun,
+    };
     // SAFETY: as this function's contract.
     unsafe {
         surfaces::fill(command as crate::object::This, surfaces, true, |list, reads| {
-            with_work(host, surfaces.size, |work| gpu::Job { list, host, work, reads }.copy_stock(&words))?
+            with_work(host, surfaces.size, |work| gpu::Job { list, host, work, reads }.copy_stock(output, &words))?
                 .ok_or(Refusal::Dispatch)
         })
     }

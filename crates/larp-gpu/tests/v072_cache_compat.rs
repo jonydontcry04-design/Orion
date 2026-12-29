@@ -196,6 +196,9 @@ fn pipeline_keys() {
     // because HostPipeline::new intentionally routes only the two NVIDIA
     // sun-tile compute shaders to lean=true without altering fn build or any
     // other pipeline's root signature or blob key.
+    // `LARP_MESH_CONSERVATIVE_OFF` moved this one: off, `conservative::raster` gives the title's own
+    // state back and nothing is added to the name. Measured with it off: of an earlier build's cache
+    // 83469 were passed over with their blob on disk, 11650 were read, 93 had no entry, 0 were refused.
     pin(
         "root signature and blob inputs",
         [
@@ -204,7 +207,7 @@ fn pipeline_keys() {
             section(HOST, "fn build(", "let make = |desc:"),
             section(HOST, "fn code_bytes", "\n#[cfg(test)]"),
         ],
-        "37ea12c865c11c3535d3e68d55b3ded42f715a1019eb735f65eace25d4f304be",
+        "adc58a1d977451aae3b268fc87dc8bb96a172d451e4366375227a2b28b2e947f",
     );
     // Include the conversion both to and from sampler words, as well as
     // the ordered table and the places appended to the serialized root.

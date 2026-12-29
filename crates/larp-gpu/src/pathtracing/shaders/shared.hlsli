@@ -276,6 +276,9 @@ float fogSlice(float z) { return float(FOG_Z) * log2(max(z, FOG_NEAR) / FOG_NEAR
 // Where the title's map of its waves is, and of what stretch of the world ("materials"): 12 bytes.
 #define OFF_WAVES 10416u
 #define OFF_MIDDLE 13888u // 16 bytes: the lamp nearest to the middle of the picture, for the log
+// Behind the heap's table of shifts, a byte for each slot: what its view is
+// (descriptor/host.rs, "Shifts"). 0 where nothing is known of it.
+#define KINDS_AT 8388608u
 #define SKY_N 32u
 static const float PI = 3.14159265;
 static const float INV_PI = 0.318309886;

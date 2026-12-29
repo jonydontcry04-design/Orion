@@ -1,5 +1,6 @@
 use super::memory::Room;
 use super::*;
+use crate::descriptor::host::KINDS_AT;
 use std::collections::HashMap;
 
 // ---------------------------------------------------------------- the choices
@@ -272,6 +273,43 @@ fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
     }
     let l = Layout::read(Room::of([1280, 720], 18, false, false).unwrap());
     assert_eq!((l.at("TODO_MAX"), l.at("HINTS")), (memory::TODO, memory::HINTS));
+    assert_eq!(l.at("KINDS_AT"), KINDS_AT, "where the heap says what its slots hold");
+}
+
+/// A view read as another kind than it is sends the card to an address that is nobody's. Where a
+/// pass on our own root signature takes one by a number, the lines before ask what the slot holds.
+#[test]
+fn a_view_is_taken_by_a_number_only_where_the_heap_holds_its_kind() {
+    let files = [
+        ("trace", include_str!("shaders/trace.hlsl")), ("path", include_str!("shaders/path.hlsl")), ("base", include_str!("shaders/base.hlsli")),
+        ("stages", include_str!("shaders/stages.hlsl")), ("glass", include_str!("shaders/glass.hlsl")), ("clean", include_str!("shaders/clean.hlsl")),
+        ("cache", include_str!("shaders/cache.hlsli")), ("shared", include_str!("shaders/shared.hlsli")),
+    ];
+    let mut taken = 0;
+    for (name, text) in files {
+        let lines: Vec<&str> = text.lines().map(|l| l.split("//").next().unwrap()).collect();
+        for (i, line) in lines.iter().enumerate().filter(|(_, l)| l.contains("ResourceDescriptorHeap[")) {
+            // (what the title's own pass right before this one had bound)
+            if line.contains("gSlots.") {
+                continue;
+            }
+            let asks = if line.contains("RWTexture") {
+                panic!("{name}:{}: nothing is written by a number", i + 1)
+            } else if line.contains("Texture2D<") {
+                "isFlat("
+            } else if line.contains("TextureCube<") {
+                "isRound("
+            } else if line.contains("ByteAddressBuffer ") {
+                if line.contains("gRecordView") { "!gRecords" } else { "isRaw(" }
+            } else {
+                assert!(line.contains(" Buffer<"), "{name}:{}: {line}", i + 1);
+                "isTyped("
+            };
+            assert!(lines[i.saturating_sub(8)..i].iter().any(|l| l.contains(asks)), "{name}:{}: does not ask {asks}: {line}", i + 1);
+            taken += 1;
+        }
+    }
+    assert!(taken >= 14, "{taken}");
 }
 
 /// Nothing of how the title makes its colours is in the shaders, neither its tables nor its steps,
@@ -430,6 +468,18 @@ fn upload(device: &ID3D12Device, words: &[u32]) -> ID3D12Resource {
 }
 const MARKS: u32 = 128;
 
+/// The table our passes ask what a slot holds, as a heap of the title's has it: raw buffers in
+/// the 64 slots of a test, but for `others`; nothing that is known behind them.
+fn kinds(bench: &mut Bench, others: &[(u32, u8)]) -> ID3D12Resource {
+    let size = KINDS_AT + u64::from(larp_shader::emit::SLOT_STRIDES_COUNT);
+    let made = buffer(&bench.device, size, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+    let mut told = [11u8; 64];
+    others.iter().for_each(|&(slot, kind)| told[slot as usize] = kind);
+    let words: Vec<u32> = told.chunks_exact(4).map(|v| u32::from_le_bytes(v.try_into().unwrap())).collect();
+    bench.write(&made, &[(KINDS_AT, &words)]);
+    made
+}
+
 impl Bench {
     fn new() -> Bench {
         let host = crate::host::host().expect("D3D12 host");
@@ -473,12 +523,38 @@ impl Bench {
             self.done += 1;
             self.queue.Signal(&self.fence, self.done).unwrap();
             self.fence.SetEventOnCompletion(self.done, windows::Win32::Foundation::HANDLE::default()).unwrap();
-            self.device.GetDeviceRemovedReason().expect("the card held");
+            if let Err(e) = self.device.GetDeviceRemovedReason() {
+                panic!("the card was lost: {e}; {}", self.lost());
+            }
             let mut at = std::ptr::null_mut();
             back.Map(0, None, Some(&mut at)).unwrap();
             let ticks = std::slice::from_raw_parts(at.cast::<u64>(), count as usize);
             names.iter().zip(ticks.windows(2)).map(|(n, t)| (*n, (t[1] - t[0]) as f64 * 1000.0 / self.hz)).collect()
         }
+    }
+
+    /// Where the card stood when it was lost, and the address it asked for (`LARP_D3D12_DRED=hw`).
+    fn lost(&self) -> String {
+        let Ok(dred) = self.device.cast::<ID3D12DeviceRemovedExtendedData1>() else { return "no DRED".to_owned() };
+        let mut said = String::new();
+        // SAFETY: the lists of nodes live as long as the device.
+        unsafe {
+            if let Ok(fault) = dred.GetPageFaultAllocationOutput1() {
+                said += &format!("page fault at {:#x}", fault.PageFaultVA);
+            }
+            if let Ok(crumbs) = dred.GetAutoBreadcrumbsOutput1() {
+                let mut node = crumbs.pHeadAutoBreadcrumbNode;
+                while let Some(n) = node.as_ref() {
+                    let (done, of) = (n.pLastBreadcrumbValue.as_ref().copied().unwrap_or(0), n.BreadcrumbCount);
+                    if done > 0 && done < of {
+                        let ops = std::slice::from_raw_parts(n.pCommandHistory, of as usize);
+                        said += &format!("; a list stopped at {done} of {of}: {:?}", ops.iter().map(|o| o.0).collect::<Vec<_>>());
+                    }
+                    node = n.pNext;
+                }
+            }
+        }
+        said
     }
 
     fn write(&mut self, to: &ID3D12Resource, parts: &[(u64, &[u32])]) {
@@ -757,6 +833,11 @@ const ADAPTS: f32 = 60.0;
 /// Where the views of the test's own things lie in its heap.
 const RECORDS: [u32; 2] = [20, 21];
 const TEXTURES: [u32; 2] = [24, 28];
+/// Records whose numbers name slots that hold something else, and the same without any number.
+const ASTRAY: u32 = 22;
+const PLAIN: u32 = 23;
+/// A slot nothing was ever written to.
+const UNKNOWN: u32 = 41;
 
 struct Stage {
     bench: Bench,
@@ -766,6 +847,7 @@ struct Stage {
     _below: ID3D12Resource,
     triangles: ID3D12Resource,
     nothing: ID3D12Resource,
+    kinds: ID3D12Resource,
     _materials: Vec<ID3D12Resource>,
 }
 
@@ -841,9 +923,46 @@ impl Stage {
             (0..64).for_each(|i| device.CreateShaderResourceView(&nothing, Some(&raw), D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start.ptr + i * step }));
             (scenes, below)
         };
-        let mut stage = Stage { bench, own, scenes: scenes.0, _below: scenes.1, triangles, nothing, _materials: Vec::new() };
+        let mut others = vec![(10, 2), (11, 2), (12, 0x42), (UNKNOWN, 0)];
+        others.extend((TEXTURES[0]..TEXTURES[1] + 4).map(|slot| (slot, 2)));
+        let kinds = kinds(&mut bench, &others);
+        let mut stage = Stage { bench, own, scenes: scenes.0, _below: scenes.1, triangles, nothing, kinds, _materials: Vec::new() };
         stage.materials();
         stage
+    }
+
+    /// Binds what every pass of ours reads, as `own_root` does, and the constants `words`.
+    fn binds(&self, world: &ID3D12Resource) -> impl Fn(&ID3D12GraphicsCommandList4, &[u32; 16]) + use<> {
+        let root = self.own.root.clone();
+        // SAFETY: questions to live buffers.
+        let [world, nothing, triangles, scene, scene1, kinds] =
+            [world, &self.nothing, &self.triangles, &self.scenes[0], &self.scenes[1], &self.kinds].map(|b| unsafe { b.GetGPUVirtualAddress() });
+        // SAFETY: an open list on the bench's heap; the stage and the caller hold the buffers.
+        move |l, words| unsafe {
+            l.SetComputeRootSignature(&root);
+            l.SetComputeRootUnorderedAccessView(1, world);
+            l.SetComputeRootUnorderedAccessView(2, nothing);
+            l.SetComputeRootUnorderedAccessView(3, triangles);
+            l.SetComputeRootUnorderedAccessView(4, nothing);
+            l.SetComputeRootShaderResourceView(5, scene);
+            l.SetComputeRootShaderResourceView(6, kinds);
+            l.SetComputeRootShaderResourceView(7, scene1);
+            l.SetComputeRootUnorderedAccessView(8, nothing);
+            l.SetComputeRoot32BitConstants(0, 16, words.as_ptr().cast(), 0);
+        }
+    }
+
+    /// A buffer that holds `words`, viewed in `slot`.
+    fn raw(&mut self, slot: u32, words: &[u32]) {
+        let held = upload(&self.bench.device, words);
+        let raw = D3D12_SHADER_RESOURCE_VIEW_DESC {
+            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32_TYPELESS, ViewDimension: D3D12_SRV_DIMENSION_BUFFER,
+            Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+            Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 { Buffer: D3D12_BUFFER_SRV { NumElements: words.len() as u32, Flags: D3D12_BUFFER_SRV_FLAG_RAW, ..Default::default() } },
+        };
+        // SAFETY: a view of a live buffer in our own heap.
+        unsafe { self.bench.device.CreateShaderResourceView(&held, Some(&raw), self.slot(slot)) };
+        self._materials.push(held);
     }
 
     /// A record of 116 bytes for each part, with a texture of its colour; the same, all grey.
@@ -861,16 +980,95 @@ impl Stage {
                 unsafe { self.bench.device.CreateShaderResourceView(&made, None, self.slot(slot)) };
                 self._materials.push(made);
             }
-            let held = upload(&self.bench.device, &records);
-            let raw = D3D12_SHADER_RESOURCE_VIEW_DESC {
-                Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32_TYPELESS, ViewDimension: D3D12_SRV_DIMENSION_BUFFER,
-                Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-                Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 { Buffer: D3D12_BUFFER_SRV { NumElements: records.len() as u32, Flags: D3D12_BUFFER_SRV_FLAG_RAW, ..Default::default() } },
-            };
-            // SAFETY: as above.
-            unsafe { self.bench.device.CreateShaderResourceView(&held, Some(&raw), self.slot(RECORDS[set])) };
-            self._materials.push(held);
+            self.raw(RECORDS[set], &records);
         }
+        // Words 3, 4 and 13 name the corners, what is at them and the texture, 5 another view of
+        // their normals, 7 to 12 how those lie there.
+        let mut plain = vec![0u32; 29 * 4];
+        (0..4).for_each(|i| plain[i * 29] = (10 + i as u32) << 22);
+        let mut astray = plain.clone();
+        let (picture, rows) = (TEXTURES[0], 40);
+        for (part, words) in [
+            [(3, rows), (4, rows), (5, picture), (8, 1), (13, rows)],      // a buffer as the texture, a texture as the normals
+            [(3, rows), (4, picture), (10, 4), (12, 1), (13, UNKNOWN)],    // a texture as the corners' buffer
+            [(3, picture), (4, picture), (8, 1), (10, 4), (13, picture)],  // and as their numbers
+            [(3, 0x07ff_ffff), (4, UNKNOWN), (5, UNKNOWN), (8, 1), (13, 0x07ff_ffff)],
+        ].into_iter().enumerate() {
+            words.into_iter().for_each(|(at, word)| astray[part * 29 + at] = word);
+        }
+        self.raw(PLAIN, &plain);
+        self.raw(ASTRAY, &astray);
+    }
+
+    /// What a pane beside the street, or water over it, mirrors: colour and how far, by the passes
+    /// of a frame that the gather has not counted yet. `noted`: the slots the last frame's own
+    /// pass (32) and this frame's sun pass (776) say the records are in; the second counts if there.
+    fn mirrored(&mut self, size: [u32; 2], wet: bool, noted: (u32, Option<u32>)) -> Vec<Option<([f32; 3], f32)>> {
+        let [w, h] = size;
+        let profile = Profile::Ultra;
+        let (room, control) = (profile.room(size).unwrap(), Control { glass: 1, ..profile.control() });
+        assert!(room.panes && control.water != 0);
+        let host = crate::host::host().unwrap();
+        let world = host.uav_buffer(crate::hostmem::Pool::RayTracing, room.bytes()).expect("memory on the card");
+        memory::begin(host, &world, room).unwrap();
+        let layout = Layout::read(room);
+        let f = f32::to_bits;
+        let tall_ = h as f32 / w as f32;
+        let camera = [f(1.0), 0, 0, f(1.0), 0, 0, f(tall_), 0, 0, f(1.0), 0, 0, 0, 0, 0, 0];
+        const TICK: u32 = 7;
+        const NEAR: f32 = 0.1;
+        let mut head = [0u32; 32];
+        head[..8].copy_from_slice(&[TICK, 0x5054_3237, room.pixels, room.word(), w, h, 0, f(1.0)]);
+        let own_tick = if noted.1.is_some() { TICK - 1 } else { TICK };
+        head[8..20].copy_from_slice(&[noted.0, 0, own_tick, 0, f(0.35), f(-0.45), f(0.82), 1, f(6.0), f(5.4), f(4.5), 0]);
+        head[31] = f(0.5);
+        let sky: Vec<u32> = std::iter::repeat_n(halves([0.35, 0.5, 0.8], 0.0), 256 * 256).flatten().collect();
+        let (mut panes, mut faces) = (Vec::new(), Vec::new());
+        let turned = |n: [f32; 3]| {
+            // The title's 12 bits each way, from ours of 16.
+            let e = [normal(n) & 65535, normal(n) >> 16].map(|v| ((v as f32 / 65535.0) * 4095.0).round() as u32);
+            e[0] | e[1] << 12
+        };
+        for (_, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+            let down = -(1.0 - (y as f32 + 0.5) / h as f32 * 2.0) * tall_;
+            let ground = if down > 0.02 { EYE / down } else { 0.0 };
+            faces.extend([f(ground), normal([0.0, 0.0, 1.0]), 160, 0x00ff_ffff]);
+            // A window across the street turned to the houses on the left; or water a hand deep.
+            panes.extend(match (wet, ground > 0.0) {
+                (false, _) => [turned([-0.5, -0.866, 0.0]), f(NEAR / 3.0)],
+                (true, true) => [turned([0.0, 0.0, 1.0]), f(NEAR * down / (EYE - 0.1))],
+                (true, false) => [0; 2],
+            });
+        }
+        let mut about = [0u32; 64];
+        (about[0], about[4], about[5]) = (2, w, h);
+        about[8..24].copy_from_slice(&camera);
+        about[24..40].copy_from_slice(&camera);
+        about[40..42].copy_from_slice(&[f(-NEAR), f(-1.0)]);
+        let (area, inputs) = if wet { ("OFF_WATER", "OFF_WATER + 256") } else { ("OFF_GLASS", "OFF_GLASS + 256 + PIXELS * 4") };
+        self.bench.write(&world, &[
+            (0, &head), (128, &camera), (224, &camera), (1024, &sky[..32 * 32 * 2]), (layout.at("OFF_FINE"), &sky), (layout.at("OFF_FG"), &faces),
+            (776, &[noted.1.unwrap_or(0), 0, 1]), (layout.at("OFF_SILH + 16"), &[if noted.1.is_some() { TICK } else { 0 }]),
+            (layout.at(area), &about), (layout.at(inputs), &panes),
+        ]);
+        let mut words = words(&control, 7, 3, false);
+        words[14] |= EARLY;
+        if wet {
+            words[1] = water_word(&control);
+        }
+        let (own, bind) = (&self.own, self.binds(&world));
+        let took = self.bench.go(|l, mark| {
+            bind(l, &words);
+            // SAFETY: the list is open with our arguments set, and the inputs are written.
+            unsafe { own.panes(l, wet, &words, groups(size), mark) };
+        });
+        eprintln!("{took:?} {noted:?}");
+        let raw = self.bench.read(&world, layout.at("OFF_GLASS + 256 + PIXELS * 12"), (w * h * 2) as usize);
+        raw.chunks_exact(2).map(|v| (v[0] != u32::MAX).then(|| {
+            let step = ((v[0] >> 27) as f32 - 24.0).exp2();
+            let away = if wet { real(v[1] & 0xffff) } else { f32::from_bits(v[1]) };
+            ([0, 9, 18].map(|bit| (v[0] >> bit & 511) as f32 * step), away)
+        })).collect()
     }
 
     fn slot(&self, slot: u32) -> D3D12_CPU_DESCRIPTOR_HANDLE {
@@ -1024,7 +1222,7 @@ impl Stage {
             if tints.is_some() {
                 words[7] |= drawn::word(pitch);
             }
-            let (own, scenes, triangles, nothing) = (&self.own, &self.scenes, &self.triangles, &self.nothing);
+            let (own, bind) = (&self.own, self.binds(&world));
             let took = self.bench.go(|l, mark| unsafe {
                 if let Some(tints) = &tints {
                     mark("drawn");
@@ -1032,17 +1230,8 @@ impl Stage {
                     l.ResourceBarrier(&[everything()]);
                     drawn::rows(l, tints, &world, room.tints(), size, pitch);
                 }
-                l.SetComputeRootSignature(&own.root);
-                l.SetComputeRootUnorderedAccessView(1, world.GetGPUVirtualAddress());
-                l.SetComputeRootUnorderedAccessView(2, nothing.GetGPUVirtualAddress());
-                l.SetComputeRootUnorderedAccessView(3, triangles.GetGPUVirtualAddress());
-                l.SetComputeRootUnorderedAccessView(4, nothing.GetGPUVirtualAddress());
-                l.SetComputeRootShaderResourceView(5, scenes[0].GetGPUVirtualAddress());
-                l.SetComputeRootShaderResourceView(6, nothing.GetGPUVirtualAddress());
-                l.SetComputeRootShaderResourceView(7, scenes[1].GetGPUVirtualAddress());
-                l.SetComputeRootUnorderedAccessView(8, nothing.GetGPUVirtualAddress());
                 let suns = sun_words(control, false);
-                l.SetComputeRoot32BitConstants(0, 16, suns.as_ptr().cast(), 0);
+                bind(l, &suns);
                 own.sun(l, groups(size), suns[14] & CLEAN != 0, mark);
                 l.SetComputeRoot32BitConstants(0, 16, words.as_ptr().cast(), 0);
                 own.passes(l, &words, groups(size), room, (control.fog > 0.0).then_some(control.fog), mark);
@@ -1236,6 +1425,7 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
         let start = bench.heap.GetCPUDescriptorHandleForHeapStart();
         (0..64).for_each(|i| bench.device.CreateShaderResourceView(&nothing, Some(&raw), D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start.ptr + i * step }));
     }
+    let kinds = kinds(&mut bench, &[]);
     let f = f32::to_bits;
     let pitch = drawn::pitch(SIZE, room).unwrap();
     let mut faces = Vec::new();
@@ -1281,7 +1471,7 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
             l.SetComputeRootSignature(&own.root);
             l.SetComputeRootUnorderedAccessView(1, world.GetGPUVirtualAddress());
             l.SetComputeRootUnorderedAccessView(4, asked.GetGPUVirtualAddress());
-            l.SetComputeRootShaderResourceView(6, nothing.GetGPUVirtualAddress());
+            l.SetComputeRootShaderResourceView(6, kinds.GetGPUVirtualAddress());
             l.SetComputeRoot32BitConstants(0, 16, words.as_ptr().cast(), 0);
             l.SetPipelineState(&probe);
             l.Dispatch(asks.len() as u32, 1, 1);
@@ -1346,6 +1536,52 @@ fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
     assert!(ask(67, false, None, &narrow).iter().all(|said| near(said.0, GREY, 1e-4)));
     let late = ask(67 + 36_000, false, None, &asks);
     assert!(late.iter().all(|said| said.2 < 0.01 && near(said.0, GREY, 0.01)), "{:?}", late[0]);
+    let said = debug_messages();
+    assert!(said.is_empty(), "{said:#?}");
+}
+
+/// "glassTrace" and "waterTrace" on the card, ahead of the gather as in a frame of the title's:
+/// they find the street, with its colours; and where the records name slots that hold something
+/// else, or are not records at all, the card holds and things are the grey of what is not known.
+#[test]
+#[ignore = "run alone on a hardware adapter with ray tracing"]
+fn glass_and_water_mirror_the_street_whatever_its_records_name() {
+    const SIZE: [u32; 2] = [640, 360];
+    let mut stage = Stage::new();
+    for wet in [false, true] {
+        let what = if wet { "water" } else { "glass" };
+        let mut seen = |noted, name: &str| {
+            let found = stage.mirrored(SIZE, wet, noted);
+            let light: Vec<[f32; 3]> = found.iter().map(|v| v.map_or([0.0; 3], |v| v.0)).collect();
+            picture_of(&format!("{what}-{name}"), SIZE, &light);
+            assert!(light.iter().flatten().all(|v| v.is_finite() && *v >= 0.0), "{what} {name}");
+            let near = found.iter().flatten().filter(|(_, away)| *away > 0.0 && *away < 100.0).count();
+            (light, found.iter().flatten().count(), near)
+        };
+        let (plain, rays, near) = seen((PLAIN, None), "plain");
+        let all = (SIZE[0] * SIZE[1]) as usize;
+        // (water shares its rays out over two frames, and lies in the lower half)
+        assert!(rays >= if wet { all / 5 } else { all }, "{what}: {rays} of {all} have a ray");
+        assert!(near > rays / 20, "{what}: {near} of {rays} meet the houses");
+        let apart = |other: &[[f32; 3]]| {
+            let off: f32 = plain.iter().zip(other).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<f32>()).sum();
+            off / plain.iter().flatten().sum::<f32>()
+        };
+        // The textures are read where there are some.
+        let coloured = apart(&seen((RECORDS[0], None), "known").0);
+        assert!(coloured > 0.01, "{what}: the colours of the houses, {coloured}");
+        for (noted, name) in [
+            ((ASTRAY, None), "astray"),                       // the numbers name something else
+            ((TEXTURES[0], Some(ASTRAY)), "astray-of-the-sun"), // as noted in this frame
+            ((TEXTURES[0], None), "no-records"),              // the slot has a texture by now
+            ((UNKNOWN, None), "unwritten"),
+            ((999_999, None), "past-the-end"),
+        ] {
+            let off = apart(&seen(noted, name).0);
+            eprintln!("{what}, {name}: {off:.4} from plain, {coloured:.4} with the colours");
+            assert!(off < 0.02, "{what} {name}: {off}");
+        }
+    }
     let said = debug_messages();
     assert!(said.is_empty(), "{said:#?}");
 }

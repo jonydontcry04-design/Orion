@@ -443,8 +443,8 @@ Texture2D<float4> ends : register(t15, space2);
 Texture2D<float4> nearEnds : register(t18, space2);
 RWTexture2D<float4> airNear : register(u1, space2);
 RWTexture2D<float4> airAll : register(u2, space2);
-// What haze sends on of the light it meets, the rest it keeps: an average air over land at
-// 550 nm (Hess, Koepke and Schult 1998).
+// What haze sends on of the light it meets, the rest it keeps: the continental average type of
+// OPAC at 550 nm (Hess, Koepke and Schult 1998).
 #define AIR_SENDS_ON 0.925
 uint mixed(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
 [numthreads(8, 8, 1)]

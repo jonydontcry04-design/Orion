@@ -53,8 +53,28 @@ SamplerState wrapLinear : register(s0);
 
 static float gLevel; // log average of the last frame's light, exposed
 static uint gTick, gRecordView, gRecordShift;
+static bool gRecords; // whether there is a buffer in "gRecordView"
 static uint2 gFull;
 static Camera gCam;
+
+// A number in a record is no promise: other kinds of material keep other things there, and the
+// record itself may be of a frame that is over. A view read as another kind than it is sends the
+// card to an address that is nobody's, so the heap is asked first what the slot holds.
+uint viewOf(uint handle) { return min(handle & 0x7ffffffu, 606782u); }
+uint shiftOf(uint slot) { return shifts.Load(slot << 2); }
+uint kindOf(uint slot) { return (shifts.Load(KINDS_AT + (slot & ~3u)) >> ((slot & 3u) << 3u)) & 127u; }
+bool isFlat(uint slot) { return kindOf(slot) == 2u; }            // a Texture2D
+bool isRound(uint slot) { return kindOf(slot) == 5u; }           // a TextureCube
+bool isTyped(uint slot) { return (kindOf(slot) & 63u) == 10u; }  // a Buffer (64: to be written, too)
+bool isRaw(uint slot) { return (kindOf(slot) & 63u) == 11u; }    // a ByteAddressBuffer
+// The view of the records as it was noted; where it begins is asked again: the slot may have
+// another since.
+void recordsIn(uint slot)
+{
+    gRecordView = slot;
+    gRecords = isRaw(slot);
+    gRecordShift = gRecords ? shiftOf(slot) : 0u;
+}
 
 Camera seenFrom(uint a)
 {
@@ -69,8 +89,7 @@ void header()
 {
     gTick = world.Load(0);
     gFull = world.Load2(16);
-    uint2 r = world.Load2(32);
-    gRecordView = r.x; gRecordShift = r.y;
+    uint r = world.Load(32);
     gLevel = asfloat(world.Load(124));
     if (!(gLevel > 1e-6)) gLevel = 0.05;
     gCam = camera(gTick);
@@ -83,8 +102,9 @@ void header()
 #endif
         // What the title's sun pass noted in this frame; at night there is none, and
         // what it noted last may be long gone: the last frame's own does then.
-        if (world.Load(40) != gTick && world.Load(OFF_SILH + 16u) == gTick) { r = world.Load2(776); gRecordView = r.x; gRecordShift = r.y; }
+        if (world.Load(40) != gTick && world.Load(OFF_SILH + 16u) == gTick) r = world.Load(776);
     }
+    recordsIn(r);
 }
 float3 viewRay(uint2 full)
 {
@@ -154,21 +174,25 @@ void frame(float3 n, out float3 t, out float3 k)
 }
 
 // ------------------------------------------------------------ title materials
-uint viewOf(uint handle) { return min(handle & 0x7ffffffu, 606782u); }
-uint shiftOf(uint slot) { return shifts.Load(slot << 2); }
+// (without records all of it is 0: a wall of no known colour)
 uint recordWord(uint record, uint at)
 {
+    if (!gRecords) return 0u;
     ByteAddressBuffer b = ResourceDescriptorHeap[gRecordView];
     return b.Load(record + at + gRecordShift);
 }
 uint4 recordWord4(uint record, uint at)
 {
+    if (!gRecords) return 0u;
     ByteAddressBuffer b = ResourceDescriptorHeap[gRecordView];
     return b.Load4(record + at + gRecordShift);
 }
+#define NOWHERE 0xffffffffu // no corner has this number
 uint3 corners(uint handle, uint prim)
 {
-    uint slot = viewOf(handle), s = shiftOf(slot);
+    uint slot = viewOf(handle);
+    if (!isRaw(slot)) return NOWHERE;
+    uint s = shiftOf(slot);
     ByteAddressBuffer b = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
     uint2 h = b.Load2(s);
     uint base = ((h.x << 4) & 0x1ffff0u) | 12u;
@@ -184,8 +208,11 @@ uint3 corners(uint handle, uint prim)
     }
     return v;
 }
-void texcoords(uint slot, uint3 v, out float2 a, out float2 b, out float2 c, uint which = 12u)
+// False where there are none to be read.
+bool texcoords(uint slot, uint3 v, out float2 a, out float2 b, out float2 c, uint which = 12u)
 {
+    a = 0.0; b = 0.0; c = 0.0;
+    if (v.x == NOWHERE || !isRaw(slot)) return false;
     ByteAddressBuffer buf = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
     uint s = shiftOf(slot), w = buf.Load(which + s);
     uint3 at = ((w >> 3) & 60u) * v + ((w >> 7) & 0x1fffffcu) + s;
@@ -201,6 +228,7 @@ void texcoords(uint slot, uint3 v, out float2 a, out float2 b, out float2 c, uin
         b = max(float2((q.y << 16) >> 16, q.y >> 16) / 32767.0, -1.0) * scale;
         c = max(float2((q.z << 16) >> 16, q.z >> 16) / 32767.0, -1.0) * scale;
     }
+    return true;
 }
 // Fences, grilles, railings: the title's rays take them for walls. Ours look
 // for the holes.
@@ -212,9 +240,9 @@ float edgeOfHoles(uint record) { float a = asfloat(recordWord(record, 84)); retu
 bool holeless(uint indices, uint record, uint prim, float2 bary)
 {
     uint slot = viewOf(recordWord(record, 52));
-    if (slot == 0u) return true;
+    if (slot == 0u || !isFlat(slot)) return true;
     float2 a, b, c;
-    texcoords(viewOf(recordWord(record, 16)), corners(indices, prim), a, b, c);
+    if (!texcoords(viewOf(recordWord(record, 16)), corners(indices, prim), a, b, c)) return true;
     float2 uv = a + (b - a) * bary.x + (c - a) * bary.y;
     Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
     return !all(isfinite(uv)) || t.SampleLevel(wrapLinear, uv, 1.0).w >= edgeOfHoles(record);
@@ -226,14 +254,14 @@ bool solid(uint record, uint prim, float2 bary)
     if (head.x & SEE_THROUGH) return false;
     if ((head.x & 7u) != 3u) return !cutOut(head.x, record) || holeless(head.w, record, prim, bary);
     // Trees far off, without a texture of their own: about half of them holes.
-    if (viewOf(recordWord(record, 52)) == 0u) return (hash32(prim * 0x9e3779b1u ^ uint(bary.x * 48.0) * 0x85ebca77u ^ uint(bary.y * 48.0) * 0xc2b2ae3du) & 255u) < 128u;
-    uint3 v = corners(head.w, prim);
+    uint slot = viewOf(recordWord(record, 52));
     float2 a, b, c;
-    texcoords(viewOf(recordWord(record, 16)), v, a, b, c);
+    if (slot == 0u || !isFlat(slot) || !texcoords(viewOf(recordWord(record, 16)), corners(head.w, prim), a, b, c))
+        return (hash32(prim * 0x9e3779b1u ^ uint(bary.x * 48.0) * 0x85ebca77u ^ uint(bary.y * 48.0) * 0xc2b2ae3du) & 255u) < 128u;
     float2 uv = a + (b - a) * bary.x + (c - a) * bary.y;
     float4 xform = asfloat(recordWord4(record, 68));
     uv = uv * xform.xy + xform.zw;
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(recordWord(record, 52)))];
+    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
     return t.SampleLevel(wrapLinear, uv, 1.0).w >= edgeOfHoles(record);
 }
 struct Hit
@@ -246,6 +274,9 @@ struct Hit
     float worldArea; // twice the triangle's
     bool shaped;     // normal from real positions
 };
+#ifdef SURE_RAYS
+bool sent(float3 o, float3 d, float tmin, float tmax) { return all(isfinite(o)) && all(isfinite(d)) && dot(d, d) > 0.5 && tmax > tmin; }
+#endif
 #define WALK(q, limit) \
     { uint n = 0; while (q.Proceed()) { \
         if (++n > limit) { q.Abort(); break; } \
@@ -257,6 +288,9 @@ static float3x3 gTurned; // how the thing hit last stands in the world
 Hit intersect1(uint which, float3 o, float3 d, float tmin, float tmax)
 {
     Hit h = (Hit)0;
+#ifdef SURE_RAYS
+    if (!sent(o, d, tmin, tmax)) return h;
+#endif
     RayDesc r = { o, tmin, d, tmax };
     RayQuery<RAY_FLAG_CULL_BACK_FACING_TRIANGLES> q;
     if (which) q.TraceRayInline(scene1, RAY_FLAG_NONE, 218u, r);
@@ -317,13 +351,17 @@ float3 rounded(Hit h, float3 d)
     if (!h.shaped || (own ? place.y : place.w) == 0u || (!own && form.y == 0u && form.x == 1u)) return h.normal;
     uint rule = form.y != 0u ? 0u : (own ? (form.x == 2u ? 2u : 1u) : (form.x == 0u ? 0u : 2u));
     uint3 v = corners(recordWord(h.record, 12), h.prim), w;
+    if (v.x == NOWHERE) return h.normal;
     if (own)
     {
-        Buffer<uint> b = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(apart))];
+        uint row = viewOf(apart);
+        if (!isTyped(row)) return h.normal;
+        Buffer<uint> b = ResourceDescriptorHeap[NonUniformResourceIndex(row)];
         w = uint3(b[(place.x + v.x) * place.y], b[(place.x + v.y) * place.y], b[(place.x + v.z) * place.y]);
     }
     else
     {
+        if (!isRaw(slot)) return h.normal;
         ByteAddressBuffer b = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
         uint3 at = place.z + v * place.w + shiftOf(slot);
         w = uint3(b.Load(at.x), b.Load(at.y), b.Load(at.z));
@@ -378,6 +416,9 @@ bool clear1(uint which, float3 o, float3 d, float tmax)
 }
 bool clear(float3 o, float3 d, float tmax)
 {
+#ifdef SURE_RAYS
+    if (!sent(o, d, 0.0, tmax)) return true;
+#endif
     return clear1(0u, o, d, tmax) && (!second || clear1(1u, o, d, tmax));
 }
 // ------------------------------------------------------------- title lights
@@ -503,11 +544,13 @@ float3 beam(uint i, uint type, float3 axis, float3 v, float3 l, float d2)
         float along = dot(axis, v), scale = 0.5 * f16tof32(w.x & 65535u) / max(f16tof32(w.x >> 16), 1e-6);
         if (!(along < -1e-5)) return 0.0;
         float2 uv = scale * float2(f16tof32(w.y & 65535u) * dot(across, v), -f16tof32(w.y >> 16) * dot(side, v)) / along + 0.5;
+        if (!isFlat(slot)) return 1.0;
         Texture2D<float4> flat_ = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
         t = flat_.SampleLevel(wrapLinear, saturate(uv), 0.0).rgb;
     }
     else
     {
+        if (!isRound(slot)) return 1.0;
         TextureCube<float4> round_ = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
         t = round_.SampleLevel(wrapLinear, float3(dot(across, l), -dot(side, l), dot(axis, l)), 0.0).rgb;
     }
@@ -570,7 +613,7 @@ float3 lampLight(uint i, float3 p, float3 n, float least, out float3 l, out floa
 float3 lampLight(uint i, float3 p, float3 n, out float3 l, out float distance) { float cosine; return lampLight(i, p, n, 0.0, l, distance, cosine); }
 // How much of the sun the clouds let through at p, from the camera the lamps were copied
 // with. The title's map holds, for each way to the sun, where the cloud begins, how thick it
-// is and how much there is of it at the most (a Beer shadow map, Hillaire 2016): what is left
+// is and how much there is of it at the most (a Beer shadow map, Hillaire 2020): what is left
 // follows from Beer's law. Beyond the map it is what the title says it is on the whole.
 float cloudAt(float3 p)
 {
@@ -856,13 +899,15 @@ float3 sunNormal(uint2 p)
 float silhouette(uint instance, float3 p)
 {
     uint4 v = world.Load4(OFF_SILH);
-    if (v.x == 0u || v.z == 0u || gTick - world.Load(OFF_SILH + 16u) > 2u) return -1.0;
+    if (v.x == 0u || v.z == 0u || gTick - world.Load(OFF_SILH + 16u) > 2u || !isRaw(v.x) || !isRaw(v.z)) return -1.0;
     ByteAddressBuffer kinds = ResourceDescriptorHeap[v.x], rows = ResourceDescriptorHeap[v.z];
     uint kind = ((instance >> 10) & 8191u) * 68u + v.y;
     uint row = ((kinds.Load(kind + 60u) >> 16) + (instance & 1023u)) * 32u + v.w;
     float2 uv = float2(dot(asfloat(rows.Load4(row)), float4(p, 1.0)), dot(asfloat(rows.Load4(row + 16u)), float4(p, 1.0)));
     if (!all(isfinite(uv))) return -1.0;
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(kinds.Load(kind + 48u)))];
+    uint drawing = viewOf(kinds.Load(kind + 48u));
+    if (!isFlat(drawing)) return -1.0;
+    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(drawing)];
     return t.SampleLevel(wrapLinear, uv, 0.0).y;
 }
 // Whether the sun stops there: only cut-outs let it through.
@@ -873,14 +918,13 @@ bool solidShadow(uint record, uint prim, float2 bary, uint instance, float3 p)
     if (head.x & SEE_THROUGH) return false;
     if ((head.x & 7u) != 3u) return !cutOut(head.x, record) || holeless(head.w, record, prim, bary);
     // Trees far off as the eye sees them: the ones above cast their shade.
-    if (viewOf(recordWord(record, 52)) == 0u) return false;
-    uint3 v = corners(head.w, prim);
+    uint slot = viewOf(recordWord(record, 52));
     float2 a, b, c;
-    texcoords(viewOf(recordWord(record, 16)), v, a, b, c);
+    if (slot == 0u || !isFlat(slot) || !texcoords(viewOf(recordWord(record, 16)), corners(head.w, prim), a, b, c)) return false;
     float2 uv = a + (b - a) * bary.x + (c - a) * bary.y;
     float4 xform = asfloat(recordWord4(record, 68));
     uv = uv * xform.xy + xform.zw;
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(recordWord(record, 52)))];
+    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
     return t.SampleLevel(wrapLinear, uv, 0.0).w >= edgeOfHoles(record);
 }
 // Distance to the first thing on the way, or a negative number.
@@ -1087,8 +1131,7 @@ void sunTrace(uint3 id : SV_DispatchThreadID)
     float had = mask[id.xy].x;
     uint aside = uint(round(saturate(had) * 255.0)) << 8;
     if (!(z > 0.0) || z > sunReach) { world.Store(OFF_SUN + index * 4u, packSun(1.0, 1.0) | aside); return; }
-    uint2 fresh = world.Load2(776);
-    gRecordView = fresh.x; gRecordShift = fresh.y;
+    recordsIn(world.Load(776));
     float3 n = sunNormal(id.xy), p = sunRay(id.xy) * z, back = -normalize(p);
     float3 s = -normalize(asfloat(world.Load3(880)));
     float sun = 1.0, cast = 1.0;

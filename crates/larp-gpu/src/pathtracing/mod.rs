@@ -31,7 +31,7 @@ pub(crate) use drawn::note_targets;
 
 use crate::host::HostList;
 use crate::pipeline::host::HostPipeline;
-use config::{CLEAN, Control, EARLY, sun_words, words};
+use config::{CLEAN, Control, EARLY, sun_words, water_word, words};
 use gpu::{Own, code, everything, own};
 use memory::World;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::{Relaxed, Release}};
@@ -603,15 +603,7 @@ fn gather(list: &HostList, p: &HostPipeline, param: u32, shifts: impl FnOnce() -
     TINTS.store(tints, Relaxed);
     // Beside the title's own picture its own rays are needed.
     GLASS.store(if c.glass == 2 && (c.split > 0.0 || c.strength != 1.0) { 1 } else { c.glass }, Relaxed);
-    let sixteenths = |v: f32| ((v * 16.0).round() as u32).min(255);
-    WATER.store(
-        if c.water == 0 {
-            0
-        } else {
-            c.water | ((c.see * 63.0).round() as u32).min(63) << 2 | sixteenths(c.wet) << 8 | sixteenths(c.glints) << 16 | sixteenths(c.drown) << 24
-        },
-        Relaxed,
-    );
+    WATER.store(water_word(&c), Relaxed);
     let haze = c.fog > 0.0 && c.split == 0.0;
     FOG.store(haze, Relaxed);
     let frame = FRAMES.fetch_add(1, Relaxed);

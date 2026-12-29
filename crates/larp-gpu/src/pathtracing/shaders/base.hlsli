@@ -81,15 +81,15 @@ void remember(uint cell, float3 colour)
 // record. What the game does with it further is not known here, and not guessed.
 float3 textured(Hit h, uint4 head, float footprint)
 {
-    uint family = head.x & 7u, handle = recordWord(h.record, 52);
+    uint family = head.x & 7u, slot = viewOf(recordWord(h.record, 52));
     if (family == 2u) return GREY; // vehicles: the texture is a mask, not a colour
-    if (viewOf(handle) == 0u) return family == 3u ? float3(0.07, 0.10, 0.045) : GREY;
+    if (slot == 0u || !isFlat(slot)) return family == 3u ? float3(0.07, 0.10, 0.045) : GREY;
     float2 a, b, c;
-    texcoords(viewOf(recordWord(h.record, 16)), corners(head.w, h.prim), a, b, c);
+    if (!texcoords(viewOf(recordWord(h.record, 16)), corners(head.w, h.prim), a, b, c)) return GREY;
     float2 uv = a + (b - a) * h.bary.x + (c - a) * h.bary.y, size;
     if (family == 3u) { float4 place = asfloat(recordWord4(h.record, 68)); uv = uv * place.xy + place.zw; }
     if (!all(isfinite(uv))) return GREY;
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(handle))];
+    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
     float mips;
     t.GetDimensions(0, size.x, size.y, mips);
     if (size.x < 1.0) return GREY;

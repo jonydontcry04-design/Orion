@@ -52,7 +52,7 @@ float3 plane(int2 id, float3 p, float z, float3 n)
 float roughnessAt(uint2 id, float bound)
 {
     uint slot = world.Load(868);
-    if (world.Load(896) != 0u && slot != 0u && all(world.Load2(800) == gFull))
+    if (world.Load(896) != 0u && slot != 0u && isFlat(slot) && all(world.Load2(800) == gFull))
     {
         Texture2D<float4> t = ResourceDescriptorHeap[slot];
         return saturate(1.0 - t.Load(int3(id, 0)).x);
@@ -478,6 +478,7 @@ float3 inside(uint i, Pixel s, float3 r)
     float blur = clamp(last + log2(max(softened(i, s) * length(v) / size, 1e-4)), 0.0, last);
     if (type == 0u || type == 2u)
     {
+        if (!isRound(slot)) return 1.0;
         TextureCube<float4> round_ = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
         float3 k = -normalize(off - r * sqrt(max(size * size - dot(off, off), 1e-8)));
         k = float3(dot(across, k), -dot(side, k), dot(axis, k));
@@ -486,6 +487,7 @@ float3 inside(uint i, Pixel s, float3 r)
     }
     else
     {
+        if (!isFlat(slot)) return 1.0;
         Texture2D<float4> flat_ = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
         float2 middle = float2(f16tof32(w.w & 65535u), f16tof32(w.w >> 16));
         float2 at = middle + float2(dot(off, side) * f16tof32(w.z & 65535u), -dot(off, across) * f16tof32(w.z >> 16));

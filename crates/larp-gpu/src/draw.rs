@@ -9905,6 +9905,21 @@ impl State {
         Some(gpu)
     }
 
+    /// [`Self::view_shifts`] where the table also says what each slot holds; without that the
+    /// path tracer does not run.
+    fn told_shifts(&mut self, list: &HostList) -> Option<u64> {
+        let heap = self
+            .heaps
+            .iter()
+            .filter(|&&h| h != 0)
+            .map(|&h| crate::descriptor::heap(h as This))
+            .find(|h| !h.samplers())?;
+        if !heap.host()?.tells_kinds() {
+            return None;
+        }
+        self.view_shifts(list)
+    }
+
     /// For a shader that picks buffers from the view heap by an index it
     /// computes (SM 6.6 dynamic resources): the GPU address of the heap's
     /// table of element strides, with every buffer view of the heap given
@@ -10478,7 +10493,7 @@ impl State {
             self.rect_indirect_cache = None;
             list.bump_indirect_epoch();
         }
-        if crate::pathtracing::before(list, p, || self.view_shifts(list)) {
+        if crate::pathtracing::before(list, p, || self.told_shifts(list)) {
             self.host_compute_lost();
             if !self.bind(list, p, true) {
                 return;
@@ -16294,7 +16309,7 @@ impl State {
             format!("indirect kind {kind} max {max} stride {stride} at {arguments:#x}{}", if parts.is_some() { " in parts" } else { "" })
         });
         let paths = kind == DISPATCH && exec_kind == DISPATCH;
-        if paths && crate::pathtracing::before(list, p, || self.view_shifts(list)) {
+        if paths && crate::pathtracing::before(list, p, || self.told_shifts(list)) {
             self.host_compute_lost();
             if !self.bind(list, p, true) {
                 return false;

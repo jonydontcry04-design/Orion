@@ -15,6 +15,10 @@
 // lies under it is ours (in 63rds), the eight after them how much stronger it mirrors
 // than the title has it, then eight how strong the sun's glints are, and the last
 // eight how dark the shadows in it (these three in sixteenths).
+// Every ray is looked at before it is sent. None was ever found wanting on the bench, yet without
+// this the card hangs in "waterTrace" (RX 7600) and with it does not: it is the code that comes
+// out that differs. Taking it out needs the card test of glass and water to pass without it.
+#define SURE_RAYS
 #include "path.hlsl"
 #ifdef WATER
 #define G(at) (OFF_WATER + (at))

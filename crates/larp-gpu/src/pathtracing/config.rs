@@ -322,6 +322,15 @@ pub(super) const CLEAN: u32 = 0x20;
 /// A bit of `scenes` (`trace.hlsl`).
 pub(super) const NO_SKY: u32 = 2;
 
+/// The settings of the water, as "samples" of `glass.hlsl` holds them; 0 without.
+pub(super) fn water_word(c: &Control) -> u32 {
+    let sixteenths = |v: f32| ((v * 16.0).round() as u32).min(255);
+    if c.water == 0 {
+        return 0;
+    }
+    c.water | ((c.see * 63.0).round() as u32).min(63) << 2 | sixteenths(c.wet) << 8 | sixteenths(c.glints) << 16 | sixteenths(c.drown) << 24
+}
+
 /// The settings as the passes of ours read them.
 pub(super) fn words(c: &Control, whole: u32, cut: u32, near: bool) -> [u32; 16] {
     let part = |v: f32, bit: u32| ((v * 100.0).round() as u32).min(1023) << bit;

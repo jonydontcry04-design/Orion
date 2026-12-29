@@ -9,7 +9,7 @@ pub(crate) mod checks;
 mod bus;
 mod hardware;
 mod launch;
-pub(crate) use launch::RunningChild;
+pub(crate) use launch::{RunningChild, has_game_window};
 mod legacy_config;
 mod paths;
 mod runner;

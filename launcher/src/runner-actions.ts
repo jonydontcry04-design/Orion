@@ -28,7 +28,7 @@ function restoreRunnerField(key: string): void {
   const options = state.config.linux
   if (!field || !options) return
   field.value = pinKeys.includes(key as Pin) ? options.pins[key as Pin] ?? ''
-    : key === 'runner' ? options.runner : options[key as RunnerPath]
+    : key === 'runner' ? options.runner : options[key as RunnerPath] ?? ''
   syncDropdowns(field)
 }
 
@@ -177,13 +177,16 @@ export async function runRunnerAction(action: string): Promise<void> {
   } finally {
     state.setupBusy = null
     if (revision === state.setupRevision && config === JSON.stringify(state.config)) {
-      const details = installed + (failure || t('Files and runner found. Vulkan and gameplay are unverified.'))
+      const mac = facts.runnerChoices.includes('crossover')
+      const details = installed + (failure || (mac
+        ? t('Files and runner found, but the engine has not been adapted to macOS or tested on it. The game may not start.')
+        : t('Files and runner found. Vulkan and gameplay are unverified.')))
       setupReport.current = { config, error: !!failure, details }
       if (checked) {
         // A background scan started while the manual check was pending is older too.
         state.setupRevision++
         state.setupChecks = state.setupChecks.filter(check => check.id !== 'setup')
-        state.setupChecks.push({ id: 'setup', title: 'Linux setup', status: failure ? 'bad' : 'ok',
+        state.setupChecks.push({ id: 'setup', title: mac ? 'macOS setup' : 'Linux setup', status: failure ? 'bad' : mac ? 'warn' : 'ok',
           detail: details, admin: false, reboot: false })
         if (failure) {
           const paths = document.querySelector<HTMLDetailsElement>('#runner-paths')

@@ -3,6 +3,13 @@ import { getLanguage, t } from './i18n'
 // The native launcher sends these formatted status strings over IPC. Localize
 // known messages for display only; the diagnostic log still receives the original.
 const formattedMessages: readonly [RegExp, string][] = [
+  [/^This package does not include the engine \(orion\.exe\)\. Extract orion-win64\.zip into this folder: (.+)$/, 'This package does not include the engine (orion.exe). Extract orion-win64.zip into this folder: {0}'],
+  [/^D3DMetal (\S+) is too old for the engine\. It needs 4\.0 beta 3 or newer\.$/, 'D3DMetal {0} is too old for the engine. It needs 4.0 beta 3 or newer.'],
+  [/^CrossOver has no bottle with this name: (.+)$/, 'CrossOver has no bottle with this name: {0}'],
+  [/^(\d+|\?) GB RAM\. (\d+|\?) GB free for the shader cache\.$/, '{0} GB RAM. {1} GB free for the shader cache.'],
+  [/^(.+) shares the RAM, so it has no VRAM figure of its own\.$/, '{0} shares the RAM, so it has no VRAM figure of its own.'],
+  [/^(?:Linux|macOS) runner terminated by signal (\d+)$/, 'The runner was closed by signal {0}.'],
+  [/^(?:Linux|macOS) runner exited \((.+)\)\. Check the launcher log\.$/, 'The runner exited ({0}). Check the launcher log.'],
   [/^(.+) is in the mods folder already\. Nothing was changed\.$/, '{0} is in the mods folder already. Nothing was changed.'],
   [/^Orion could not resolve the import (\S+) \(0xC0000409\)\. See launcher\.log for details\.$/, 'Orion could not resolve the import {0} (0xC0000409). See launcher.log for details.'],
   [/^containers\s+scanning for shaders \(files scanned: (\d+), unique shaders: (\d+), processed: (\d+)\)$/i, '{0} files scanned · {1} shaders found · {2} processed'],

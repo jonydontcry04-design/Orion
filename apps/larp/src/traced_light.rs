@@ -649,7 +649,10 @@ pub(crate) unsafe fn install(hash: &str, image: usize) {
             tracedlight::installed(mode);
             tracing::info!(mode = mode.name(), "traced light: installed");
         }
-        Err(why) => tracing::warn!(mode = mode.name(), why, "traced light: off"),
+        Err(why) => {
+            tracedlight::not_installed(mode, why);
+            tracing::warn!(mode = mode.name(), why, "traced light: off");
+        }
     }
 }
 

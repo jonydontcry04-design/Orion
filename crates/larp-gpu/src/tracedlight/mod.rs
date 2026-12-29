@@ -14,16 +14,18 @@
 mod camera;
 mod config;
 mod gpu;
+mod state;
 mod surfaces;
 #[cfg(test)]
 mod tests;
 
+pub use state::{State, ask, state};
 pub use surfaces::{Lane, Surfaces};
 
 use camera::{Frame, Lens, NearSphere, Rays};
 use config::Params;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::{Acquire, Relaxed, Release}};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::{Acquire, Relaxed, Release}};
 
 /// What is traced.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -136,8 +138,6 @@ static ASKED: AtomicU8 = AtomicU8::new(0);
 static RUNNING: AtomicU8 = AtomicU8::new(0);
 /// Frame resets so far: what a frame left behind serves no later than the next.
 static EPOCH: AtomicU64 = AtomicU64::new(0);
-static TRACED: AtomicU64 = AtomicU64::new(0);
-static REFUSED: [AtomicU32; Refusal::ALL.len()] = [const { AtomicU32::new(0) }; Refusal::ALL.len()];
 static WORK: Mutex<Option<gpu::Work>> = Mutex::new(None);
 
 fn work() -> std::sync::MutexGuard<'static, Option<gpu::Work>> {
@@ -152,6 +152,12 @@ pub fn supported(mode: Mode) -> Result<(), &'static str> {
     let host = crate::host::host().ok_or("there is no Direct3D 12 graphics card")?;
     gpu::supported(&host.device)?;
     if mode.traces(Lane::Sun) { gpu::binds_sun(&host.device) } else { Ok(()) }
+}
+
+/// Nothing was placed though `mode` was asked for at this start, for the settings menu to tell.
+pub fn not_installed(mode: Mode, why: &'static str) {
+    ASKED.store(mode as u8, Release);
+    state::never(why);
 }
 
 /// The title's hooks are in place, and `mode` was asked for at this start.
@@ -180,7 +186,7 @@ pub fn epoch() -> u64 {
 
 /// A change waits for the title's frame reset, which makes our textures too.
 pub(crate) fn wants_reset() -> bool {
-    ASKED.load(Relaxed) != RUNNING.load(Relaxed)
+    INSTALLED.load(Relaxed) && ASKED.load(Relaxed) != RUNNING.load(Relaxed)
 }
 
 /// The title's frame reset: what is asked is taken from here on.
@@ -194,6 +200,7 @@ pub(crate) fn frame_reset() {
     if mode != was {
         // Every list that names what this frees holds it too.
         *work() = None;
+        state::changed();
         tracing::info!(mode = mode.name(), "traced light: the choice taken at the title's frame reset");
     }
 }
@@ -248,9 +255,9 @@ pub struct Light {
     pub frame: u64,
 }
 
-/// Counts a frame the title's light was kept in.
+/// The title's light was kept in a frame.
 pub fn refused(why: Refusal) {
-    REFUSED[why as usize].fetch_add(1, Relaxed);
+    state::refused(why);
 }
 
 /// Writes the traced light into our texture. On an error the texture is as it was.
@@ -303,7 +310,7 @@ pub unsafe fn trace(command: usize, light: &Light) -> Result<(), Refusal> {
             .ok_or(Refusal::Dispatch)
         })
     };
-    if done.is_ok() && TRACED.fetch_add(1, Relaxed) == 0 {
+    if done.is_ok() && lane == Lane::Indirect && state::traced() {
         tracing::info!(mode = mode.name(), ?size, "traced light: first frame");
     }
     done

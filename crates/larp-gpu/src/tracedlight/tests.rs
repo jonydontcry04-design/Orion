@@ -270,3 +270,36 @@ fn only_a_card_with_both_features_is_taken_whoever_made_it() {
         assert_eq!(gpu::verdict(Some(11), model), Err(gpu::NO_MODEL));
     }
 }
+
+#[test]
+fn the_menu_is_told_what_runs_and_what_stands_in_the_way() {
+    use super::state::*;
+    let (off, on) = (Mode::Off, Mode::Occlusion);
+    let runs = Seen { asked: on, running: on, installed: Ok(()), upscaled: true, traced: true, refused: None };
+    let told = |seen: Seen| {
+        let State { active, reason, .. } = seen.told();
+        (active, reason)
+    };
+    assert_eq!(told(runs), (on, None));
+    let refused = Some(Refusal::NoScene);
+    assert_eq!(told(Seen { traced: false, refused, ..runs }), (off, Some(Refusal::NoScene.text())));
+    assert_eq!(told(Seen { refused, ..runs }), (on, Some(Refusal::NoScene.text())), "in part");
+    assert_eq!(told(Seen { traced: false, ..runs }), (off, Some(NO_FRAME)));
+    assert_eq!(told(Seen { upscaled: false, ..runs }), (off, Some(NO_UPSCALER)));
+    assert_eq!(told(Seen { asked: Mode::Contact, ..runs }), (on, Some(WAITS)));
+    assert_eq!(told(Seen { asked: off, ..runs }), (on, Some(WAITS)));
+    let bare = Seen { running: off, installed: Err(gpu::NO_RAYS), traced: false, ..runs };
+    assert_eq!(told(bare), (off, Some(gpu::NO_RAYS)));
+    assert_eq!(told(Seen { asked: off, ..bare }), (off, None), "off and never asked for");
+}
+
+/// The one test that touches what the whole process shares: nothing is placed in a test.
+#[test]
+fn with_no_hooks_nothing_can_be_asked_and_no_reset_is_wanted() {
+    assert_eq!(super::ask(Mode::Occlusion), Err(super::state::NEXT_START));
+    super::not_installed(Mode::Contact, gpu::NO_MODEL);
+    assert_eq!(super::state(), super::State { asked: Mode::Contact, active: Mode::Off, reason: Some(gpu::NO_MODEL) });
+    assert_eq!(super::running(), Mode::Off);
+    assert!(!super::wants_reset(), "or every frame would ask the title for one");
+    super::ASKED.store(0, std::sync::atomic::Ordering::Release);
+}

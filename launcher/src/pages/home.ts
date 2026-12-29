@@ -114,7 +114,7 @@ function updatesCard(): string {
   const action = !automatic ? ''
     : available ? `<button type="button" class="btn sm primary" data-action="review-update">${tx('Update v{0}', info!.latestVersion)}</button>`
     : `<button type="button" class="btn sm ghost" data-action="check-update"${state.updateChecking || state.updateInstalling ? ' disabled' : ''}>${tx('Check for updates')}</button>`
-  return `<p class="o-figure"><b dir="ltr">v${esc(state.boot.appVersion)}</b></p>
+  return `<p class="o-figure"><b dir="ltr">ORION V${esc(state.boot.appVersion)}</b></p>
     <p class="o-note">${chip(available ? 'warn' : automatic && info ? 'ok' : 'idle', status)}</p>
     ${action ? `<div class="o-card-foot">${action}</div>` : ''}`
 }

@@ -1140,7 +1140,7 @@ function mountShell(): void {
       </main>
 
       ${actionbar()}
-      <p class="orion-foot"><b>Orion</b><bdi dir="ltr">v${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>Powered by passion</span></p>
+      <p class="orion-foot"><b>ORION</b><bdi dir="ltr">V${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>Powered by passion</span></p>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 

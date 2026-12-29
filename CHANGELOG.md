@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0 - Automatic settings, recovery and a home page
+
+Everything here was run on one PC (Windows 11, an AMD card with 8 GB). Other cards and systems are supported by the code but were not tested for this release.
+
+- **Automatic quality.** A new choice beside the quality presets picks the one for this PC from the card's memory, the display and what fits, and from the launcher's own benchmarks once there are any. New installations start on it. It says why it chose, and Undo goes back.
+- **Last settings that worked.** After a crash, the launcher offers the settings of the last game of ten minutes or more that ended well. The settings in use stay as a profile, and mods are never touched.
+- **Launcher.** A home page, a top bar, notices in one place and settings grouped by area. It hides and rests while the game runs and comes back when it ends. It starts in Mexican Spanish and asks for Resizable BAR when Windows says it is off.
+- **Connection check.** Shows where a slow connection starts: the PC, the router, the provider or the server.
+- **Updates.** Only ORION's own releases are read, and only after asking. An interrupted download continues, and an update that never opens offers the version it replaced.
+- **Stability.** Late shaders share one second of waiting per frame, a particle program is never given more work than a card takes, and ray tracing builds a scene only after its parts.
+- **Panels.** F9 and F10 are in Mexican Spanish and use the launcher's palette.
+- **Diagnostics.** A stack overflow now names who led to it in the crash log, and `LARP_AB_RUN` compares a switch with itself off inside one run.
+- **Cache.** The shader translation did not change from 1.0.0: keep your cache. The new program makes its pipelines again at the first start.
+
 ## 1.0.0 - First ORION release
 
 The first release under the ORION name. It is built on VODKA 0.9.2, whose history follows below, and adds the following to it. Everything here was run on one PC (Windows 11, an AMD card with 8 GB); other hardware is untested.

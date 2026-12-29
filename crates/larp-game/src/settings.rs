@@ -101,6 +101,8 @@ pub enum Target {
     FullReflections,
     /// Light decided by the layer's own rays: a choice's value is `tracedlight::Mode`.
     TracedLight,
+    /// Light from paths the layer traces itself: a choice's value is `pathtracing::Profile`.
+    PathTracing,
     /// Whether the title hands its reflections on unfiltered for Ray Reconstruction to clean
     /// (`larp_gpu::rrraw`): 0 off, 1 on.
     RawReflections,
@@ -192,7 +194,7 @@ impl Target {
             Target::TextureSharpness => Some("sharp"),
             Target::AnisotropicFiltering => Some("on"),
             Target::FullReflections => Some("off"),
-            Target::TracedLight => Some("off"),
+            Target::TracedLight | Target::PathTracing => Some("off"),
             Target::RawReflections => Some("off"),
             Target::FirstPerson => Some("off"),
             Target::FirstPersonFov => Some("game"),
@@ -276,6 +278,7 @@ impl Target {
             | Target::AnisotropicFiltering
             | Target::FullReflections
             | Target::TracedLight
+            | Target::PathTracing
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov
@@ -705,7 +708,7 @@ impl Setting {
     /// this PC's own, and older launchers refuse a profile with a key they do
     /// not know.
     pub const fn in_profiles(&self) -> bool {
-        !matches!(self.page, Page::Controller) && !matches!(self.target, Target::TracedLight)
+        !matches!(self.page, Page::Controller) && !matches!(self.target, Target::TracedLight | Target::PathTracing)
     }
 
     /// Whether the option is given at the launch alone, by its environment
@@ -1341,6 +1344,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("corners half", 2.0), c("corners", 1.0), c("contact", 3.0), c("contact and sun", 4.0)],
         when: When::Start("the title's lighting is hooked before it starts"),
         env: Some("LARP_TRACED_LIGHT"),
+    },
+    Setting {
+        key: "path_tracing",
+        page: Page::Picture,
+        label: "Path tracing",
+        about: "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.",
+        target: Target::PathTracing,
+        choices: &[c("off", 0.0), c("lite", 1.0), c("balanced", 2.0), c("high", 3.0), c("ultra", 4.0)],
+        when: When::Start("the title's pipelines are made with a place for it"),
+        env: Some("LARP_PATH_TRACING"),
     },
     Setting {
         key: "depth_of_field",

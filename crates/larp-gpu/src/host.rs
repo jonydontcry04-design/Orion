@@ -433,7 +433,6 @@ impl<R: std::borrow::Borrow<ID3D12Resource>> CopyUp<R> {
 }
 
 mod copy_stream;
-mod copy_wait;
 
 /// Share one copy list across preparation phases for disjoint destinations.
 /// Each drain resolves its own overlaps. Flush before a later drain of the
@@ -2006,7 +2005,6 @@ mod prelude_upload_tests {
 pub(crate) fn copy_line(frames: f64) {
     let c: [u64; 2 * COPY_CLASSES + 3] = std::array::from_fn(|i| COPY_COUNTS[i].swap(0, Ordering::Relaxed));
     let waits = COPY_WAITS.each_ref().map(|c| c.swap(0, Ordering::Relaxed));
-    copy_wait::line(frames);
     let p: [u64; 2 * COPY_CLASSES + 1] = std::array::from_fn(|i| PRELUDE_UPLOAD_COUNTS[i].swap(0, Ordering::Relaxed));
     let n = |v: u64| v as f64 / frames;
     let mb = |v: u64| v as f64 / 1e6 / frames;
@@ -14674,17 +14672,6 @@ impl Host {
         COPY_WAITS[0].fetch_add(1, Ordering::Relaxed);
         // SAFETY: a plain query.
         if unsafe { self.copy_fence.GetCompletedValue() } >= value {
-            return;
-        }
-        // The copies are done long before a queue with work enough gets to
-        // them, and the queue's own wait costs it time all the same.
-        if queue == crate::queues::GRAPHICS
-            && copy_wait::done_on_the_cpu(&self.copy_fence, value, || {
-                // SAFETY: a plain query.
-                let done = unsafe { self.fences[queue].GetCompletedValue() };
-                self.signalled[queue].load(Ordering::Acquire).saturating_sub(done)
-            })
-        {
             return;
         }
         // SAFETY: our queue and the copy queue's fence, at a value whose

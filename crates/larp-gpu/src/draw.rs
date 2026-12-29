@@ -8101,6 +8101,10 @@ impl State {
             let complete = rtvs.len() == self.target_handles.len();
             crate::rr::gbuffer::bound(&gb_slots, self.depth, gb_depth_fmt, complete);
         }
+        if crate::pathtracing::enabled() && self.target_views.len() == self.target_handles.len() {
+            let targets = self.target_views.iter().map(|r| (r.resource as usize, r.desc().map_or(0, |d| d.Format.0 as u32)));
+            crate::pathtracing::note_targets(targets, self.depth != 0);
+        }
         self.targets_key = self.targets.iter().fold(self.depth as u64, |key, &t| key.rotate_left(17) ^ t as u64) << 2 | 2;
         // SAFETY: an open list; the views were just made.
         unsafe {

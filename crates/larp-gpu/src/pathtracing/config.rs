@@ -88,7 +88,6 @@ pub(super) struct Control {
     pub(super) sun: f32,
     pub(super) lamps: bool,
     pub(super) mirrors: bool,
-    pub(super) glow: bool,
     /// How many lamps a pixel asks.
     pub(super) picks: u32,
     /// What of the title's own light is left out (`CUT` in mod.rs).
@@ -160,7 +159,6 @@ impl Control {
         sun: 1.0,
         lamps: true,
         mirrors: true,
-        glow: true,
         picks: 1,
         cut: 3,
         merge: 0.5,
@@ -217,7 +215,6 @@ impl Control {
             "sun" => self.sun = v.clamp(0.0, 1.0),
             "lamps" => self.lamps = v != 0.0,
             "mirrors" => self.mirrors = v != 0.0,
-            "glow" => self.glow = v != 0.0,
             "picks" => self.picks = (v as u32).clamp(1, 8),
             "cut" => self.cut = v as u32 & 31,
             "merge" => self.merge = v.clamp(0.0, 2.0),

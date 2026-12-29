@@ -99,8 +99,8 @@ fn off_takes_nothing_and_leaves_nothing_out() {
 #[test]
 fn the_words_are_where_the_shaders_read_them() {
     let c = Profile::Balanced.control();
-    let w = words(&c, 15, 3, true);
-    assert_eq!((w[0], w[1], w[6] & 255, w[6] >> 16 & 31, w[7]), (4, 1, 15, 3, 1));
+    let w = words(&c, 7, 3, true);
+    assert_eq!((w[0], w[1], w[6] & 255, w[6] >> 16 & 31, w[7]), (4, 1, 7, 3, 1));
     assert_eq!(w[14] & (config::CACHE | config::GRID | config::HINTED | CLEAN | config::HALF), config::CACHE | config::GRID | config::HINTED | CLEAN);
     // (BUDGET: 64 cells a unit, which has to stay below TODO_MAX.)
     assert!(Profile::ALL.iter().all(|p| u64::from(p.control().cells * 16 * 64) <= memory::TODO));
@@ -235,7 +235,8 @@ fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
             ("OFF_HINTED", "PIXELS * 4"), ("OFF_HINT_CUT", "HINTS * 32"), ("OFF_SEEN", "256 + PIXELS / 64 * 256"), ("OFF_EVEN", "PIXELS / 64 * 48"),
             ("OFF_READY", "17664"), ("OFF_SHORE", "131072"), ("OFF_SHORE_WIDE", "2048"), ("OFF_GLASS", "256 + PANES * 36"), ("OFF_FIT", "PIXELS / 64 * 8"),
             ("OFF_NAME", "4096"), ("OFF_RISE", "16 + PIXELS / 64 * 16"), ("OFF_WATER", "256 + PANES * 16"), ("OFF_FROM", "TODO_MAX * 16"),
-            ("OFF_FIRST", "TODO_MAX * 8"), ("OFF_CLEAN", "256"), ("OFF_PAST", "PIXELS * 56"), ("OFF_MOVED", "PIXELS * 8"), ("OFF_SHONE", "PIXELS * 8"), ("OFF_END", "0"),
+            ("OFF_FIRST", "TODO_MAX * 8"), ("OFF_CLEAN", "256"), ("OFF_PAST", "PIXELS * 56"), ("OFF_MOVED", "PIXELS * 8"), ("OFF_SHONE", "PIXELS * 8"), ("OFF_TINT", "PIXELS * 4 + 524288"),
+            ("OFF_HUE", "CELLS * 8"), ("OFF_END", "0"),
         ];
         let mut end = 65536;
         for (name, length) in areas {
@@ -244,6 +245,8 @@ fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
             end = at + l.at(length);
         }
         assert_eq!(l.at("OFF_END"), room.bytes(), "{room:?}");
+        assert_eq!((l.at("OFF_TINT"), l.at("OFF_HUE") - l.at("OFF_TINT")), (room.tints(), room.tint_bytes()));
+        assert!(room.tints().is_multiple_of(512), "where a copy may begin");
         assert!(room.bytes() < 1 << 32, "a shader's address has 32 bits");
         // The last of each kind lies in its own area.
         for (last, bytes, end) in [
@@ -251,13 +254,49 @@ fn the_areas_follow_each_other_and_end_where_the_buffer_does() {
             ("rayAt(RAYS - 1)", 8, "foundAt(0)"), ("foundAt(RAYS - 1)", 8, "OFF_STUFF"), ("stuffAt(PIXELS - 1)", 4, "OFF_HINT"),
             ("cleanAt(PIXELS - 1, 1)", 16, "OFF_STUFF"), ("pastLight(PIXELS - 1, 1)", 8, "pastGlow(0, 0)"), ("pastGlow(PIXELS - 1, 1)", 8, "pastThru(0, 0)"),
             ("pastThru(PIXELS - 1, 1)", 4, "pastSquare(0, 0)"), ("pastSquare(PIXELS - 1, 1)", 4, "pastFace(0, 0)"), ("pastFace(PIXELS - 1, 1)", 4, "OFF_MOVED"),
-            ("thruAt(PIXELS - 1, 1)", 4, "OFF_SHONE"), ("shoneAt(PIXELS - 1, 1)", 4, "OFF_END"),
+            ("thruAt(PIXELS - 1, 1)", 4, "OFF_SHONE"), ("shoneAt(PIXELS - 1, 1)", 4, "OFF_TINT"),
+            ("hueAt(CELLS - 1)", 8, "OFF_END"),
         ] {
             assert!(l.at(last) + bytes <= l.at(end), "{last} runs into {end}");
         }
     }
     let l = Layout::read(Room::of([1280, 720], 18, false, false).unwrap());
     assert_eq!((l.at("TODO_MAX"), l.at("HINTS")), (memory::TODO, memory::HINTS));
+}
+
+/// Nothing of how the title makes its colours is in the shaders, neither its tables nor its steps.
+#[test]
+fn no_material_program_of_the_title_is_repeated() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pathtracing/shaders");
+    assert!(!folder.join("rules.hlsli").exists() && !folder.join("colour.hlsli").exists());
+    let gone = [
+        "RULES", "EDGES", "MOVES", "LAYERS", "GLOWS", "GLOWING", "titleColour", "titleGlow", "glowRow", "layered", "walls", "unruled", "painted", "marked", "carPart",
+        "celled", "carried", "paletteTint", "tintRow", "stateOf", "gVarnish", "gFinish", "OFF_WORN", "OFF_MOVES",
+    ];
+    for file in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "hlsl" || e == "hlsli")) {
+        let text = std::fs::read_to_string(&file).unwrap();
+        // (what a comment tells is no step)
+        for (i, line) in text.lines().enumerate().map(|(i, l)| (i, l.split("//").next().unwrap())) {
+            for name in gone {
+                let own = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+                let found = line.match_indices(name).any(|(at, _)| !own(line[..at].chars().next_back()) && !own(line[at + name.len()..].chars().next()));
+                assert!(!found, "{}:{}: {name}", file.display(), i + 1);
+            }
+        }
+    }
+}
+
+/// The target with the colours is known by the formats beside it, and by the picture's size.
+#[test]
+fn the_colours_are_copied_as_long_as_there_is_room() {
+    let room = Profile::Lite.room([1920, 1080]).unwrap();
+    assert_eq!(drawn::pitch([1920, 1080], room), Some(7680));
+    assert_eq!(drawn::pitch([1706, 960], Profile::Lite.room([1706, 960]).unwrap()), Some(6912));
+    assert_eq!(drawn::word(6912), 27 << 8);
+    assert_eq!(drawn::pitch([3840, 2160], room), None, "larger than the memory made for it");
+    assert_eq!(drawn::pitch([0, 1080], room), None);
+    // The first bit still says whether there are two scenes.
+    assert_eq!(words(&Profile::High.control(), 7, 3, true)[7] | drawn::word(7680), 1 | 30 << 8);
 }
 
 #[test]
@@ -400,6 +439,13 @@ impl Bench {
     }
 }
 
+/// A colour as screens take it, 8 bits each.
+fn screen(c: [f32; 3]) -> u32 {
+    c.iter().enumerate().fold(255 << 24, |v, (k, c)| {
+        let s = if *c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        v | ((s * 255.0).round() as u32) << (8 * k)
+    })
+}
 fn half(v: f32) -> u32 {
     if v <= 0.0 {
         return 0;
@@ -564,8 +610,13 @@ fn the_denoiser_finds_the_light_and_leaves_no_trail() {
 
 /// A town of plain blocks along streets, seen from one of them, around the camera.
 struct Town {
-    /// Three corners each, nine floats.
-    triangles: Vec<f32>,
+    /// Three corners each, nine floats: the ground, then the houses of three colours.
+    parts: [Vec<f32>; 4],
+}
+/// What each part spreads of the light that falls on it, as the title would draw it.
+const COLOURS: [[f32; 3]; 4] = [[0.25, 0.25, 0.27], [0.7, 0.2, 0.12], [0.18, 0.42, 0.22], [0.72, 0.66, 0.5]];
+fn part(i: i32, j: i32) -> usize {
+    1 + (i * 7 + j * 13).rem_euclid(3) as usize
 }
 const PITCH: f32 = 20.0;
 const EYE: f32 = 1.7;
@@ -574,32 +625,33 @@ fn tall(i: i32, j: i32) -> f32 {
 }
 impl Town {
     fn new() -> Town {
-        let mut t = Town { triangles: Vec::new() };
-        t.face([-300.0, -300.0, -EYE], [0.0, 2.0, 0.0], [2.0, 0.0, 0.0], [300, 300]);
+        let mut t = Town { parts: Default::default() };
+        t.face(0, [-300.0, -300.0, -EYE], [0.0, 2.0, 0.0], [2.0, 0.0, 0.0], [300, 300]);
         for (i, j) in (-15..15).flat_map(|i| (-15..15).map(move |j| (i, j))) {
             let (x, y, z) = (i as f32 * PITCH + 4.0, j as f32 * PITCH + 4.0, -EYE);
             let up = [0.0, 0.0, 2.0];
             let n = [(tall(i, j) / 2.0) as u32, 6];
-            t.face([x, y, z], up, [2.0, 0.0, 0.0], n);
-            t.face([x + 12.0, y + 12.0, z], up, [-2.0, 0.0, 0.0], n);
-            t.face([x, y + 12.0, z], up, [0.0, -2.0, 0.0], n);
-            t.face([x + 12.0, y, z], up, [0.0, 2.0, 0.0], n);
-            t.face([x, y, z + n[0] as f32 * 2.0], [0.0, 2.0, 0.0], [2.0, 0.0, 0.0], [6, 6]);
+            let p = part(i, j);
+            t.face(p, [x, y, z], up, [2.0, 0.0, 0.0], n);
+            t.face(p, [x + 12.0, y + 12.0, z], up, [-2.0, 0.0, 0.0], n);
+            t.face(p, [x, y + 12.0, z], up, [0.0, -2.0, 0.0], n);
+            t.face(p, [x + 12.0, y, z], up, [0.0, 2.0, 0.0], n);
+            t.face(p, [x, y, z + n[0] as f32 * 2.0], [0.0, 2.0, 0.0], [2.0, 0.0, 0.0], [6, 6]);
         }
         t
     }
     /// Squares from `o` along `a` and `b`, seen from the side `b` x `a` looks to.
-    fn face(&mut self, o: [f32; 3], a: [f32; 3], b: [f32; 3], n: [u32; 2]) {
+    fn face(&mut self, part: usize, o: [f32; 3], a: [f32; 3], b: [f32; 3], n: [u32; 2]) {
         let at = |i: u32, j: u32| [0, 1, 2].map(|k| o[k] + a[k] * i as f32 + b[k] * j as f32);
         for (i, j) in (0..n[0]).flat_map(|i| (0..n[1]).map(move |j| (i, j))) {
             for p in [at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)] {
-                self.triangles.extend(p);
+                self.parts[part].extend(p);
             }
         }
     }
-    /// How far along the view and which way the surface faces, for a way with y = 1.
-    fn seen(d: [f32; 3]) -> Option<(f32, [f32; 3])> {
-        let mut best = if d[2] < 0.0 { Some((EYE / -d[2], [0.0, 0.0, 1.0])) } else { None };
+    /// How far along the view, which way the surface faces and which part it is of, for a way with y = 1.
+    fn seen(d: [f32; 3]) -> Option<(f32, [f32; 3], usize)> {
+        let mut best = if d[2] < 0.0 { Some((EYE / -d[2], [0.0, 0.0, 1.0], 0)) } else { None };
         // From crossing to crossing of the streets, block by block.
         for j in 0..15 {
             for i in -15..15 {
@@ -616,17 +668,32 @@ impl Town {
                     }
                     far = far.min(b);
                 }
-                if near < far && near > 0.0 && best.is_none_or(|(t, _)| near < t) {
-                    best = Some((near, n));
+                if near < far && near > 0.0 && best.is_none_or(|(t, ..)| near < t) {
+                    best = Some((near, n, part(i, j)));
                 }
             }
-            if best.is_some_and(|(t, _)| t < (j + 1) as f32 * PITCH) {
+            if best.is_some_and(|(t, ..)| t < (j + 1) as f32 * PITCH) {
                 break;
             }
         }
-        best.filter(|(t, _)| *t < 280.0)
+        best.filter(|(t, ..)| *t < 280.0)
     }
 }
+
+/// How the town is looked at, and what is known of its colours.
+#[derive(Clone, Copy)]
+struct Look<'a> {
+    /// Whether the textures have the colours; else all are the same grey, as where the title
+    /// makes its colours in a way that is not known.
+    known: bool,
+    /// Whether the picture's own colours are there.
+    drawn: bool,
+    /// Which way the camera looks, in radians to the right, and for how many frames.
+    turns: &'a [(f32, u32)],
+}
+/// Where the views of the test's own things lie in its heap.
+const RECORDS: [u32; 2] = [20, 21];
+const TEXTURES: [u32; 2] = [24, 28];
 
 struct Stage {
     bench: Bench,
@@ -636,6 +703,7 @@ struct Stage {
     _below: ID3D12Resource,
     triangles: ID3D12Resource,
     nothing: ID3D12Resource,
+    _materials: Vec<ID3D12Resource>,
 }
 
 impl Stage {
@@ -645,29 +713,32 @@ impl Stage {
         let device = bench.device.clone();
         let device5: ID3D12Device5 = device.cast().unwrap();
         let town = Town::new();
-        let count = town.triangles.len() as u32 / 9;
+        let counts = town.parts.each_ref().map(|p| p.len() as u32 / 9);
         let uav = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         let plain = |size| buffer(&device, size, D3D12_HEAP_TYPE_DEFAULT, uav, D3D12_RESOURCE_STATE_COMMON);
         let nothing = plain(1 << 20);
         // As `crate::rt` lays its copies out: how many parts, where each begins, then the corners.
-        let mut pool = vec![1, 0, count];
-        pool.extend(town.triangles.iter().map(|v| v.to_bits()));
+        let mut pool = vec![counts.len() as u32, 0];
+        counts.iter().for_each(|n| pool.push(pool[pool.len() - 1] + n));
+        let firsts = pool[1..5].to_vec();
+        let corners = pool.len() as u64 * 4;
+        pool.extend(town.parts.iter().flatten().map(|v| v.to_bits()));
         let triangles = plain(pool.len() as u64 * 4);
         bench.write(&triangles, &[(0, &pool)]);
         // SAFETY: descriptions of live buffers.
         let scenes = unsafe {
-            let shape = D3D12_RAYTRACING_GEOMETRY_DESC {
+            let shapes: Vec<_> = counts.iter().zip(&firsts).map(|(&count, &first)| D3D12_RAYTRACING_GEOMETRY_DESC {
                 Type: D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES,
                 Flags: D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE,
                 Anonymous: D3D12_RAYTRACING_GEOMETRY_DESC_0 {
                     Triangles: D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC {
                         VertexFormat: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32G32B32_FLOAT,
                         VertexCount: count * 3,
-                        VertexBuffer: D3D12_GPU_VIRTUAL_ADDRESS_AND_STRIDE { StartAddress: triangles.GetGPUVirtualAddress() + 12, StrideInBytes: 12 },
+                        VertexBuffer: D3D12_GPU_VIRTUAL_ADDRESS_AND_STRIDE { StartAddress: triangles.GetGPUVirtualAddress() + corners + u64::from(first) * 36, StrideInBytes: 12 },
                         ..Default::default()
                     },
                 },
-            };
+            }).collect();
             let mut build = |inputs: D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS| {
                 let mut sizes = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
                 device5.GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut sizes);
@@ -685,8 +756,8 @@ impl Stage {
             };
             let fast = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
             let below = build(D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS {
-                Type: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL, Flags: fast, NumDescs: 1, DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
-                Anonymous: D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS_0 { pGeometryDescs: &shape },
+                Type: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL, Flags: fast, NumDescs: shapes.len() as u32, DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
+                Anonymous: D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS_0 { pGeometryDescs: shapes.as_ptr() },
             });
             let mut one = D3D12_RAYTRACING_INSTANCE_DESC { AccelerationStructure: below.GetGPUVirtualAddress(), _bitfield1: 0xff << 24, ..Default::default() };
             (one.Transform[0], one.Transform[5], one.Transform[10]) = (1.0, 1.0, 1.0);
@@ -707,7 +778,74 @@ impl Stage {
             (0..64).for_each(|i| device.CreateShaderResourceView(&nothing, Some(&raw), D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start.ptr + i * step }));
             (scenes, below)
         };
-        Stage { bench, own, scenes: scenes.0, _below: scenes.1, triangles, nothing }
+        let mut stage = Stage { bench, own, scenes: scenes.0, _below: scenes.1, triangles, nothing, _materials: Vec::new() };
+        stage.materials();
+        stage
+    }
+
+    /// A record of 116 bytes for each part, with a texture of its colour; the same, all grey.
+    fn materials(&mut self) {
+        use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R8G8B8A8_UNORM;
+        for (set, colours) in [COLOURS, [[0.5; 3]; 4]].into_iter().enumerate() {
+            let mut records = vec![0u32; 29 * 4];
+            for (i, c) in colours.into_iter().enumerate() {
+                let slot = TEXTURES[set] + i as u32;
+                records[i * 29] = (10 + i as u32) << 22;
+                records[i * 29 + 13] = slot;
+                let texel = c.iter().enumerate().fold(255 << 24, |v, (k, c)| v | ((c * 255.0).round() as u32) << (8 * k));
+                let made = self.texture([4, 4], DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_NONE, &[texel; 16], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                // SAFETY: a view of a live texture in our own heap.
+                unsafe { self.bench.device.CreateShaderResourceView(&made, None, self.slot(slot)) };
+                self._materials.push(made);
+            }
+            let held = upload(&self.bench.device, &records);
+            let raw = D3D12_SHADER_RESOURCE_VIEW_DESC {
+                Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32_TYPELESS, ViewDimension: D3D12_SRV_DIMENSION_BUFFER,
+                Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+                Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 { Buffer: D3D12_BUFFER_SRV { NumElements: records.len() as u32, Flags: D3D12_BUFFER_SRV_FLAG_RAW, ..Default::default() } },
+            };
+            // SAFETY: as above.
+            unsafe { self.bench.device.CreateShaderResourceView(&held, Some(&raw), self.slot(RECORDS[set])) };
+            self._materials.push(held);
+        }
+    }
+
+    fn slot(&self, slot: u32) -> D3D12_CPU_DESCRIPTOR_HANDLE {
+        // SAFETY: plain questions to a live heap and its device.
+        let (start, step) = unsafe {
+            (self.bench.heap.GetCPUDescriptorHandleForHeapStart(), self.bench.device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV))
+        };
+        D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start.ptr + (slot * step) as usize }
+    }
+
+    /// A texture of four bytes a pixel that holds `words`, left in `state`.
+    fn texture(
+        &mut self, [w, h]: [u32; 2], format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT, flags: D3D12_RESOURCE_FLAGS, words: &[u32], state: D3D12_RESOURCE_STATES,
+    ) -> ID3D12Resource {
+        let desc = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D, Width: w.into(), Height: h, DepthOrArraySize: 1, MipLevels: 1, Format: format,
+            SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Flags: flags, ..Default::default()
+        };
+        let pitch = (w * 4).next_multiple_of(256);
+        let mut rows = vec![0u32; (pitch / 4 * h) as usize];
+        words.chunks_exact(w as usize).enumerate().for_each(|(y, line)| rows[y * (pitch / 4) as usize..][..w as usize].copy_from_slice(line));
+        let up = upload(&self.bench.device, &rows);
+        let mut made: Option<ID3D12Resource> = None;
+        // SAFETY: plain creation, and a copy of whole rows that is waited for.
+        unsafe {
+            let heap = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
+            self.bench.device.CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, None, &mut made).unwrap();
+            let made = made.unwrap();
+            let place = |r: &ID3D12Resource, anonymous, kind| D3D12_TEXTURE_COPY_LOCATION { pResource: std::mem::transmute_copy(r), Type: kind, Anonymous: anonymous };
+            let from = place(&up, D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
+                Offset: 0, Footprint: D3D12_SUBRESOURCE_FOOTPRINT { Format: format, Width: w, Height: h, Depth: 1, RowPitch: pitch } } }, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT);
+            let to = place(&made, D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 }, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX);
+            self.bench.go(|l, _| {
+                l.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+                gpu::turn(l, &made, D3D12_RESOURCE_STATE_COPY_DEST, state);
+            });
+            made
+        }
     }
 
     /// The title's depth, normals and shadow mask, all lit, as the sun's passes find them.
@@ -722,45 +860,26 @@ impl Stage {
         let depth: Vec<u32> = faces.chunks_exact(4).map(|f| { let z = f32::from_bits(f[0]); if z > 0.0 { NEAR / z } else { 0.0 }.to_bits() }).collect();
         let normals: Vec<u32> = faces.chunks_exact(4).map(|f| packed(f[1])).collect();
         let lit = vec![u32::MAX; depth.len()];
-        let (mut out, step) = (Vec::new(), unsafe { self.bench.device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV) } as usize);
-        for (slot, format, words) in [(10usize, DXGI_FORMAT_R32_FLOAT, &depth), (11, DXGI_FORMAT_R8G8B8A8_UNORM, &normals), (12, DXGI_FORMAT_R8G8B8A8_UNORM, &lit)] {
-            let desc = D3D12_RESOURCE_DESC {
-                Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D, Width: w.into(), Height: h, DepthOrArraySize: 1, MipLevels: 1, Format: format,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, ..Default::default()
-            };
-            let pitch = (w * 4).next_multiple_of(256);
-            let mut rows = vec![0u32; (pitch / 4 * h) as usize];
-            words.chunks_exact(w as usize).enumerate().for_each(|(y, line)| rows[y * (pitch / 4) as usize..][..w as usize].copy_from_slice(line));
-            let up = upload(&self.bench.device, &rows);
-            let mut made: Option<ID3D12Resource> = None;
-            // SAFETY: plain creation, a copy of whole rows, and a view of it in our own heap.
+        let mut out = Vec::new();
+        for (slot, format, words) in [(10u32, DXGI_FORMAT_R32_FLOAT, &depth), (11, DXGI_FORMAT_R8G8B8A8_UNORM, &normals), (12, DXGI_FORMAT_R8G8B8A8_UNORM, &lit)] {
+            let state = if slot == 12 { D3D12_RESOURCE_STATE_UNORDERED_ACCESS } else { D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+            let made = self.texture([w, h], format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, words, state);
+            // SAFETY: views of a live texture in our own heap.
             unsafe {
-                let heap = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
-                self.bench.device.CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, None, &mut made).unwrap();
-                let made = made.unwrap();
-                let place = |r: &ID3D12Resource, anonymous, kind| D3D12_TEXTURE_COPY_LOCATION { pResource: std::mem::transmute_copy(r), Type: kind, Anonymous: anonymous };
-                let from = place(&up, D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
-                    Offset: 0, Footprint: D3D12_SUBRESOURCE_FOOTPRINT { Format: format, Width: w, Height: h, Depth: 1, RowPitch: pitch } } }, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT);
-                let to = place(&made, D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 }, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX);
-                self.bench.go(|l, _| {
-                    l.CopyTextureRegion(&to, 0, 0, 0, &from, None);
-                    gpu::turn(l, &made, D3D12_RESOURCE_STATE_COPY_DEST, if slot == 12 { D3D12_RESOURCE_STATE_UNORDERED_ACCESS } else { D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE });
-                });
-                let at = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: self.bench.heap.GetCPUDescriptorHandleForHeapStart().ptr + slot * step };
                 if slot == 12 {
-                    self.bench.device.CreateUnorderedAccessView(&made, None, None, at);
+                    self.bench.device.CreateUnorderedAccessView(&made, None, None, self.slot(slot));
                 } else {
-                    self.bench.device.CreateShaderResourceView(&made, None, at);
+                    self.bench.device.CreateShaderResourceView(&made, None, self.slot(slot));
                 }
-                out.push(made);
             }
+            out.push(made);
         }
         out
     }
 
-    /// `frames` of the town with these settings: the light raw, the light denoised (none without
-    /// a denoiser), and what each group took on average over the second half of them.
-    fn frames(&mut self, size: [u32; 2], room: Room, control: &Control, frames: u32) -> (Vec<[f32; 3]>, Option<Vec<[f32; 3]>>, Vec<(&'static str, f64)>, u32, f64) {
+    /// The town with these settings, looked at like that: the light raw, the light denoised (none
+    /// without a denoiser), and what each group took on average over the second half of the last turn.
+    fn frames(&mut self, size: [u32; 2], room: Room, control: &Control, look: Look) -> (Vec<[f32; 3]>, Option<Vec<[f32; 3]>>, Vec<(&'static str, f64)>, u32, f64) {
         let [w, h] = size;
         let host = crate::host::host().unwrap();
         let world = host.uav_buffer(crate::hostmem::Pool::RayTracing, room.bytes()).expect("memory on the card");
@@ -768,44 +887,81 @@ impl Stage {
         let layout = Layout::read(room);
         let f = f32::to_bits;
         let tall_ = h as f32 / w as f32;
-        let mut faces = Vec::with_capacity((w * h * 4) as usize);
-        let mut moved = Vec::with_capacity((w * h) as usize);
-        for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
-            let ndc = [(x as f32 + 0.5) / w as f32 * 2.0 - 1.0, 1.0 - (y as f32 + 0.5) / h as f32 * 2.0];
-            // The street is wet, the houses are dull.
-            faces.extend(match Town::seen([ndc[0], 1.0, ndc[1] * tall_]) {
-                Some((z, n)) => [f(z), normal(n), if n[2] > 0.5 { 50 } else { 160 }, 0x00ff_ffff],
-                None => [0; 4],
-            });
-            moved.push((x + 512) * 8 | (y + 512) * 8 << 16);
-        }
-        let shadow = self.pictures(size, &faces);
         let sky: Vec<u32> = std::iter::repeat_n(halves([0.35, 0.5, 0.8], 0.0), 256 * 256).flatten().collect();
-        self.bench.write(&world, &[
-            (1024, &sky[..32 * 32 * 2]), (layout.at("OFF_FINE"), &sky), (layout.at("OFF_FG"), &faces), (layout.at("OFF_MOVED"), &moved),
-        ]);
+        self.bench.write(&world, &[(1024, &sky[..32 * 32 * 2]), (layout.at("OFF_FINE"), &sky)]);
         let sun = [0.35f32, -0.45, 0.82];
-        let words = words(control, 15, 3, false);
+        #[allow(unused_mut)]
+        let mut words = words(control, 7, 3, false);
         let mut spent: Vec<(&'static str, f64)> = Vec::new();
         let mut fastest = f64::MAX;
-        for frame in 0..frames {
+        let camera = |turn: f32| {
+            let (s, c) = turn.sin_cos();
+            [f(c), f(-s), 0, f(1.0), 0, 0, f(tall_), 0, f(s), f(c), 0, 0, 0, 0, 0, 0]
+        };
+        let (mut frame, mut before, mut shadow, mut tints) = (0u32, look.turns[0].0, Vec::new(), None);
+        let frames = look.turns[look.turns.len() - 1].1;
+        for (at, now) in look.turns.iter().enumerate().flat_map(|(at, (_, frames))| (0..*frames).map(move |now| (at, now))) {
+            let turn = look.turns[at].0;
+            if now == 0 {
+                let (s, c) = turn.sin_cos();
+                let (mut faces, mut colours) = (Vec::with_capacity((w * h * 4) as usize), Vec::with_capacity((w * h) as usize));
+                for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                    let ndc = [(x as f32 + 0.5) / w as f32 * 2.0 - 1.0, 1.0 - (y as f32 + 0.5) / h as f32 * 2.0];
+                    let way = [ndc[0] * c + s, c - ndc[0] * s, ndc[1] * tall_];
+                    // The street is wet, the houses are dull.
+                    let seen = Town::seen([way[0] / way[1], 1.0, way[2] / way[1]]);
+                    faces.extend(match seen {
+                        Some((t, n, _)) => [f(t / way[1]), normal(n), if n[2] > 0.5 { 50 } else { 160 }, 0x00ff_ffff],
+                        None => [0; 4],
+                    });
+                    colours.push(seen.map_or(0, |(.., part)| screen(COLOURS[part])));
+                }
+                shadow = self.pictures(size, &faces);
+                self.bench.write(&world, &[(layout.at("OFF_FG"), &faces)]);
+                tints = look.drawn.then(|| {
+                    let format = windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+                    self.texture(size, format, D3D12_RESOURCE_FLAG_NONE, &colours, D3D12_RESOURCE_STATE_COPY_SOURCE)
+                });
+            }
             let tick = frame + 2;
+            frame += 1;
             let mut head = [0u32; 32];
             head[..8].copy_from_slice(&[tick, 0x5054_3237, room.pixels, room.word(), w, h, 0, f(1.0)]);
-            head[8..20].copy_from_slice(&[3, 0, tick, 0, f(sun[0]), f(sun[1]), f(sun[2]), 1, f(6.0), f(5.4), f(4.5), 0]);
+            head[8..20].copy_from_slice(&[RECORDS[usize::from(!look.known)], 0, tick, 0, f(sun[0]), f(sun[1]), f(sun[2]), 1, f(6.0), f(5.4), f(4.5), 0]);
             head[20..25].copy_from_slice(&[0, 0, 0, tick, tick]);
-            let camera = [f(1.0), 0, 0, f(1.0), 0, 0, f(tall_), 0, 0, f(1.0), 0, 0, 0, 0, 0, 0];
             // As the title's sun pass holds it: depth of 0.1 at one, then the same three ways.
-            let view = [w, h, 1, 0, f(-0.1), f(-1.0), f(1.0), 0, 0, 0, 0, f(1.0), 0, f(tall_), 0, 0, 10, 11, 12, 12, f(-sun[0]), f(-sun[1]), f(-sun[2])];
+            let own_ = camera(turn);
+            let view = [w, h, 1, 0, f(-0.1), f(-1.0), own_[0], 0, own_[8], own_[1], 0, own_[9], 0, f(tall_), 0, 0, 10, 11, 12, 12, f(-sun[0]), f(-sun[1]), f(-sun[2])];
             let still = self.bench.read(&world, 24, 1)[0];
             head[6] = still;
             let level = self.bench.read(&world, 100, 7);
             head[25..32].copy_from_slice(&level);
-            self.bench.write(&world, &[
-                (0, &head), (128, &camera), (224, &camera), (776, &[3, 0, 1]), (800, &view), (912, &[0; 3]), (layout.at("OFF_CLEAN"), &[tick]),
-            ]);
+            let cameras = if tick & 1 == 0 { [own_, camera(before)] } else { [camera(before), own_] };
+            // (where it was: at the same place, or right after a turn nobody knows)
+            let moved: Option<Vec<u32>> = (now < 2).then(|| {
+                (0..h).flat_map(|y| (0..w).map(move |x| if now == 0 && at > 0 { u32::MAX } else { (x + 512) * 8 | (y + 512) * 8 << 16 })).collect()
+            });
+            before = turn;
+            let records = [RECORDS[usize::from(!look.known)], 0, 1];
+            let mut parts: Vec<(u64, &[u32])> = vec![
+                (0, &head), (128, &cameras[0]), (224, &cameras[1]), (776, &records), (800, &view), (912, &[0; 3]), (layout.at("OFF_CLEAN"), std::slice::from_ref(&tick)),
+            ];
+            if let Some(moved) = &moved {
+                parts.push((layout.at("OFF_MOVED"), moved));
+            }
+            self.bench.write(&world, &parts);
+            let pitch = drawn::pitch(size, room).unwrap();
+            if tints.is_some() {
+                words[7] |= drawn::word(pitch);
+            }
             let (own, scenes, triangles, nothing) = (&self.own, &self.scenes, &self.triangles, &self.nothing);
             let took = self.bench.go(|l, mark| unsafe {
+                if let Some(tints) = &tints {
+                    mark("drawn");
+                    // (as the gather's own passes leave it)
+                    l.ResourceBarrier(&[everything()]);
+                    drawn::rows(l, tints, &world, room.tints(), size, pitch);
+                }
                 l.SetComputeRootSignature(&own.root);
                 l.SetComputeRootUnorderedAccessView(1, world.GetGPUVirtualAddress());
                 l.SetComputeRootUnorderedAccessView(2, nothing.GetGPUVirtualAddress());
@@ -824,7 +980,7 @@ impl Stage {
                     own.clean(l, groups(size), control.spread, mark);
                 }
             });
-            if frame >= frames / 2 {
+            if at + 1 == look.turns.len() && now >= frames / 2 {
                 fastest = fastest.min(took.iter().map(|(_, ms)| ms).sum());
                 let share = f64::from(frames - frames / 2);
                 for (name, ms) in took {
@@ -880,16 +1036,17 @@ fn stray(seen: &[[f32; 3]], truth: &[[f32; 3]], faces: impl Fn(usize) -> bool) -
 
 /// Every pass of a frame on the card, in order, for each choice: a town under the sun and an even
 /// sky. What it costs, and how near it comes to the same light summed up over many long paths.
-/// Lamps, glass, water and the title's own materials are not in it.
+/// Lamps, glass and water are not in it.
 #[test]
 #[ignore = "run alone on a hardware adapter with ray tracing"]
 fn a_frame_on_the_card() {
     let mut stage = Stage::new();
+    let known = Look { known: true, drawn: false, turns: &[(0.0, 96)] };
     for size in [[1280, 720], [1920, 1080]] {
         let reference = (size[0] == 1280).then(|| {
             let control = Control { still: true, fog: 0.0, bounces: 8, samples: 4, ..Control::START };
             let room = Room::of(size, 18, false, false).unwrap();
-            let (light, ..) = stage.frames(size, room, &control, 96);
+            let (light, ..) = stage.frames(size, room, &control, known);
             picture_of("reference", size, &light);
             light
         });
@@ -897,7 +1054,7 @@ fn a_frame_on_the_card() {
         for profile in &Profile::ALL[1..] {
             let room = profile.room(size).unwrap();
             let control = profile.control();
-            let (raw, clean, spent, rays, fastest) = stage.frames(size, room, &control, 32);
+            let (raw, clean, spent, rays, fastest) = stage.frames(size, room, &control, Look { drawn: true, turns: &[(0.0, 32)], ..known });
             let total: f64 = spent.iter().map(|(_, ms)| ms).sum();
             let groups: Vec<String> = spent.iter().filter(|(_, ms)| *ms >= 0.05).map(|(name, ms)| format!("{name} {ms:.2}")).collect();
             eprintln!("{} at {} x {}: {total:.2} ms ({fastest:.2} the fastest frame), {} MB, {:.2} rays a pixel; {}", profile.name(), size[0], size[1], room.bytes() >> 20, f64::from(rays) / f64::from(size[0] * size[1]), groups.join(", "));
@@ -921,6 +1078,196 @@ fn a_frame_on_the_card() {
             }
         }
     }
+    let said = debug_messages();
+    assert!(said.is_empty(), "{said:#?}");
+}
+
+/// As `stray`, but of the three colours each by itself.
+fn astray(seen: &[[f32; 3]], truth: &[[f32; 3]]) -> f32 {
+    let (mut error, mut count) = (0.0f64, 0.0f64);
+    for (a, b) in seen.iter().zip(truth).filter(|(_, b)| luminance(**b) > 0.0) {
+        let whole = f64::from(luminance(*b)) + 0.05;
+        error += (0..3).map(|k| (f64::from(a[k] - b[k]) / whole).powi(2)).sum::<f64>() / 3.0;
+        count += 1.0;
+    }
+    (error / count).sqrt() as f32
+}
+
+/// The same town where the textures do not have its colours: what the picture and the cells'
+/// memory bring back of the light that bounces, on the first look and after the camera turned.
+#[test]
+#[ignore = "run alone on a hardware adapter with ray tracing"]
+fn the_colours_of_a_town_come_from_the_picture() {
+    const SIZE: [u32; 2] = [1280, 720];
+    const TURN: f32 = 0.6;
+    let mut stage = Stage::new();
+    let long = Control { still: true, fog: 0.0, bounces: 8, samples: 4, ..Control::START };
+    let still = Room::of(SIZE, 18, false, false).unwrap();
+    let truth = [0.0, TURN].map(|turn| stage.frames(SIZE, still, &long, Look { known: true, drawn: false, turns: &[(turn, 96)] }).0);
+    for profile in &Profile::ALL[1..] {
+        let (room, control) = (profile.room(SIZE).unwrap(), profile.control());
+        let mut error = |what: &str, known, drawn, turns: &[(f32, u32)]| {
+            let light = stage.frames(SIZE, room, &control, Look { known, drawn, turns }).1.expect("denoised");
+            picture_of(&format!("colours-{}-{what}", profile.name()), SIZE, &light);
+            astray(&light, &truth[usize::from(turns[turns.len() - 1].0 != 0.0)])
+        };
+        let known = error("known", true, false, &[(0.0, 48)]);
+        let grey = error("grey", false, false, &[(0.0, 48)]);
+        let drawn = error("drawn", false, true, &[(0.0, 48)]);
+        let known_turned = error("known-turned", true, false, &[(0.0, 48), (TURN, 32)]);
+        let grey_turned = error("grey-turned", false, false, &[(0.0, 48), (TURN, 32)]);
+        let turned = error("turned", false, true, &[(0.0, 48), (TURN, 32)]);
+        eprintln!("{}: colour error {known:.4} with the true textures, {grey:.4} all grey, {drawn:.4} grey with the picture; after a turn {known_turned:.4}, {grey_turned:.4}, {turned:.4}", profile.name());
+        assert!(drawn < grey && turned < grey_turned, "the picture brings it nearer: {grey} {drawn}, {grey_turned} {turned}");
+    }
+    let said = debug_messages();
+    assert!(said.is_empty(), "{said:#?}");
+}
+
+/// What `base.hlsli` says of single places before a wall that is red on the left and green on
+/// the right: taken from the picture only where it shows them, without a jump where it stops.
+#[test]
+#[ignore = "run alone on a hardware adapter"]
+fn a_base_colour_is_taken_only_from_what_the_picture_shows() {
+    const SIZE: [u32; 2] = [320, 180];
+    const RED: [f32; 3] = [0.6, 0.1, 0.05];
+    const GREEN: [f32; 3] = [0.1, 0.5, 0.15];
+    const GREY: [f32; 3] = [0.3; 3];
+    const WALL: f32 = 10.0;
+    let [w, h] = SIZE;
+    let room = Room::of(SIZE, 18, true, false).unwrap();
+    let layout = Layout::read(room);
+    let at = |what: &str| layout.at(what);
+    let mut bench = Bench::new();
+    let host = crate::host::host().unwrap();
+    let own = Own::new().expect("every pipeline");
+    let probe = gpu::compute(&own.root, include_bytes!("shaders/probe.dxil")).unwrap();
+    let uav = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+    let plain = |size| buffer(&bench.device, size, D3D12_HEAP_TYPE_DEFAULT, uav, D3D12_RESOURCE_STATE_COMMON);
+    let (nothing, asked) = (plain(1 << 20), plain(1 << 16));
+    let world = host.uav_buffer(crate::hostmem::Pool::RayTracing, room.bytes()).unwrap();
+    memory::begin(host, &world, room).unwrap();
+    // SAFETY: views of a live buffer in our own heap: every record holds nothing.
+    unsafe {
+        let raw = D3D12_SHADER_RESOURCE_VIEW_DESC {
+            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32_TYPELESS, ViewDimension: D3D12_SRV_DIMENSION_BUFFER,
+            Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+            Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 { Buffer: D3D12_BUFFER_SRV { NumElements: 1 << 18, Flags: D3D12_BUFFER_SRV_FLAG_RAW, ..Default::default() } },
+        };
+        let step = bench.device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV) as usize;
+        let start = bench.heap.GetCPUDescriptorHandleForHeapStart();
+        (0..64).for_each(|i| bench.device.CreateShaderResourceView(&nothing, Some(&raw), D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start.ptr + i * step }));
+    }
+    let f = f32::to_bits;
+    let pitch = drawn::pitch(SIZE, room).unwrap();
+    let mut faces = Vec::new();
+    let mut tints = vec![0u32; (pitch / 4 * h) as usize];
+    for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+        faces.extend([f(WALL), normal([0.0, -1.0, 0.0]), 128, 0x0080_0080]);
+        // (three stripes at the top: black, white, and black again)
+        let c = if y < 20 { if (100..200).contains(&x) { [1.0; 3] } else { [0.0; 3] } } else if x < w / 2 { RED } else { GREEN };
+        tints[(y * (pitch / 4) + x) as usize] = screen(c);
+    }
+    let tall_ = h as f32 / w as f32;
+    let camera = |x: f32| [f(1.0), 0, 0, f(1.0), 0, 0, f(tall_), 0, 0, f(1.0), 0, 0, f(x), 0, 0, 0];
+    bench.write(&world, &[(at("OFF_FG"), &faces), (at("OFF_TINT"), &tints)]);
+    #[derive(Clone, Copy)]
+    struct Ask {
+        place: [f32; 3],
+        faces: [f32; 3],
+        wide: f32,
+        make: bool,
+    }
+    // Of a place on the wall by the pixel that shows it.
+    let on = |x: f32, y: f32| Ask {
+        place: [(x / w as f32 * 2.0 - 1.0) * WALL, WALL, (1.0 - y / h as f32 * 2.0) * tall_ * WALL], faces: [0.0, -1.0, 0.0], wide: 0.3, make: false,
+    };
+    // The colour, how sure the picture is and how sure the cell.
+    let mut ask = |tick: u32, picture: bool, early: Option<f32>, asks: &[Ask]| -> Vec<([f32; 3], f32, f32)> {
+        let head = [tick, 0x5054_3237, room.pixels, room.word(), w, h, 0, f(1.0), 3, 0, tick, 0];
+        let glass = camera(early.unwrap_or(0.0));
+        bench.write(&world, &[(0, &head), (128, &camera(0.0)), (224, &camera(0.0)), (at("OFF_GLASS") + 32, &glass)]);
+        let words_: Vec<u32> = asks.iter().flat_map(|a| {
+            let mut v = [0u32; 16];
+            v[..3].copy_from_slice(&a.place.map(f));
+            v[4..7].copy_from_slice(&a.faces.map(f));
+            (v[7], v[8]) = (f(a.wide), u32::from(a.make));
+            v
+        }).collect();
+        bench.write(&asked, &[(0, &words_)]);
+        let mut words = words(&Profile::Balanced.control(), 7, 3, false);
+        words[7] |= if picture { drawn::word(pitch) } else { 0 };
+        words[14] |= if early.is_some() { EARLY } else { 0 };
+        // SAFETY: an open list, live buffers and views.
+        bench.go(|l, _| unsafe {
+            l.SetComputeRootSignature(&own.root);
+            l.SetComputeRootUnorderedAccessView(1, world.GetGPUVirtualAddress());
+            l.SetComputeRootUnorderedAccessView(4, asked.GetGPUVirtualAddress());
+            l.SetComputeRootShaderResourceView(6, nothing.GetGPUVirtualAddress());
+            l.SetComputeRoot32BitConstants(0, 16, words.as_ptr().cast(), 0);
+            l.SetPipelineState(&probe);
+            l.Dispatch(asks.len() as u32, 1, 1);
+            l.ResourceBarrier(&[everything()]);
+        });
+        bench.read(&asked, 0, asks.len() * 16).chunks_exact(16).map(|v| {
+            let r = |i: usize| f32::from_bits(v[i]);
+            ([r(8), r(9), r(10)], r(11), r(12))
+        }).collect()
+    };
+    let near = |a: [f32; 3], b: [f32; 3], by: f32| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= by);
+
+    // Taken: what the picture shows, whichever of the two colours; both on their edge.
+    let said = ask(2, true, None, &[on(80.5, 90.5), on(240.5, 90.5), on(160.0, 90.5), on(50.5, 10.5), on(150.5, 10.5)]);
+    assert!(near(said[0].0, RED, 0.01) && said[0].1 > 0.99, "{:?}", said[0]);
+    assert!(near(said[1].0, GREEN, 0.01) && said[1].1 > 0.99, "{:?}", said[1]);
+    assert!(near(said[2].0, [0.35, 0.3, 0.1], 0.02), "{:?}", said[2]);
+    // No surface takes all the light away, and none sends all of it on.
+    assert_eq!((said[3].0, said[4].0), ([0.02; 3], [0.9; 3]));
+
+    // Not taken: behind the wall, before it, facing another way, out of the picture, behind the eye.
+    let base = on(80.5, 90.5);
+    let along = |by: f32| Ask { place: base.place.map(|v| v * by), ..base };
+    let refused = [
+        along(1.2), along(0.8), Ask { faces: [1.0, 0.0, 0.0], ..base }, Ask { faces: [0.0, 1.0, 0.0], ..base }, on(-20.0, 90.0), on(80.0, 200.0),
+        Ask { place: [0.0, -5.0, 0.0], ..base },
+    ];
+    for (i, said) in ask(2, true, None, &refused).iter().enumerate() {
+        assert!(said.1 == 0.0 && near(said.0, GREY, 1e-4), "{i}: {said:?}");
+    }
+    // Nor at all where the picture's colours were not copied.
+    assert!(ask(2, false, None, &[base]).iter().all(|said| said.1 == 0.0 && near(said.0, GREY, 1e-4)));
+
+    // Out of the picture a quarter of a pixel at a time, and away from the wall a millimetre at a
+    // time: less and less sure, never a jump, and at the end the colour that stands in for it.
+    let leaving: Vec<Ask> = (0..80).map(|i| on(12.0 - i as f32 * 0.25, 90.5)).collect();
+    let lifting: Vec<Ask> = (0..160).map(|i| Ask { place: [base.place[0], WALL + i as f32 * 0.001, base.place[2]], ..base }).collect();
+    for (what, way) in [("leaving", leaving), ("lifting", lifting)] {
+        let said = ask(2, true, None, &way);
+        assert!(said[0].1 > 0.99 && near(said[0].0, RED, 0.01) && near(said[way.len() - 1].0, GREY, 1e-4), "{what}");
+        for pair in said.windows(2) {
+            assert!(pair[1].1 <= pair[0].1 + 1e-4, "{what}: sure again {pair:?}");
+            assert!(near(pair[0].0, pair[1].0, 0.05), "{what}: a jump {pair:?}");
+        }
+    }
+
+    // Ahead of the gather the picture is of the camera before this one's.
+    let went = 0.5;
+    let moved = Ask { place: [base.place[0] - went, base.place[1], base.place[2]], ..base };
+    assert!(near(ask(2, true, Some(went), &[moved])[0].0, RED, 0.01));
+
+    // What was seen is remembered where the picture shows it no more, but not in a fine mirror,
+    // and not for ever.
+    let asks: Vec<Ask> = (0..64).map(|i| Ask { make: true, ..on(60.5 + (i % 8) as f32 * 4.0, 60.5 + (i / 8) as f32 * 4.0) }).collect();
+    assert!(ask(2, false, None, &asks).iter().all(|said| said.2 == 0.0), "nothing seen, nothing known");
+    (3..67).for_each(|tick| _ = ask(tick, true, None, &asks));
+    let kept = ask(67, false, None, &asks);
+    assert!(kept.iter().all(|said| said.2 > 0.5), "each cell saw it: {:?}", kept.iter().map(|said| said.2).fold(1.0, f32::min));
+    let far = |c: [f32; 3]| (c[0] - RED[0]).abs();
+    assert!(kept.iter().all(|said| far(said.0) < 0.5 * far(GREY)), "{:?}", kept[0]);
+    let narrow: Vec<Ask> = asks.iter().map(|a| Ask { wide: 0.002, make: false, ..*a }).collect();
+    assert!(ask(67, false, None, &narrow).iter().all(|said| near(said.0, GREY, 1e-4)));
+    let late = ask(67 + 36_000, false, None, &asks);
+    assert!(late.iter().all(|said| said.2 < 0.01 && near(said.0, GREY, 0.01)), "{:?}", late[0]);
     let said = debug_messages();
     assert!(said.is_empty(), "{said:#?}");
 }

@@ -1,12 +1,13 @@
 //! Path traced light in place of the title's probes, reflections, lamps and shadow masks: off
 //! unless asked for (`path_tracing`, `LARP_PATH_TRACING`). Rays walk the title's own top level,
-//! bounce, and read its own material records, textures, lights, sun and sky. ORION's denoiser
+//! bounce, and read its own textures, lights, sun and sky; the colour of what they meet is the one
+//! its picture shows, where it does (`drawn.rs`, `shaders/base.hlsli`). ORION's denoiser
 //! (`shaders/clean.hlsl`) makes a picture of what they find, on any maker's card with DXR 1.1 and
 //! shader model 6.6.
 //!
 //! The path tracer is adapted from VIPT, commit 759e553 (`crates/larp-gpu/src/full_pt.rs` and
 //! `full_pt/`, GPL-3.0), which needs DLSS Ray Reconstruction. ORION's are the denoiser, the
-//! memory by the size of the picture (`memory.rs`), the profiles and their budget (`config.rs`),
+//! base colours, the memory by the size of the picture (`memory.rs`), the profiles and their budget (`config.rs`),
 //! the clock, and the state the settings menu shows.
 //!
 //! The title's passes are found by the hash of their programs and used on their own bindings:
@@ -16,6 +17,7 @@
 
 mod clock;
 mod config;
+mod drawn;
 mod gpu;
 mod memory;
 mod notes;
@@ -25,6 +27,7 @@ mod tests;
 
 pub use config::Profile;
 pub use state::{State, state};
+pub(crate) use drawn::note_targets;
 
 use crate::host::HostList;
 use crate::pipeline::host::HostPipeline;
@@ -39,10 +42,8 @@ use windows::core::Interface;
 const PROBE_TRACE: &str = "f22a76fcb967ee59";
 const LIGHTS: &str = "a53a7977fe762268";
 const SUN_RECORDS: &str = "a1b20bc47e3c9597";
-/// Binds what the materials are made of.
+/// Binds the map of the title's waves.
 const MATERIALS: &str = "32738648a576fea0";
-/// What is said of each thing of a series.
-const SERIES: &str = "008f3e09ac72b1e0";
 /// The passes of the sun's shadow mask, in the title's order; the first has the bindings ours read.
 const SUN_FIRST: &str = "191ecaed66eea3b1";
 const SUN_LAST: &str = "f133e35efed2a48a";
@@ -124,8 +125,9 @@ pub fn start(profile: Profile) -> Result<(), &'static str> {
 }
 
 /// What the names of the pipelines of this run follow from beside its environment.
+/// (The number goes up with each change of [`takes`].)
 pub(crate) fn identity() -> Option<(Vec<u8>, Vec<u8>)> {
-    enabled().then(|| (b"LARP_PATH_TRACING".to_vec(), b"1".to_vec()))
+    enabled().then(|| (b"LARP_PATH_TRACING".to_vec(), b"2".to_vec()))
 }
 
 /// Whether the stage of this program takes the private buffer (`u247`).
@@ -135,7 +137,7 @@ pub(crate) fn takes_world(hash: &str) -> bool {
 fn takes(hash: &str) -> bool {
     matches!(
         hash,
-        PROBE_TRACE | LIGHTS | GATHER_A | GATHER_B | SUN_RECORDS | SUN_FIRST | MATERIALS | SERIES | LAMP_SHADOWS | MOTION
+        PROBE_TRACE | LIGHTS | GATHER_A | GATHER_B | SUN_RECORDS | SUN_FIRST | MATERIALS | LAMP_SHADOWS | MOTION
             | LAMP_TILES | GLEAM_FILTER | GLEAM_BLUR | CONES | PROBES | TILES | HAZE | MATTER | PANE_TILES | PANES | WATERS
     )
 }
@@ -172,9 +174,11 @@ fn control() -> Control {
 /// What of the title's own light is left out while ours stands in its place: 1 its probes, 2 its
 /// mirrors, 4 its filter of the light, 8 its cones, 16 its gather of the probes.
 static CUT: AtomicU32 = AtomicU32::new(0);
-/// What this frame's light is made of: 1 paths on every pixel, 2 the lamps too, 4 mirrors too,
-/// 8 with what glows. 0 none: the picture is the title's.
+/// What this frame's light is made of: 1 paths on every pixel, 2 the lamps too, 4 mirrors too.
+/// 0 none: the picture is the title's.
 static WHOLE: AtomicU32 = AtomicU32::new(0);
+/// Where the last frame's base colours are ([`drawn::word`]), 0 if they are not.
+static TINTS: AtomicU32 = AtomicU32::new(0);
 /// Whether this frame has light of ours for the haze.
 static FOG: AtomicBool = AtomicBool::new(false);
 /// The setting `glass`, as the last frame's gather read it.
@@ -183,7 +187,7 @@ static GLASS: AtomicU32 = AtomicU32::new(0);
 static WATER: AtomicU32 = AtomicU32::new(0);
 
 fn whole_of(c: &Control) -> u32 {
-    if c.strength > 0.0 { 1 | u32::from(c.lamps) << 1 | u32::from(c.mirrors) << 2 | u32::from(c.glow) << 3 } else { 0 }
+    if c.strength > 0.0 { 1 | u32::from(c.lamps) << 1 | u32::from(c.mirrors) << 2 } else { 0 }
 }
 fn cut_of(c: &Control, whole: u32) -> u32 {
     if whole == 0 || c.strength != 1.0 || c.split > 0.0 {
@@ -359,7 +363,6 @@ fn begin(list: &HostList, p: &HostPipeline, param: u32, shifts: impl FnOnce() ->
         SUN_RECORDS => _ = { bind(); run(list, p, &[one(code!("sunRecords"))]) },
         // Each time: the tables may move from frame to frame.
         MATERIALS => _ = { bind(); run(list, p, &[one(code!("materials"))]) },
-        SERIES => _ = { bind(); run(list, p, &[one(code!("series"))]) },
         LAMP_SHADOWS => _ = { bind(); run(list, p, &[one(code!("nightInputs"))]) },
         SUN_FIRST => {
             SUN_LIST.store(0, Relaxed);
@@ -506,6 +509,7 @@ fn panes(list: &HostList, world: &World, shifts: u64, water: u32, size: [u32; 2]
     let (c, Some(own), Some((at, near))) = (control(), own(), scenes(list)) else { return false };
     let mut words = words(&c, WHOLE.load(Relaxed), CUT.load(Relaxed), near);
     words[14] |= EARLY;
+    words[7] |= TINTS.load(Relaxed);
     if water != 0 {
         words[1] = water;
     }
@@ -571,6 +575,12 @@ fn gather(list: &HostList, p: &HostPipeline, param: u32, shifts: impl FnOnce() -
         // Without it car paint has no varnish: no reason to stop.
         run(list, p, &[every(if second { code!("paintB") } else { code!("paintA") })]);
     }
+    let tints = drawn::copy(list, &world, picture).unwrap_or_else(|why| {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| tracing::info!(why, "path tracing: no base colours of the picture in this frame (said once)"));
+        0
+    });
+    TINTS.store(tints, Relaxed);
     // Beside the title's own picture its own rays are needed.
     GLASS.store(if c.glass == 2 && (c.split > 0.0 || c.strength != 1.0) { 1 } else { c.glass }, Relaxed);
     let sixteenths = |v: f32| ((v * 16.0).round() as u32).min(255);
@@ -585,7 +595,8 @@ fn gather(list: &HostList, p: &HostPipeline, param: u32, shifts: impl FnOnce() -
     let haze = c.fog > 0.0 && c.split == 0.0;
     FOG.store(haze, Relaxed);
     let frame = FRAMES.fetch_add(1, Relaxed);
-    let words = words(&c, whole, cut, near);
+    let mut words = words(&c, whole, cut, near);
+    words[7] |= tints;
     own_root(list, own, &world, at, shifts, &words);
     // SAFETY: as in `own_root`.
     timed(list, true, |mark| unsafe {
@@ -598,7 +609,7 @@ fn gather(list: &HostList, p: &HostPipeline, param: u32, shifts: impl FnOnce() -
     if state::traced() || was != whole {
         tracing::info!(
             profile = running().name(), picture = ?picture, mb = world.room.bytes() >> 20, samples = c.samples, bounces = c.bounces,
-            half = c.half, cells_k = c.cells, denoiser = c.spread, whole, cut, two_scenes = near, step = clock::step(),
+            half = c.half, cells_k = c.cells, denoiser = c.spread, whole, cut, drawn = tints != 0, two_scenes = near, step = clock::step(),
             "path tracing: active"
         );
     }

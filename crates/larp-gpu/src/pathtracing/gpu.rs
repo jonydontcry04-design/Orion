@@ -30,7 +30,7 @@ macro_rules! programs {
 }
 programs! {
     settings ready grid cellsFind paths tally tallyMore tallyNone hints cellsAim cellsSettle aim shoot
-    shade shadeHeavy leafSun goOn settle choose look mix evenFind even skin fog notes sunTrace sunCompose
+    shade leafSun goOn settle choose look mix evenFind even skin fog notes sunTrace sunCompose
     glassFind glassTally glassTrace glassMix waterFind waterTally waterTrace waterMix
     cleanKeep cleanSpread sunTurn sunKeep
 }
@@ -50,7 +50,7 @@ pub(super) fn compute(root: &ID3D12RootSignature, code: &[u8]) -> windows::core:
 pub(super) struct Own {
     pub(super) root: ID3D12RootSignature,
     pub(super) run: Programs,
-    /// Five counts of groups, 16 bytes apart.
+    /// Four counts of groups, 16 bytes apart.
     orders: ID3D12Resource,
     /// Of glass and of water: the title may run them beside others.
     glass_orders: ID3D12Resource,
@@ -147,9 +147,6 @@ impl Own {
             counted(&r.shoot, 0);
             mark(names[1]);
             counted(&r.shade, 48);
-            turn(READ, WRITTEN);
-            count(&r.tallyMore);
-            counted(&r.shadeHeavy, 64);
             turn(READ, WRITTEN);
             mark(names[2]);
             count(&r.tallyMore);

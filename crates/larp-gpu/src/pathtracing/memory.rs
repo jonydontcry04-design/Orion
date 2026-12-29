@@ -47,8 +47,8 @@ impl Room {
         if self.twice { 4 } else { 2 }
     }
 
-    /// `OFF_END` of `shared.hlsli`; a test holds them together.
-    pub(super) fn bytes(self) -> u64 {
+    /// Where the title's own base colours are copied to: `OFF_TINT` of `shared.hlsli`.
+    pub(super) fn tints(self) -> u64 {
         let p = u64::from(self.pixels);
         let glazed = if self.panes { p } else { 0 };
         let light = 65536 + p * 40 + p / 16 + SMALL + p * 56;
@@ -58,7 +58,17 @@ impl Room {
         let known = 256 + p / 4 * 16 + 16384 * 16 + p / 4 * 3 + 49152 + 17664 + 133120;
         let front = 256 + glazed * 36 + p / 8 + 8192 + 4096 + 16 + p / 4 + 16384 + 256 + glazed * 16;
         let clean = 256 + p * (56 + 8 + 8);
-        light + cache + rays + hints + known + front + TODO * 24 + clean
+        (light + cache + rays + hints + known + front + TODO * 24 + clean).next_multiple_of(512)
+    }
+
+    /// The length of that area: rows are a little longer than the picture is wide.
+    pub(super) fn tint_bytes(self) -> u64 {
+        u64::from(self.pixels) * 4 + (1 << 19)
+    }
+
+    /// `OFF_END` of `shared.hlsli`; a test holds them together.
+    pub(super) fn bytes(self) -> u64 {
+        self.tints() + self.tint_bytes() + (1u64 << self.cells_log2) * 8
     }
 
     /// Whether what is there serves `wanted` too, without holding much more than it needs.

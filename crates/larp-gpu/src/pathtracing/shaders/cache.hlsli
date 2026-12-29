@@ -81,6 +81,8 @@ uint cellAt(float3 p, float3 n, float size, uint level, bool make)
     }
     world.Store4(OFF_LIT + best * 32u, lit);
     world.Store4(OFF_LIT + best * 32u + 16u, lit1);
+    // (and the colour of its surfaces: base.hlsli)
+    world.Store2(hueAt(best), from != NO_CELL ? world.Load2(hueAt(from)) : 0u);
     return best;
 }
 // 32 bytes each: the light that comes there straight from the sun and lamps, for

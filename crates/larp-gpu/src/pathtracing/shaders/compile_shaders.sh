@@ -16,8 +16,7 @@ stages cellsSettle cellsSettle
 stages hints hints
 stages aim aim
 stages shoot shoot
-stages shade shade -DLIGHT_ONES
-stages shadeHeavy shadeHeavy -DHEAVY
+stages shade shade
 stages leafSun leafSun
 stages goOn goOn -DGOING
 stages settle settle
@@ -28,6 +27,7 @@ stages evenFind evenFind
 stages even even
 path skin skin
 path fog fog
+probe probe probe
 trace settings settings
 trace ready ready
 trace grid grid
@@ -44,7 +44,6 @@ sun sunRecords sunRecords
 sun sunInputs sunInputs
 night nightInputs nightInputs
 materials materials materials
-materials series series
 lamps lampsBegin lampsBegin
 lamps lampsMask lampsMask
 lamps lampsCopy lampsCopy

@@ -15,12 +15,15 @@ cbuffer Settings : register(b0)
     float plantsReach; // how far a pixel looks for plants in the picture
     uint shades;       // the title's own shade: 10 bits each of 1/100
     float strength, split;
-    uint mode, second; // 8 bits of what is ours, 8 of the merge, 5 of what is cut
+    uint mode, scenes; // 8 bits of what is ours, 8 of the merge, 5 of what is cut
     float farFade, clampMax;
     float lampGap, hedge;
     float reach, sunReach;
     uint tune, picks;
 };
+// "scenes": 1 if there are two; above 8 bits how long a row of OFF_TINT is, in 256 bytes, 0
+// where the picture's colours are not there.
+#define second (scenes & 1u)
 // "tune": for how many frames a way and a lamp are kept (2 to this, 0 none),
 // how many pixels around share theirs, then switches.
 #define KEEP_PATHS (tune & 7u)
@@ -51,7 +54,6 @@ static float gLevel; // log average of the last frame's light, exposed
 static uint gTick, gRecordView, gRecordShift;
 static uint2 gFull;
 static Camera gCam;
-void materialHeader();
 
 Camera seenFrom(uint a)
 {
@@ -82,7 +84,6 @@ void header()
         // what it noted last may be long gone: the last frame's own does then.
         if (world.Load(40) != gTick && world.Load(OFF_SILH + 16u) == gTick) { r = world.Load2(776); gRecordView = r.x; gRecordShift = r.y; }
     }
-    materialHeader();
 }
 float3 viewRay(uint2 full)
 {
@@ -216,11 +217,10 @@ bool holeless(uint indices, uint record, uint prim, float2 bary)
     return !all(isfinite(uv)) || t.SampleLevel(wrapLinear, uv, 1.0).w >= max(asfloat(recordWord(record, 84)), 0.1);
 }
 // The cut-out test of the title's own resolve: type 3, alpha at least 0.1.
-static uint gPane = 0xffffffffu; // the last one gone through, for the log
 bool solid(uint record, uint prim, float2 bary)
 {
     uint4 head = recordWord4(record, 0);
-    if (head.x & SEE_THROUGH) { gPane = record; return false; }
+    if (head.x & SEE_THROUGH) return false;
     if ((head.x & 7u) != 3u) return !cutOut(head.x, record) || holeless(head.w, record, prim, bary);
     // Trees far off, without a texture of their own: about half of them holes.
     if (viewOf(recordWord(record, 52)) == 0u) return (hash32(prim * 0x9e3779b1u ^ uint(bary.x * 48.0) * 0x85ebca77u ^ uint(bary.y * 48.0) * 0xc2b2ae3du) & 255u) < 140u;
@@ -377,103 +377,6 @@ bool clear(float3 o, float3 d, float tmax)
 {
     return clear1(0u, o, d, tmax) && (!second || clear1(1u, o, d, tmax));
 }
-#include "colour.hlsli"
-// The title's generic GI colour: diffuse texture times the tint palette row
-// picked by the vertex colour. Filtered at the footprint of a diffuse ray.
-bool family0(uint head) { uint f = head & 7u; return f == 0u || f == 3u || f == 4u; }
-static bool gCut; // whether it is a sheet with holes: leaves, or a fence
-float3 albedo(Hit h, float footprint, out uint what)
-{
-    what = 0; gVarnish = false;
-    uint4 head = recordWord4(h.record, 0);
-    gCut = cutOut(head.x, h.record) || (head.x & 7u) == 3u;
-    bool generic = ((head.x >> 16) & 1u) || family0(head.x);
-    uint family = head.x & 7u;
-    if (gKnown)
-    {
-        gVb = viewOf(recordWord(h.record, 16)); gVs = shiftOf(gVb);
-        gV = corners(head.w, h.prim);
-        gW3 = float3(1.0 - h.bary.x - h.bary.y, h.bary);
-        gArea = h.worldArea; gFoot = footprint; gShaped = h.shaped;
-        float3 own;
-        float u = float(hash32(gSeed ^ (gTick * 0x9e3779b9u) ^ (h.prim * 0x85ebca6bu)) >> 8) * (1.0 / 16777216.0);
-        if (titleColour(head, h.record, h.instance, u, own))
-        {
-            what = 2;
-            if (all(isfinite(own))) return clamp(own, 0.01, 0.9);
-            what = 3;
-            return 0.32;
-        }
-    }
-    if (family == 2u) { what = 1; return 0.28; } // vehicles: a paint mask, not a colour
-    if (recordWord(h.record, 52) == 0u)          // far trees: impostors
-    {
-        if (family == 3u) { what = 1; return float3(0.09, 0.12, 0.04); }
-        return 0.32;
-    }
-    uint slot = viewOf(recordWord(h.record, 16));
-    uint3 v = corners(head.w, h.prim);
-    float2 a, b, c;
-    texcoords(slot, v, a, b, c);
-    float2 uv = a + (b - a) * h.bary.x + (c - a) * h.bary.y;
-    if ((head.x & 7u) == 3u)
-    {
-        float4 xform = asfloat(recordWord4(h.record, 68));
-        uv = uv * xform.xy + xform.zw;
-    }
-    if (!all(isfinite(uv))) return 0.32;
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(viewOf(recordWord(h.record, 52)))];
-    float2 size; float mips;
-    t.GetDimensions(0, size.x, size.y, mips);
-    if (size.x < 1.0) return 0.32;
-    float2 e = (b - a) * size, f = (c - a) * size;
-    float density = sqrt(abs(e.x * f.y - e.y * f.x) / max(h.worldArea, 1e-6));
-    float lod = h.shaped ? log2(max(density * footprint, 1.0)) : mips - 5.0;
-    float3 colour = t.SampleLevel(wrapLinear, uv, clamp(lod, 0.0, max(mips - 1.0, 0.0))).rgb;
-    if (family == 1u) colour = lerp(clamp(lum(colour), 0.08, 0.45), colour, 0.25); // people: tint masks
-    what = 1;
-    uint palette = recordWord(h.record, 60) & 0x7ffffffu;
-    if (generic && palette != 0u)
-    {
-        Texture1D<float4> p = ResourceDescriptorHeap[NonUniformResourceIndex(min(palette, 606782u))];
-        uint w; p.GetDimensions(w);
-        uint k = w & 7u, rows = w >> (8u - k);
-        ByteAddressBuffer buf = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
-        uint s = shiftOf(slot), format = buf.Load(4u + s);
-        uint3 at = ((format >> 3) & 60u) * v + ((format >> 7) & 0x1fffffcu) + s;
-        float picked = max(f16tof32(recordWord(h.record, 112) & 65535u), 0.0);
-        if (rows > 0u)
-        {
-            uint row = min(uint(picked), rows - 1u) * (256u >> k);
-            float3 tint = p.Load(int2(row + ((buf.Load(at.x) >> 16) & 255u), 0)).rgb
-                        + p.Load(int2(row + ((buf.Load(at.y) >> 16) & 255u), 0)).rgb
-                        + p.Load(int2(row + ((buf.Load(at.z) >> 16) & 255u), 0)).rgb;
-            colour *= tint / 3.0;
-            what = 2;
-        }
-    }
-    if (!all(isfinite(colour))) { what = 3; return 0.32; }
-    return clamp(colour, 0.02, 0.9);
-}
-
-// What a surface gives off by itself, before the exposure.
-float3 glow(Hit h, float3 d, float footprint)
-{
-#ifdef LIGHT_ONES
-    return 0.0; // left to "shadeHeavy"
-#else
-    if (!gKnown || (mode & 8u) == 0u) return 0.0;
-    uint4 head = recordWord4(h.record, 0);
-    gVb = viewOf(recordWord(h.record, 16)); gVs = shiftOf(gVb);
-    int row = glowRow(head.x >> 22);
-    if (row < 0) return 0.0;
-    gV = corners(head.w, h.prim);
-    gW3 = float3(1.0 - h.bary.x - h.bary.y, h.bary);
-    gArea = h.worldArea; gFoot = footprint; gShaped = h.shaped;
-    return titleGlow(uint(row), h.record, h.instance, saturate(-dot(d, h.normal)));
-#endif
-}
-
 // ------------------------------------------------------------- title lights
 // Read from their list, not held by each group of pixels: 14 kB each of them kept
 // most of the card waiting for room.
@@ -1306,8 +1209,4 @@ void notes()
     [loop] for (uint j = 0; j < 72u; j++) dump.Store4(1024u + j * 16u, world.Load4(OFF_PATH + j * 16u));
     dump.Store4(2176u, world.Load4(OFF_CACHE));
     dump.Store4(2192u, world.Load4(OFF_CLEAN));
-    // Told once: the next ones may be of another place.
-    [loop] for (uint k = 0; k < 217u; k++) dump.Store4(4096u + k * 16u, world.Load4(OFF_PANES + k * 16u));
-    [loop] for (uint m = 0; m < 8u; m++) { world.Store(OFF_PANES + m * 256u, 0u); world.Store(OFF_STRANGE + m * 32u, 0u); }
-    [loop] for (uint c = 0; c < 12u; c++) world.Store(OFF_CARS + c * 96u, 0u);
 }

@@ -7,7 +7,7 @@ use crate::host::{Host, HostList};
 use crate::hostmem::Pool;
 use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
 
-const DUMP: usize = 8192;
+const DUMP: usize = 4096;
 
 struct Shot {
     /// Keeps the bytes mapped.
@@ -52,13 +52,11 @@ fn tell(frame: u64, words: &[u32]) {
     let mean = |at: usize| word(PATH + at) as f32 / share;
     let marks = word(PATH + 128);
     let order: Vec<u32> = (0..marks.min(64)).map(|i| word(PATH + 132 + 4 * ((marks - marks.min(64) + i) as usize & 63)) & 255).collect();
-    // The numbers of the materials no rule is known for, as far as rays met them.
-    let unknown: Vec<usize> = (0..512).filter(|n| word(PATH + 1088 + n / 32 * 4) >> (n % 32) & 1 != 0).collect();
     tracing::info!(
         frame, tick = word(0), picture = ?[word(16), word(20)], room = word(8), exposure = real(28), records = ?[word(32), word(36), word(40)],
         sun = ?[real(48), real(52), real(56)], sun_on = word(60), lamps = word(76), lamp_tick = word(92), sky_tick = word(96),
         rays = word(384), sky = word(388), cells_lit = word(2176), cells = word(2180), moved_tick = word(2192), clean_tick = word(2196),
         light_tick = word(PATH + 400), light_game = mean(464), light_ours = mean(468), gleam_game = mean(476), gleam_ours = mean(480),
-        ?order, ?unknown, "path tracing: counted"
+        ?order, "path tracing: counted"
     );
 }

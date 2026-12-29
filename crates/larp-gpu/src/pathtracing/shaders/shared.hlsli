@@ -245,7 +245,14 @@ uint thruAt(uint i, uint half_) { return OFF_MOVED + (half_ * PIXELS + i) * 4u; 
 // How much of the sun gets there, twice 4 bytes: depth (half), how much, for how many frames.
 #define OFF_SHONE (OFF_MOVED + PIXELS * 8u)
 uint shoneAt(uint i, uint side) { return OFF_SHONE + (side * PIXELS + i) * 4u; }
-#define OFF_END (OFF_SHONE + PIXELS * 8u)
+// The base colour the title has drawn at each pixel, copied from its own target: 4 bytes, red
+// first, as screens take them; each row as long as a copy wants it ("scenes" of trace.hlsl), for
+// which there is half a megabyte more.
+#define OFF_TINT ((OFF_SHONE + PIXELS * 8u + 511u) / 512u * 512u)
+// The colour each cell of the light cache remembers, 8 bytes (base.hlsli).
+#define OFF_HUE (OFF_TINT + PIXELS * 4u + 524288u)
+uint hueAt(uint cell) { return OFF_HUE + cell * 8u; }
+#define OFF_END (OFF_HUE + CELLS * 8u)
 // The scratch of the filter, twice 16 bytes a pixel: light, mirrored light, each with how
 // much it still strays. In the place of the rays, which nothing reads after the gather.
 uint cleanAt(uint i, uint half_) { return OFF_RAYS + 64u + (half_ * PIXELS + i) * 16u; }
@@ -262,24 +269,9 @@ float fogSlice(float z) { return float(FOG_Z) * log2(max(z, FOG_NEAR) / FOG_NEAR
 #define MARK(k) { uint at_; world.InterlockedAdd(OFF_PATH + 128u, 1u, at_); world.Store(OFF_PATH + 132u + (at_ & 63u) * 4u, (world.Load(0) << 8) | (k)); }
 // What the lamps are like, for the log: 16 counts, 12 lamps of 32 bytes.
 #define OFF_LOOK 9856u
-// One bit for each number of a material met that no rule is known for (16 x 32).
-#define OFF_UNKNOWN 10304u
-// Tables of the title's ("materials"): what people wear, of which cloths, and
-// weapons (24); the paints and the marks of vehicles that have none of their
-// own (8); coats of paint (8); marks (8). Nothing else may be kept here: when
-// a counter shared the place of the coats, cars came out in any colour.
-#define OFF_WORN 10368u
-// For the log: 8 sorts of panes that rays went through (key, instance, 28 words
-// of the record, 32 of the constants, the mean of two pictures: 256 bytes each),
-// then 12 vehicles met, whatever their colour (96 bytes each), and 8 materials
-// no rule is known for (32 bytes each).
-#define OFF_PANES 10432u
-#define OFF_CARS 12480u
-#define OFF_STRANGE 13632u
+// Where the title's map of its waves is, and of what stretch of the world ("materials"): 12 bytes.
+#define OFF_WAVES 10416u
 #define OFF_MIDDLE 13888u // 16 bytes: the lamp nearest to the middle of the picture, for the log
-// How pictures move over their surfaces: the matrices (8), the things that stand in
-// series (8, "series"), the seconds (4).
-#define OFF_MOVES 13904u
 #define SKY_N 32u
 static const float PI = 3.14159265;
 static const float INV_PI = 0.318309886;

@@ -15,6 +15,7 @@
 // The sun itself stays with the title's shading, behind our shadow of it.
 #include "trace.hlsl"
 #include "cache.hlsli"
+#include "base.hlsli"
 
 struct Pixel
 {
@@ -274,14 +275,13 @@ float3 shown(Hit h)
         e += asfloat(world.Load3(64)) * (s * INV_PI * unpackSun(world.Load(OFF_SUN + at * 4u)).x * cloudAt(h.position + gCam.position - asfloat(world.Load3(80))));
     return e;
 }
-// What the varnish of a painted thing, or its metal, shows to whoever looks at
+// What the varnish of a painted thing shows to whoever looks at
 // it in a mirror: the sky or what stands there, and the sun. Without it cars in
 // windows looked like clay.
-float3 varnish(Hit h, float3 d, float3 a, float2 finish)
+float3 varnish(Hit h, float3 d)
 {
-    float nv = saturate(-dot(h.normal, d)), rough = saturate(finish.y), alpha = max(rough * rough, 0.02);
-    float3 f = lerp(0.04, a, saturate(finish.x));
-    f += (max(1.0 - rough, f) - f) * pow(1.0 - nv, 5.0);
+    float nv = saturate(-dot(h.normal, d)), rough = COAT_ROUGH, alpha = max(rough * rough, 0.02);
+    float f = 0.04 + (0.96 - rough) * pow(1.0 - nv, 5.0);
     float3 o = h.position + h.normal * 0.012, r = reflect(d, h.normal), light = 0.0;
     uint4 sun = world.Load4(48);
     float3 l = asfloat(sun.xyz), m = normalize(l - d);
@@ -297,10 +297,9 @@ float3 varnish(Hit h, float3 d, float3 a, float2 finish)
     gRays++;
     Hit q = beyond(o, r, 0.003, reach);
     if (q.kind == 0u) return light + f * (rough < 0.35 ? skyFine(r) : skyLight(r));
-    uint what, level;
+    uint level;
     float foot = 0.01 + (0.05 + 0.5 * alpha) * q.t, size = cellSize(length(q.position), level);
-    float3 b = albedo(q, foot, what);
-    light += f * glow(q, r, foot);
+    float3 b = baseColour(q, foot, size, level);
     Lit c = lightOn(q.position, q.normal, size, level);
     if (c.known) light += f * b * INV_PI * c.all;
     return light;
@@ -319,12 +318,10 @@ static bool gCoarse = false;
 #endif
 bool meet(Hit h, float3 d, uint b, float spread, inout float3 through, inout float3 light, out float3 behind)
 {
-    uint what, level;
+    uint level;
     float foot = (FIRST(b) && spread < 0.1 ? 0.0015 : 0.004) + (FIRST(b) ? spread : 0.15) * h.t, size = cellSize(length(h.position), level);
-    float3 a = albedo(h, foot, what), came = through;
-    bool painted_ = gVarnish && FIRST(b) && spread < 0.1;
-    float2 finish = gFinish;
-    light += through * glow(h, d, foot);
+    float3 a = baseColour(h, foot, size, level);
+    if (gCoat && FIRST(b) && spread < 0.1) light += through * varnish(h, d);
     // A wide way that went farther than a cell is large takes all the light
     // the cache has there. In corners, and where a mirror shows more than
     // the cells do, it looks itself for the sun and the lamps and goes on.
@@ -338,8 +335,7 @@ bool meet(Hit h, float3 d, uint b, float spread, inout float3 through, inout flo
         if (sun.w && back > 0.0)
             behind = through * a * float3(0.9, 1.0, 0.5) * asfloat(world.Load3(64)) * (back * INV_PI * cloudAt(h.position + gCam.position - asfloat(world.Load3(80))));
     }
-    through *= painted_ ? a * (1.0 - saturate(finish.x)) : a;
-    if (painted_) light += came * varnish(h, d, a, finish);
+    through *= a;
     if (!all_) return false;
     Lit l = lightOn(h.position, h.normal, size, level);
     if (l.known) light += through * INV_PI * l.all;

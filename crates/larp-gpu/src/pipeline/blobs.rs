@@ -767,7 +767,9 @@ pub(super) fn pipeline(
             };
             match made {
                 Ok(pso) => {
-                    COUNTS.with_blob[kind].add(created.elapsed());
+                    let driver = created.elapsed();
+                    COUNTS.with_blob[kind].add(driver);
+                    crate::drivercheck::note_load(created, driver, !super::make::startup_active(), entries_dir);
                     COUNTS.blob_bytes[kind].fetch_add(blob.len() as u64, Relaxed);
                     source.accepted(&LOADED, &DISK_LOADED);
                     crate::host::trail(|| {
@@ -1279,6 +1281,7 @@ pub(super) fn report_cache_reuse(checkpoint: &'static str) {
 /// Checkpoint a short startup even if the next sweep or normal exit
 /// never happens. The progress thread never waits for disk I/O.
 pub(super) fn startup_drained() {
+    crate::drivercheck::prepared(entries_dir());
     // Even an unchanged, fully warm manifest needs a post-drain checkpoint.
     let checkpoint = super::manifest::mode() != super::manifest::Mode::Off
         && crate::cache_gc::startup_drained();

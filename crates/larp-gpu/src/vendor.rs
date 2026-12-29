@@ -512,6 +512,12 @@ pub(crate) fn nvidia() -> bool {
     policy().vendor == Vendor::Nvidia
 }
 
+/// What the driver gives as a pipeline's cached blob is a reference to its
+/// own cache (`crate::drivercheck`): AMD's on Windows itself.
+pub(crate) fn blobs_are_references() -> bool {
+    policy().vendor == Vendor::Amd && !crate::host::on_wine()
+}
+
 /// Graphics shaders on NVIDIA use a runtime-zero CBV row offset (#2811).
 /// Queries the published translator fact so offline/stand-in and live hosts agree.
 pub(crate) fn dynamic_graphics_user_rows() -> bool {

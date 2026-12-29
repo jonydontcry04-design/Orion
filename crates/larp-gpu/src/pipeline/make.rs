@@ -604,16 +604,19 @@ impl Pending {
         let warming = !is_compute && !keep_preload && self.asked.load(Ordering::Relaxed) == u64::MAX;
         #[cfg(feature = "diagnostics")]
         self.evidence.record_make(is_compute, keep_preload, warming, self.first_request_frame().is_some());
+        // The blobs are there and the code they refer to may not be: each is loaded.
+        let recheck = warming && crate::drivercheck::recheck(super::blobs::entries_dir());
         let expected = if warming { super::manifest::expected(&self.key) } else { None };
         let decision = super::manifest::warm_decision(
             super::manifest::mode(),
             warming,
             expected.is_some(),
-            expected.as_deref().is_some_and(super::blobs::on_disk),
+            !recheck && expected.as_deref().is_some_and(super::blobs::on_disk),
         );
         // No name from this build yet: the previous build's, if its blob is there.
         let adopted = decision == super::manifest::Warm::Normal
             && warming
+            && !recheck
             && expected.is_none()
             && super::manifest::adopted(&self.key).is_some_and(|name| super::blobs::on_disk(&name));
         let skip = adopted || decision == super::manifest::Warm::Skip;
@@ -621,7 +624,7 @@ impl Pending {
             skip,
             || {
                 forget_described();
-                let (made, passed) = super::blobs::unless_on_disk(warming, host);
+                let (made, passed) = super::blobs::unless_on_disk(warming && !recheck, host);
                 let name = super::blobs::take_last_name();
                 let checked = match (decision, expected.as_deref()) {
                     (super::manifest::Warm::Verify, Some(expected)) => {

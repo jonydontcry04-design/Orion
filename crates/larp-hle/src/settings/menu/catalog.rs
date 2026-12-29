@@ -447,9 +447,8 @@ options! {
             "Experimental. Rays shade corners and contacts; the last choice adds sun shadows. No light bounces: not path \
              tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Applies after a restart."),
         "path_tracing" => row("Path tracing",
-            "Beta. Real path tracing: light bounces off the game's own surfaces. Very heavy: costs a lot of FPS and up to \
-             650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Applies after a \
-             restart."),
+            "Beta. Real path tracing: light bounces between surfaces. Very heavy on FPS, and up to 650 MB of VRAM at 1080p. \
+             Needs DLSS, FSR or XeSS. Replaces Ray-traced light. Applies after a restart."),
         "draw_scale" => row("Draw distance",
             "How far away objects and grass keep their detail. Below 100%, the game also hides more small objects.")
             .slider(),

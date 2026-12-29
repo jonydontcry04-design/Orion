@@ -50,7 +50,7 @@ pub(crate) fn monitor() -> io::Result<()> {
         match super::launch::live_group(group, false) {
             Ok(false) => return Ok(()),
             Ok(true) => {}
-            Err(e) => eprintln!("Checking the Linux runner group: {e:#}"),
+            Err(e) => eprintln!("Checking the runner group: {e:#}"),
         }
         thread::sleep(Duration::from_millis(200));
     }
@@ -75,7 +75,7 @@ pub(crate) fn spawn<'a>(
     guard
         .args([
             "--exact",
-            "platform::linux::lease::run_test_monitor",
+            "platform::unix::lease::run_test_monitor",
             "--nocapture",
             "--quiet",
         ])

@@ -553,13 +553,13 @@ mod tests {
     // On Linux, loading fills paths the player left empty and records them as
     // automatic. Compare what would be stored, as `Config::save` does.
     fn stored(config: Config) -> Config {
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         return crate::platform::for_storage(&config);
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(unix))]
         config
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn explicit_cache_override_survives_automatic_path_population() {
         let root = tempfile::tempdir().unwrap();

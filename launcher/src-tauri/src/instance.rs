@@ -352,7 +352,7 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn unrelated_fork_cannot_extend_owner_or_installation_locks() {
         let dir = tempfile::tempdir().unwrap();

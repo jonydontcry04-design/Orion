@@ -3,31 +3,41 @@
 mod windows;
 #[cfg(windows)]
 pub(crate) use windows::*;
+#[cfg(unix)]
+mod unix;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::*;
-#[cfg(not(any(windows, target_os = "linux")))]
-compile_error!("The launcher supports Windows and Linux only.");
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::*;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+compile_error!("The launcher supports Windows, Linux and macOS only.");
 
 // Exercise freedesktop quoting on both hosts.
 #[cfg(all(windows, test))]
 #[path = "linux/shortcut.rs"]
 mod linux_shortcut_tests;
+// The same for what macOS reports and what the engine needs from it.
+#[cfg(all(windows, test))]
+#[path = "macos/facts.rs"]
+mod macos_facts_tests;
 
 use crate::{Launcher, Reply, begin_operation, config::Config, reply};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use tauri::{State, async_runtime};
 
-/// The Linux shell owns the guest lifecycle, paths and preparation output.
-pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
+/// A runner owns the guest lifecycle, paths and preparation output.
+pub(crate) const WRAPPED: bool = cfg!(unix);
 pub(crate) const UPDATES: bool = cfg!(windows);
 pub(crate) fn authorize_update() -> Reply<()> {
     if UPDATES {
         Ok(())
     } else {
-        Err("Use the manual Linux release archive".into())
+        Err("Install new versions by hand on this system".into())
     }
 }
 pub(crate) fn runtime_allowed(id: &str) -> bool {

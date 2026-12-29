@@ -28,7 +28,7 @@ pub async fn inspect_game_dir(path: PathBuf) -> Reply<Option<String>> {
 
 #[tauri::command]
 pub(crate) fn resolve_game_path(path: PathBuf) -> Reply<(PathBuf, PathBuf)> {
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     {
         let file = reply(crate::platform::Environment::capture().game(&path))?;
         let folder = file.parent().ok_or("Missing game folder")?.to_owned();
@@ -128,11 +128,12 @@ mod tests {
         assert!(!broken.first_run && broken.notice.is_some());
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn inspection_and_selection_agree_on_nested_and_custom_game_files() {
         let root = tempfile::tempdir().unwrap();
-        let game = root.path().join("game");
+        // macOS reaches its temporary folder through a link.
+        let game = root.path().canonicalize().unwrap().join("game");
         fs::create_dir(&game).unwrap();
         let standard = game.join(config::GAME_EXE);
         let custom = game.join("alternate.EXE");

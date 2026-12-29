@@ -1,7 +1,7 @@
 //! Only explicit UI commands can change the fixed desktop entry. The shortcut
 //! targets this launcher, so moving settings or changing them needs no rewrite.
 use std::{fs, path::Path};
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
@@ -23,7 +23,7 @@ pub enum Outcome {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entry {
     // Only the Windows installer provides an existing launcher shortcut.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[cfg_attr(unix, allow(dead_code))]
     Launcher,
     QuickPlay,
 }
@@ -128,7 +128,8 @@ fn remove_checked(
     Ok(Outcome::Removed)
 }
 
-#[cfg(test)]
+// macOS keeps applications in the Dock, so it has no such shortcut.
+#[cfg(all(test, not(target_os = "macos")))]
 mod tests {
     use super::*;
 
@@ -242,14 +243,14 @@ mod tests {
             let moved = fs::rename(&replacement, &path);
             #[cfg(windows)]
             assert!(moved.is_err());
-            #[cfg(target_os = "linux")]
+            #[cfg(unix)]
             moved.unwrap();
         })
         .unwrap();
         drop(original);
         #[cfg(windows)]
         assert_eq!(fs::read(replacement).unwrap(), b"keep");
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         assert_eq!(fs::read(path).unwrap(), b"keep");
     }
 

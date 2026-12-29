@@ -101,6 +101,11 @@ impl Redactor {
         if let Ok(host) = std::fs::read_to_string("/proc/sys/kernel/hostname") {
             names.push(host.trim().to_owned());
         }
+        #[cfg(target_os = "macos")]
+        if let Some(host) = crate::platform::sysctl_text("kern.hostname") {
+            names.push(host.trim_end_matches(".local").to_owned());
+            names.push(host);
+        }
         for key in ["HOME", "USERPROFILE"] {
             if let Some(home) = std::env::var_os(key) {
                 let home = Path::new(&home);

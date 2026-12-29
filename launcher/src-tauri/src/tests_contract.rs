@@ -392,8 +392,8 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
             "{key}"
         );
         assert!(check_path(key.into(), "relative".into()).is_err(), "{key}");
-        // Linux can only use the runtime verified beside this launcher.
-        #[cfg(target_os = "linux")]
+        // A runner can only use the runtime verified beside this launcher.
+        #[cfg(unix)]
         if key == "larpExe" {
             assert!(check_path(key.into(), valid).is_err());
             assert!(check_path(key.into(), invalid).is_err());

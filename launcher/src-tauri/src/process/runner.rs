@@ -594,7 +594,7 @@ impl Runner {
             output.message(if !crate::platform::WRAPPED {
                 "Game running"
             } else {
-                "Starting the Linux runner"
+                "Starting the compatibility layer"
             });
         } else if output.status.kind == Kind::Profile {
             output.message("Applying NVIDIA shader profile");

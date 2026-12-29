@@ -302,6 +302,8 @@ mod tests {
         let gone = temp.path().join("gone");
         let share = PathBuf::from(if cfg!(windows) {
             r"\\server\share\data"
+        } else if cfg!(target_os = "macos") {
+            "/Volumes/stick/data"
         } else {
             "/media/stick/data"
         });

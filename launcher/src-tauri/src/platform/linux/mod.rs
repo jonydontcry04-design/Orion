@@ -1,4 +1,3 @@
-pub(crate) mod lease;
 pub(crate) mod instance;
 pub(crate) mod shortcut;
 mod desktop;
@@ -8,13 +7,18 @@ pub(crate) use desktop::{offer_previous, open, previous_failed, startup_error};
 pub(crate) mod checks;
 mod bus;
 mod hardware;
-mod launch;
-pub(crate) use launch::{RunningChild, has_game_window};
+pub(crate) use super::unix::*;
 mod legacy_config;
 mod paths;
 mod runner;
 pub(crate) use hardware::detect;
 
+pub(crate) const SYSTEM: &str = "Linux";
+
+/// The launch scripts prepare everything themselves.
+pub(super) fn seal(command: Command) -> anyhow::Result<Command> {
+    Ok(command)
+}
 pub(crate) fn primary_display() -> Option<(u32, u32)> {
     None
 }
@@ -51,7 +55,7 @@ pub(crate) fn host_facts(
     mut f: super::Capabilities,
 ) -> super::Capabilities {
     f.update_mode = "manual";
-    f.archive = "orion-linux-x86_64.tar.gz";
+    f.archive = paths::archive();
     f.profile = false;
     f.agility = false;
     f.actions = vec![

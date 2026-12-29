@@ -280,6 +280,9 @@ float fogSlice(float z) { return float(FOG_Z) * log2(max(z, FOG_NEAR) / FOG_NEAR
 static const float PI = 3.14159265;
 static const float INV_PI = 0.318309886;
 
+// What a metre of clear water takes of red, green and blue: 650, 550 and 450 nm of Pope and
+// Fry, 1997.
+#define WATER_ABSORBS float3(0.34, 0.0565, 0.0092)
 float lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 // How much a coloured light counts when some are chosen: the eye sees the noise of
 // a blue or a red one well, however dark it is.

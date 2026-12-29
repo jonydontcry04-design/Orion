@@ -389,7 +389,7 @@ float4 lampB(uint i) { return asfloat(world.Load4(readyAt(i) + 16u)); } // direc
 uint2 lampC(uint i) { return world.Load2(readyAt(i) + 32u); } // cone, type
 float2 lampR(uint i) { return asfloat(world.Load2(readyAt(i) + 40u)); } // size; strength of its gleam, below 0 if the title keeps it
 uint lampClip(uint i) { return world.Load(readyAt(i) + 48u); } // where it may shine, OFF_CLIP
-uint lampMore(uint i) { return world.Load(readyAt(i) + 52u); } // its size for highlights, roughening, start of its cone
+uint lampMore(uint i) { return world.Load(readyAt(i) + 52u); } // bits 16 to 23: how soft its highlight is
 uint lampFar(uint j) { return world.Load(OFF_READY + 16400u + j * 4u); }
 void loadLamps()
 {
@@ -433,12 +433,15 @@ static float gNear = 0.0;     // how near a lamp counts as not nearer (squared)
 // strip of light had a quarter of the title's light, and the strip looked out.
 static float gClose = 0.01;
 
+// The lists give some ramps as a slope and a start, 0 to 1 in between: the ends are eased.
+float eased(float x) { x = saturate(x); return x * x * (3.0 - 2.0 * x); }
+// Lamps end where their reach does, without an edge (Karis 2013).
 float window(float d2, float inv)
 {
     float x = d2 * inv, w = saturate(1.0 - x * x);
     return w * w;
 }
-// How much of the lamp its bounds let through at p.
+// How much of the lamp its bounds let through at p: the plane it is least inside of tells.
 float clipped(uint i, float3 p)
 {
     uint c = lampClip(i);
@@ -448,12 +451,12 @@ float clipped(uint i, float3 p)
     [loop] for (uint k = 0; k < min(c & 255u, 11u); k++)
     {
         float4 f = asfloat(world.Load4(OFF_CLIP + i * 256u + 16u + k * 16u));
-        float x = saturate(dot(v, f.xyz) + f.w);
-        open *= x * x;
+        open = min(open, dot(v, f.xyz) + f.w);
     }
+    open = eased(open);
     return (c & 256u) ? 1.0 - open : open;
 }
-// A flat lamp's four doors: from its edges the light opens by their angle.
+// A flat lamp's four doors: from its edges the light opens by their angle, as a cone's does.
 float doors(uint i, float3 v, float3 axis)
 {
     uint a = OFF_LAMP + i * LAMP_SIZE, half_ = world.Load(a + 64), w28 = world.Load(a + 56), w40 = world.Load(OFF_BEAM + i * 32u + 16u);
@@ -462,7 +465,7 @@ float doors(uint i, float3 v, float3 axis)
     float3 e = -v - up * y - side * (sx * f16tof32(half_)), k = -v - side * x - up * (sy * f16tof32(half_ >> 16));
     float p = saturate(-sx * dot(side, e) * rsqrt(max(dot(e, e), 1e-12)) * f16tof32(w28) + f16tof32(w28 >> 16));
     float q = saturate(-sy * dot(up, k) * rsqrt(max(dot(k, k), 1e-12)) * f16tof32(w40) + f16tof32(w40 >> 16));
-    return p * p * (3.0 - 2.0 * p) * q * q * (3.0 - 2.0 * q);
+    return p * p * q * q;
 }
 float share(uint i) { return f16tof32(lampClip(i) >> 16); }
 // Cheap bound used only to choose; the chosen light is evaluated in full.
@@ -484,7 +487,8 @@ float guess(uint i, float3 p, float3 n)
     return value > 0.0 ? value * clipped(i, p) : 0.0;
 }
 // The beam as its maker measured it: a picture all around the lamp, or across
-// a spot's cone, and a colour that turns with the distance.
+// a spot's cone, that is lost with the distance. Those with a colour beside them hold how
+// bright it is and how much of that colour it has.
 float3 beam(uint i, uint type, float3 axis, float3 v, float3 l, float d2)
 {
     uint4 b = world.Load4(OFF_BEAM + i * 32u);
@@ -506,9 +510,12 @@ float3 beam(uint i, uint type, float3 axis, float3 v, float3 l, float d2)
         t = round_.SampleLevel(wrapLinear, float3(dot(across, l), -dot(side, l), dot(axis, l)), 0.0).rgb;
     }
     if (!all(isfinite(t))) return 1.0;
-    if (b.w & 0xffffffu) t = saturate(float3(b.w & 255u, (b.w >> 8) & 255u, (b.w >> 16) & 255u) / 255.0 + 1.0 - t.y) * t.x;
-    return lerp(t, 1.0, saturate(f16tof32(b.y & 65535u) * d2 + asfloat(b.z)));
+    if (b.w & 0xffffffu) t = t.x * lerp(1.0, float3(b.w & 255u, (b.w >> 8) & 255u, (b.w >> 16) & 255u) / 255.0, saturate(t.y));
+    return lerp(t, 1.0, eased(f16tof32(b.y & 65535u) * d2 + asfloat(b.z)));
 }
+// The light of a lamp at a place: by the square of the distance, held where the lamp itself
+// begins. Spots and flat lamps are discs of their size seen from there, whose light is
+// known in full (Lagarde and de Rousiers 2014): A cos / (pi d^2 + A), and never above 1.
 // "least": from there on it is worked out for surfaces that face it less, or not
 // at all, as if they did that much; "cosine" is how much they do.
 float3 lampLight(uint i, float3 p, float3 n, float least, out float3 l, out float distance, out float cosine)
@@ -531,32 +538,31 @@ float3 lampLight(uint i, float3 p, float3 n, float least, out float3 l, out floa
     l = v / max(distance, 1e-4);
     cosine = saturate(dot(n, l));
     float faces = max(cosine, least);
-    float fade = saturate(d2 * asfloat(e.y) + asfloat(e.x));
+    float fade = eased(d2 * asfloat(e.y) + asfloat(e.x));
     float near = gClose + gNear, value = window(d2, lampA(i).w) * fade * faces * r2 / (d2 + near);
     if (type == 1u)
     {
-        float3 o = v + axis * (float(lampMore(i) >> 24) / 255.0);
-        value = window(d2, lampA(i).w) * fade * faces * r2 / (dot(o, o) + r2 + near);
+        value = window(d2, lampA(i).w) * fade * faces * r2 / (d2 + r2 + near);
+        // The cone's edge squared, as such lamps are commonly given (Lagarde and de Rousiers
+        // 2014), and the beam no wider than it is told to be, near and far.
         float c = saturate(-dot(l, axis) * f16tof32(e.z & 65535u) + f16tof32(e.z >> 16));
-        float c2 = c * c;
-        value *= c * (c2 * c2 * (3.0 - 2.0 * c2) + c - c2);
+        value *= c * c;
         float along = -dot(v, axis);
         float t = saturate(max(0.0, along - f16tof32(e.w >> 16)) * f16tof32(e.w & 65535u));
-        float width = lerp(f16tof32(g.y >> 16), f16tof32(g.y & 65535u), t * t * (3.0 - 2.0 * t));
-        float x = saturate(width * length(v + axis * along));
-        value *= 1.0 - x * x * (3.0 - 2.0 * x);
+        float width = lerp(f16tof32(g.y >> 16), f16tof32(g.y & 65535u), t);
+        float3 aside = v + axis * along;
+        value *= window(dot(aside, aside), width * width);
     }
     else if (type == 3u)
     {
-        // Solid angle of the rectangle, kept below a hemisphere.
         float facing = saturate(-dot(l, axis));
-        value = window(d2, lampA(i).w) * fade * faces * min(r2 * facing / (d2 + 0.25 * r2 + near), 6.2831853) * INV_PI;
+        value = window(d2, lampA(i).w) * fade * faces * r2 * facing / (PI * (d2 + near) + r2);
         if (value > 0.0) value *= doors(i, v, axis);
     }
     if (!(value > 0.0)) return 0.0;
     value *= clipped(i, p);
-    // In pools: only from below, and through the water.
-    if (lampClip(i) & 2048u) { float b = max(-l.z, 0.0); rgb *= b * b * b * exp(-float3(0.35, 0.07, 0.04) * distance); }
+    // In pools: only from below, off a flat fitting, and through the water.
+    if (lampClip(i) & 2048u) rgb *= max(-l.z, 0.0) * exp(-WATER_ABSORBS * distance);
     return rgb * value * max(beam(i, type, axis, v, l, d2), 0.0);
 }
 float3 lampLight(uint i, float3 p, float3 n, out float3 l, out float distance) { float cosine; return lampLight(i, p, n, 0.0, l, distance, cosine); }

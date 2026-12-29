@@ -441,8 +441,16 @@ void cellsFind(uint cell : SV_DispatchThreadID)
     if (at < TODO_MAX) world.Store(OFF_TODO + at * 4u, cell);
 }
 // --------------------------------------------------------------------- lamps
-// The lamp's highlight without its colour and the mirror's share. A lamp has a
-// size: its nearest place to the mirrored ray counts, spread as wide as it is.
+// The lamp's highlight without its colour and the mirror's share. A lamp has a size: its
+// nearest place to the mirrored ray counts, and as the lobe is that much wider it is that much
+// weaker (Karis 2013). Some are made to shine softer on everything: that widens the lobe as
+// one more roughness would, their squares added.
+float softened(uint i, Pixel s)
+{
+    float more = float((lampMore(i) >> 16) & 255u) / 255.0;
+    more *= more;
+    return more > 0.0 ? min(sqrt(s.alpha * s.alpha + more * more), 1.0) : s.alpha;
+}
 float shine(uint i, Pixel s, float3 r)
 {
     float3 v = lampA(i).xyz - s.p;
@@ -451,34 +459,30 @@ float shine(uint i, Pixel s, float3 r)
     v += off * saturate(size * rsqrt(max(dot(off, off), 1e-8)));
     float away = rsqrt(max(dot(v, v), 1e-6));
     float3 l = v * away, h = normalize(l + s.back);
-    float nl = max(saturate(dot(s.n, l)), 1e-3);
-    // Some lamps are made to shine softer on everything.
-    float more = float((lampMore(i) >> 16) & 255u) / 255.0, alpha = s.alpha;
-    if (more > 0.0) { alpha = lerp(s.rough, 1.0, more); alpha = max(alpha * alpha, 0.0025); }
-    float a2 = alpha * alpha, soft = f16tof32(lampMore(i)) * away, e = (0.001 + saturate(dot(s.back, h))) * a2;
-    e /= max(0.25 * soft * (3.0 * alpha + soft) + e, 1e-12);
-    float away_ = stretch(s, alpha, l), slant = s.slant;
-    if (more > 0.0) slant = stretch(s, alpha, s.back);
-    return facets(s, alpha, h) * e * 0.5 / max(nl * slant + s.nv * away_, 1e-6) * lampR(i).y;
+    float nl = max(saturate(dot(s.n, l)), 1e-3), alpha = softened(i, s), narrow = alpha / min(alpha + size * away / 3.0, 1.0);
+    float slant = alpha > s.alpha ? stretch(s, alpha, s.back) : s.slant;
+    return facets(s, alpha, h) * narrow * narrow * 0.5 / max(nl * slant + s.nv * stretch(s, alpha, l), 1e-6) * lampR(i).y;
 }
-// What the lamp's picture of itself makes of its highlight, and of its light.
-float3 inside(uint i, Pixel s, float3 r, float3 l, out float3 soft)
+// The picture of what shines in the lamp, seen in its highlight. It says where on the lamp its
+// light comes from, not how much there is: it counts by its own mean, and the light on dull
+// things has none of it. The duller the mirror, the more of the lamp one look takes in.
+float3 inside(uint i, Pixel s, float3 r)
 {
     uint4 w = world.Load4(OFF_CLIP + i * 256u + 192u);
-    soft = 1.0;
     if (w.x == 0u) return 1.0;
     uint a = OFF_LAMP + i * LAMP_SIZE, type = lampC(i).y, slot = min(w.x, 606782u);
     float3 axis = lampB(i).xyz, side = asfloat(world.Load3(a + 80u)), across = cross(axis, side);
-    float size = max(lampR(i).x, 1e-3), sizes = float((w.y >> 8) & 15u), more = float((lampMore(i) >> 16) & 255u) / 255.0;
-    float3 v = lampA(i).xyz - s.p, off = dot(v, r) * r - v, t, u;
-    off *= min(1.0, (type == 3u ? 2.0 : 1.0) * size * rsqrt(max(dot(off, off), 1e-10)));
-    float blur = sizes * lerp(s.rough, 1.0, more);
+    float size = max(lampR(i).x, 1e-3), last = max(float((w.y >> 8) & 15u) - 1.0, 0.0);
+    float3 v = lampA(i).xyz - s.p, off = dot(v, r) * r - v, t, mean;
+    off *= min(1.0, size * rsqrt(max(dot(off, off), 1e-10)));
+    float blur = clamp(last + log2(max(softened(i, s) * length(v) / size, 1e-4)), 0.0, last);
     if (type == 0u || type == 2u)
     {
         TextureCube<float4> round_ = ResourceDescriptorHeap[NonUniformResourceIndex(slot)];
         float3 k = -normalize(off - r * sqrt(max(size * size - dot(off, off), 1e-8)));
-        t = round_.SampleLevel(wrapLinear, float3(dot(across, k), -dot(side, k), dot(axis, k)), blur).rgb;
-        u = round_.SampleLevel(wrapLinear, float3(dot(across, l), -dot(side, l), dot(axis, l)), max(sizes - 1.0, 0.0)).rgb;
+        k = float3(dot(across, k), -dot(side, k), dot(axis, k));
+        t = round_.SampleLevel(wrapLinear, k, blur).rgb;
+        mean = round_.SampleLevel(wrapLinear, k, last).rgb;
     }
     else
     {
@@ -486,10 +490,10 @@ float3 inside(uint i, Pixel s, float3 r, float3 l, out float3 soft)
         float2 middle = float2(f16tof32(w.w & 65535u), f16tof32(w.w >> 16));
         float2 at = middle + float2(dot(off, side) * f16tof32(w.z & 65535u), -dot(off, across) * f16tof32(w.z >> 16));
         t = flat_.SampleLevel(wrapLinear, saturate(at), blur).rgb;
-        u = flat_.SampleLevel(wrapLinear, saturate(middle), max(sizes - 1.0, 0.0)).rgb;
+        mean = flat_.SampleLevel(wrapLinear, saturate(middle), last).rgb;
     }
-    if (all(isfinite(u))) soft = lerp(1.0, max(u, 0.0), float(w.y & 255u) / 255.0);
-    return all(isfinite(t)) ? clamp(t, 0.0, 100.0) : 1.0;
+    float much = lum(mean);
+    return much > 1e-3 && all(isfinite(t)) ? clamp(t / much, 0.0, 100.0) : 1.0;
 }
 groupshared uint gsList[256], gsListed, gsZlo, gsZhi;
 // How much a lamp counts at a place, unseen what stands between: the lamps are

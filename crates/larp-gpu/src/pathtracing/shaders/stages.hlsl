@@ -1131,21 +1131,20 @@ void lampGives(uint i, float much, Pixel s, float3 r, bool two, Pixel c, float3 
     float3 l; float away, cosine;
     float3 e = lampLight(i, s.p, s.n, gTells ? LAMP_FACES : 0.0, l, away, cosine) * much;
     if (!any(e != 0.0) || !all(isfinite(e))) return;
-    float3 soft, sharp = inside(i, s, r, l, soft);
+    float3 sharp = inside(i, s, r);
     if (gTells)
     {
         float faces = max(cosine, LAMP_FACES);
-        gLampsFrom += l * (lum(e * soft) * INV_PI / faces);
+        gLampsFrom += l * (lum(e) * INV_PI / faces);
         if (!(cosine > 0.0)) return;
         e *= cosine / faces;
     }
-    float3 fell = e * soft * (INV_PI * spread(s, saturate(dot(s.n, l)), saturate(dot(normalize(l + s.back), s.back))));
+    float3 fell = e * (INV_PI * spread(s, saturate(dot(s.n, l)), saturate(dot(normalize(l + s.back), s.back))));
     light += fell;
     gleam += e * sharp * shine(i, s, r);
     if (two)
     {
-        float3 unused, clearly = inside(i, c, rc, l, unused);
-        over += e * clearly * (saturate(dot(c.n, l)) / max(saturate(dot(s.n, l)), 0.05) * shine(i, c, rc));
+        over += e * inside(i, c, rc) * (saturate(dot(c.n, l)) / max(saturate(dot(s.n, l)), 0.05) * shine(i, c, rc));
     }
 }
 // "front": by what is known of them too (OFF_SEEN).

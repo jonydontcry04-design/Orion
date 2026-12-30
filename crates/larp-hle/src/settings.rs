@@ -262,6 +262,15 @@ pub fn traced_light() -> larp_gpu::tracedlight::Mode {
     larp_gpu::tracedlight::Mode::ALL.into_iter().find(|mode| *mode as u8 == word).unwrap_or_default()
 }
 
+/// Read once by `apps/larp`, before the title starts.
+static PATH_TRACING: AtomicU8 = AtomicU8::new(0);
+
+/// The path tracing the settings ask for.
+pub fn path_tracing() -> larp_gpu::pathtracing::Profile {
+    let word = PATH_TRACING.load(Ordering::Relaxed);
+    larp_gpu::pathtracing::Profile::ALL.into_iter().find(|profile| *profile as u8 == word).unwrap_or_default()
+}
+
 /// Whether reflections are asked for at full detail at every quality level.
 pub fn full_reflections() -> bool {
     FULL_REFLECTIONS.load(Ordering::Relaxed)
@@ -417,7 +426,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
         Target::TextureSharpness => larp_gpu::parse_texture_sharpness(&text).map(f64::from),
-        Target::TracedLight => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
+        Target::TracedLight | Target::PathTracing => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
         Target::RayReconstruction
         | Target::ScreenEffect(_)
         | Target::Hdr
@@ -551,6 +560,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::AnisotropicFiltering => larp_gpu::ask_aniso16(value != Some(0.0)),
         Target::FullReflections => FULL_REFLECTIONS.store(value == Some(1.0), Ordering::Relaxed),
         Target::TracedLight => TRACED_LIGHT.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
+        Target::PathTracing => PATH_TRACING.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
         Target::RawReflections => larp_gpu::rrraw::ask(value == Some(1.0)),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::FirstPersonFov => FIRST_PERSON_FOV.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
@@ -656,6 +666,7 @@ fn ours_status(def: &Setting) -> String {
         | Target::AnisotropicFiltering
         | Target::FullReflections
         | Target::TracedLight
+        | Target::PathTracing
         | Target::ScreenEffect(_)
         | Target::DrawScale
         | Target::PanelScale
@@ -755,8 +766,9 @@ pub fn prepare_options(path: &Path) {
     });
     let file = file::File::parse(text.as_deref().unwrap_or_default());
     for o in options(path, &file) {
-        // The sharpness chooses between a program and its replacement. The last three decide
-        // together whether the game runs with raw reflections, which leave one replacement out.
+        // The sharpness chooses between a program and its replacement. The upscaler, the
+        // ray reconstruction and the raw reflections decide together whether the game runs with
+        // raw reflections, which leave one replacement out. The path tracing has passes of its own.
         if matches!(
             o.def.target,
             Target::ScreenEffect(_)
@@ -765,6 +777,7 @@ pub fn prepare_options(path: &Path) {
                 | Target::Upscaler
                 | Target::RayReconstruction
                 | Target::RawReflections
+                | Target::PathTracing
         ) {
             ours(o.def, o.written());
         }
@@ -1152,6 +1165,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::AnisotropicFiltering
             | Target::FullReflections
             | Target::TracedLight
+            | Target::PathTracing
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov
@@ -1217,6 +1231,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::AnisotropicFiltering
             | Target::FullReflections
             | Target::TracedLight
+            | Target::PathTracing
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov

@@ -8101,6 +8101,10 @@ impl State {
             let complete = rtvs.len() == self.target_handles.len();
             crate::rr::gbuffer::bound(&gb_slots, self.depth, gb_depth_fmt, complete);
         }
+        if crate::pathtracing::enabled() && self.target_views.len() == self.target_handles.len() {
+            let targets = self.target_views.iter().map(|r| (r.resource as usize, r.desc().map_or(0, |d| d.Format.0 as u32)));
+            crate::pathtracing::note_targets(targets, self.depth != 0);
+        }
         self.targets_key = self.targets.iter().fold(self.depth as u64, |key, &t| key.rotate_left(17) ^ t as u64) << 2 | 2;
         // SAFETY: an open list; the views were just made.
         unsafe {
@@ -9518,6 +9522,7 @@ impl State {
                         let k = u32::from(slot - larp_shader::emit::sites::SLOT_RTAS);
                         let title = plan.structure_user[k as usize]
                             .and_then(|(slot, dword)| self.structure_view_address(compute, slot, dword));
+                        crate::pathtracing::note_scene(&stage.shader.hash, k, title);
                         let Some((gpu, array)) = crate::rt::structure(list, title, &stage.shader.hash, k) else {
                             return false;
                         };
@@ -9898,6 +9903,21 @@ impl State {
             list.keep(buffer);
         }
         Some(gpu)
+    }
+
+    /// [`Self::view_shifts`] where the table also says what each slot holds; without that the
+    /// path tracer does not run.
+    fn told_shifts(&mut self, list: &HostList) -> Option<u64> {
+        let heap = self
+            .heaps
+            .iter()
+            .filter(|&&h| h != 0)
+            .map(|&h| crate::descriptor::heap(h as This))
+            .find(|h| !h.samplers())?;
+        if !heap.host()?.tells_kinds() {
+            return None;
+        }
+        self.view_shifts(list)
     }
 
     /// For a shader that picks buffers from the view heap by an index it
@@ -10473,8 +10493,16 @@ impl State {
             self.rect_indirect_cache = None;
             list.bump_indirect_epoch();
         }
+        if crate::pathtracing::before(list, p, || self.told_shifts(list)) {
+            self.host_compute_lost();
+            if !self.bind(list, p, true) {
+                return;
+            }
+        }
         crate::barriers::before_dispatch(list);
         match p.group_base {
+            // Ours stands in its place.
+            _ if crate::pathtracing::skips(p) => {}
             Some((param, dword)) if x > crate::indirect::PART => {
                 // More than the host runs in one dimension: in parts.
                 // SAFETY: an open list with everything set; the parameter
@@ -10490,6 +10518,9 @@ impl State {
             }
             // SAFETY: an open list with everything set.
             _ => unsafe { list.list.Dispatch(x, y, z) },
+        }
+        if crate::pathtracing::after(list, p) {
+            self.host_compute_lost();
         }
         #[cfg(feature = "diagnostics")]
         crate::passrec::after(list, recorded);
@@ -16277,13 +16308,22 @@ impl State {
         let recorded = self.record_before(list, kind == DISPATCH, || {
             format!("indirect kind {kind} max {max} stride {stride} at {arguments:#x}{}", if parts.is_some() { " in parts" } else { "" })
         });
+        let paths = kind == DISPATCH && exec_kind == DISPATCH;
+        if paths && crate::pathtracing::before(list, p, || self.told_shifts(list)) {
+            self.host_compute_lost();
+            if !self.bind(list, p, true) {
+                return false;
+            }
+        }
         if kind == DISPATCH {
             crate::barriers::before_dispatch(list);
         }
         // SAFETY: an open list with everything set; the scratch buffer and
         // host copies are kept alive by the list, and the signature is cached on `self.last_sig`.
         let signature = &self.last_sig.2.as_ref().unwrap().0;
-        if let Some((param, dword)) = parts {
+        if paths && crate::pathtracing::skips(p) {
+            // Ours stands in its place.
+        } else if let Some((param, dword)) = parts {
             // USER_GROUP_BASE is bound as zero. This signature only
             // dispatches and cannot change any root argument. Restoring
             // the one modified word makes the original Sent image exact.
@@ -16311,6 +16351,9 @@ impl State {
                     signature, max, bounded, at, count.map(|(buffer, _)| buffer), count.map_or(0, |(_, at)| at),
                 )
             }
+        }
+        if paths && crate::pathtracing::after(list, p) {
+            self.host_compute_lost();
         }
         #[cfg(feature = "diagnostics")]
         crate::passrec::after(list, recorded);

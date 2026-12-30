@@ -54,7 +54,7 @@ const SAME = new Set(`Router|Internet ({0})|Cable, {0} Mbps|Wi-Fi, {0} Mbps|Simp
 Base|Boost|Mods|Plugins|Scripts|SDL|Orion|Vice|Leonida|Error|Experimental|Gamma|Hardware|LMB|MMB|RMB|LarpCity (AppData)|Launcher|Magenta|Natural|Panel|Pipelines
 NVIDIA Reflex|Reflex Frame Warp|Reflex 2 Frame Warp|RTX Reflex 2 Frame Warp|RTX Ray Reconstruction|DLSS Frame Gen + Reflex|DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker
 Intel XeSS 3.0.2|Intel XeSS SR + FG|RivaTuner Statistics Server|Resizable BAR|Ultimate Edition|Vice City Pack|Ultra|VSync|Zinc|rcas|{0} nits|{0} GiB|{0} KiB|{0} MiB
-DualSense|DualSense Edge|Options / Menu|Options|Bluetooth|USB|Radio`.split(/[|\n]/))
+DualSense|DualSense Edge|Options / Menu|Options|Bluetooth|USB|Radio|Path tracing`.split(/[|\n]/))
 
 test('a text is the same in Spanish and English only where Spanish says it so', async () => {
   const { default: spanish } = await import('../src/locales/es.ts')

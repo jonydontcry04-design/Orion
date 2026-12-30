@@ -324,6 +324,15 @@ pub(super) fn status(s: &State, item: Item) -> Option<Status> {
                     return Some(Status { text: format!("Not tracing: {why}."), problem: false });
                 }
             }
+            if opt.def.target == OptionTarget::PathTracing
+                && let paths = larp_gpu::pathtracing::state()
+                && let Some(why) = paths.reason
+            {
+                if let Some([done, all]) = paths.preparing {
+                    return Some(Status { text: format!("Not tracing: {why} ({done}/{all})."), problem: false });
+                }
+                return Some(Status { text: format!("Not tracing: {why}."), problem: false });
+            }
             if waits_for_start(s, opt, opt.wanted) {
                 let running = opt.running.map(|i| opt.def.choices[i].value).or_else(|| default_value(s, opt));
                 format!("This run: {}", value(opt, running))

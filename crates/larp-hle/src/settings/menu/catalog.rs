@@ -448,6 +448,9 @@ options! {
         "traced_light" => row("Ray-traced light",
             "Experimental. Rays shade corners and contacts; the last choice adds sun shadows. No light bounces: not path \
              tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Applies after a restart."),
+        "path_tracing" => row("Path tracing",
+            "Experimental. Real path tracing: light bounces between surfaces. Very heavy on FPS, and up to 540 MB of VRAM at 1080p. \
+             Needs DLSS, FSR or XeSS. Replaces Ray-traced light. Applies after a restart."),
         "draw_scale" => row("Draw distance",
             "How far away objects and grass keep their detail. Below 100%, the game also hides more small objects.")
             .slider(),
@@ -736,6 +739,8 @@ pub(super) fn choice(key: &str, text: &'static str) -> Cow<'static, str> {
         ("traced_light", "corners") => "Corners",
         ("traced_light", "contact") => "Contact",
         ("traced_light", "contact and sun") => "Contact and sun",
+        ("path_tracing", "lite") => "Low",
+        ("path_tracing", "balanced") => "Balanced",
         ("texture_detail", "1 level down") => "Half",
         ("texture_detail", "2 levels down") => "Quarter",
         ("decoration_resolution_shift" | "lens_flares_screen_res_div_exponent", shift) => match shift {

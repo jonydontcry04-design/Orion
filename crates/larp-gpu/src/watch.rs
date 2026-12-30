@@ -2215,7 +2215,7 @@ fn faulted(g: &mut Guards, block: usize) {
 ///
 /// Looking at the first address only took such a range for "not a view":
 /// its copy was marked not watched for good and copied whole at every
-/// refresh, around its unmapped pages (one run: 300 such ranges, 570 MB
+/// refresh, around its unmapped pages (one run: 300 such ranges, 540 MB
 /// copied a frame for them, 255 copies a frame reading around holes).
 fn is_view(start: usize, end: usize) -> bool {
     use windows_sys::Win32::System::Memory::{

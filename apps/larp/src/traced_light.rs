@@ -631,6 +631,7 @@ unsafe extern "system" fn free_targets() {
 }
 
 const OTHER_TITLE: &str = "this version of the game is not known";
+const PATHS: &str = "path tracing is on and has its place";
 const OTHER_CODE: &str = "the game's code is not as expected";
 
 /// Puts the hooks in, if this start asks for traced light. What stands in the way is kept for the
@@ -665,6 +666,9 @@ pub(crate) unsafe fn install(hash: &str, image: usize) {
 unsafe fn place(hash: &str, image: usize, mode: Mode) -> Result<(), &'static str> {
     if hash != crate::run::gi_ultra::BUILD {
         return Err(OTHER_TITLE);
+    }
+    if larp_hle::pathtracing::enabled() {
+        return Err(PATHS);
     }
     tracedlight::supported(mode)?;
     let sites = sites();

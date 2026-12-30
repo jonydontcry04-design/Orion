@@ -415,6 +415,10 @@ pub fn run(
     crate::hooks::aim_vignette(&hash, image.base());
     // SAFETY: this image is mapped for the original hash, before any title thread starts.
     unsafe { gi_ultra::full_reflections(&hash, image.base()) };
+    // Before the title's first pipeline, whose root signatures follow from it, and before the
+    // traced light, which leaves the lighting to it. The variable wins over the option.
+    let paths = larp_hle::pathtracing::at_start(|name| std::env::var(name).ok()).unwrap_or_else(larp_hle::settings::path_tracing);
+    let _ = larp_hle::pathtracing::start(paths);
     // SAFETY: as above.
     unsafe { crate::traced_light::install(&hash, image.base()) };
     crate::hooks::letterbox(&hash, image.base(), image.info().size_of_image as usize);

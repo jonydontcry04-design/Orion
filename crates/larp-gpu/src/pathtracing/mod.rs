@@ -97,7 +97,7 @@ pub fn at_start(read: impl Fn(&str) -> Option<String>) -> Option<Profile> {
     }
     let found = Profile::ALL.into_iter().find(|p| p.name().eq_ignore_ascii_case(word));
     if found.is_none() {
-        tracing::warn!(word, "LARP_PATH_TRACING: off, lite, balanced, high or ultra; ignored");
+        tracing::warn!(word, "LARP_PATH_TRACING: off, lite or balanced; ignored");
     }
     found
 }

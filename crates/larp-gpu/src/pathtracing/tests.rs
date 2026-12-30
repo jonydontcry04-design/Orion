@@ -8,20 +8,20 @@ use std::collections::HashMap;
 #[test]
 fn the_choices_are_told_apart_by_what_they_trace() {
     assert_eq!(Profile::default(), Profile::Off);
-    assert_eq!(Profile::ALL.map(Profile::name), ["off", "lite", "balanced", "high", "ultra"]);
-    for (i, profile) in Profile::ALL.into_iter().enumerate() {
-        assert_eq!((profile as usize, Profile::of(i as u8)), (i, profile));
+    assert_eq!(Profile::ALL.map(Profile::name), ["off", "lite", "balanced"]);
+    for (word, profile) in (0u8..).zip(Profile::ALL) {
+        assert_eq!((profile as u8, Profile::of(word)), (word, profile));
     }
     assert_eq!(Profile::of(200), Profile::Off);
     // Each step up sends at least as many rays and looks farther, and none is another by name only.
     let work = |p: Profile| {
         let c = p.control();
         let fresh = c.samples * if c.half { 1 } else { 2 };
-        (fresh, c.bounces, c.picks, c.cells, c.reach as u32, c.spread)
+        (fresh, c.bounces, c.picks, c.cells, c.reach as u32, c.water)
     };
     for pair in Profile::ALL[1..].windows(2) {
         let (a, b) = (work(pair[0]), work(pair[1]));
-        assert!(a.0 <= b.0 && a.1 < b.1 && a.2 <= b.2 && a.3 < b.3 && a.4 < b.4 && a.5 <= b.5, "{pair:?}: {a:?} {b:?}");
+        assert!(a.0 <= b.0 && a.1 < b.1 && a.2 <= b.2 && a.3 < b.3 && a.4 < b.4 && a.5 < b.5, "{pair:?}: {a:?} {b:?}");
     }
     assert!(Profile::ALL[1..].iter().all(|p| p.control().bounces >= 2), "path tracing bounces");
 }
@@ -31,13 +31,12 @@ fn the_variable_wins_and_a_wrong_one_does_not_count() {
     let with = |value: &'static str| at_start(move |name| (name == "LARP_PATH_TRACING").then(|| value.to_owned()));
     assert_eq!(at_start(|_| None), None);
     assert_eq!(with("lite"), Some(Profile::Lite));
-    assert_eq!(with(" Ultra "), Some(Profile::Ultra));
+    assert_eq!(with(" Balanced "), Some(Profile::Balanced));
     assert_eq!([with("off"), with("0"), with("")], [Some(Profile::Off); 3]);
-    assert_eq!(with("full"), None);
+    assert_eq!([with("high"), with("full")], [None; 2]);
 }
 
-/// Our rays off glass lose the card ("glassTrace", a page fault): no profile asks for them.
-/// Goes when a run with `LARP_PT_TUNE=glass=1` lasts.
+/// Our rays off glass lost the card twice ("glassTrace", a page fault): no profile asks for them.
 #[test]
 fn no_profile_traces_glass_while_that_loses_the_card() {
     for profile in Profile::ALL {
@@ -54,7 +53,7 @@ fn the_variables_for_tests_change_what_they_name() {
         "LARP_PT_DENOISE" => Some("0".to_owned()),
         _ => None,
     };
-    let start = Profile::High.control();
+    let start = Profile::Balanced.control();
     let c = start.with_env(read);
     assert_eq!((c.split, c.bounces, c.glass, c.sun, c.reach, c.spread), (0.5, 8, 2, 0.0, start.reach, 0));
     assert_eq!(start.with_env(|_| None), start);
@@ -79,15 +78,31 @@ fn a_budget_lowers_the_work_and_gives_it_back() {
         let low = c.lowered(config::STEPS);
         assert!(low.bounces >= 2 && low.bounces <= c.bounces && low.samples == 1 && low.half && low.cells < c.cells && low.spread == c.spread);
     }
-    assert_eq!((Profile::Lite.budget().is_some(), Profile::Ultra.budget()), (true, None));
+    assert_eq!(Profile::Balanced.control().lowered(config::STEPS).water, 0, "the title's own");
+    assert!(Profile::ALL[1..].iter().all(|p| p.budget().is_some()));
+}
+
+#[test]
+fn the_last_step_stays_for_a_while() {
+    let budget = Some(10.0);
+    let (mut step, mut rest) = (config::STEPS - 1, 0);
+    (step, rest) = config::step_after(step, rest, 100.0, budget);
+    assert_eq!((step, rest), (config::STEPS, config::REST));
+    for _ in 0..config::REST {
+        (step, rest) = config::step_after(step, rest, 1.0, budget);
+        assert_eq!(step, config::STEPS);
+    }
+    assert_eq!(config::step_after(step, rest, 1.0, budget).0, config::STEPS - 1);
+    assert_eq!(config::step_after(1, 0, 1.0, budget), (0, 0), "the others come back at once");
+    assert_eq!(config::step_after(config::STEPS, 9, 1.0, None), (0, 0), "no bound, no steps");
 }
 
 #[test]
 fn the_menu_is_told_why_it_is_not_active() {
     use state::{NO_MEMORY, Seen};
-    let seen = Seen { asked: Profile::High, running: Profile::High, armed: Ok(()), traced: true, refused: None };
+    let seen = Seen { asked: Profile::Balanced, running: Profile::Balanced, armed: Ok(()), traced: true, refused: None };
     let told = seen.told();
-    assert_eq!((told.active, told.reason), (Profile::High, None));
+    assert_eq!((told.active, told.reason), (Profile::Balanced, None));
     let told = Seen { refused: Some(NO_MEMORY), ..seen }.told();
     assert_eq!((told.active, told.reason), (Profile::Off, Some(NO_MEMORY)));
     assert!(Seen { traced: false, ..seen }.told().reason.is_some());
@@ -110,7 +125,7 @@ fn the_words_are_where_the_shaders_read_them() {
     let c = Profile::Balanced.control();
     let w = words(&c, 7, 3, true);
     assert_eq!((w[0], w[1], w[6] & 255, w[6] >> 16 & 31, w[7]), (4, 1, 7, 3, 1));
-    assert_eq!(w[14] & (config::CACHE | config::GRID | config::HINTED | CLEAN | config::HALF), config::CACHE | config::GRID | config::HINTED | CLEAN);
+    assert_eq!(w[14] & (config::CACHE | config::GRID | config::HINTED | CLEAN | config::HALF), config::CACHE | config::GRID | CLEAN);
     // (BUDGET: 64 cells a unit, which has to stay below TODO_MAX.)
     assert!(Profile::ALL.iter().all(|p| u64::from(p.control().cells * 16 * 64) <= memory::TODO));
     assert_eq!((w[15] >> 8 & 4095) * 64, c.cells * 1024);
@@ -393,7 +408,7 @@ fn the_colours_are_copied_as_long_as_there_is_room() {
     assert_eq!(drawn::pitch([3840, 2160], room), None, "larger than the memory made for it");
     assert_eq!(drawn::pitch([0, 1080], room), None);
     // The first bit still says whether there are two scenes.
-    assert_eq!(words(&Profile::High.control(), 7, 3, true)[7] | drawn::word(7680), 1 | 30 << 8);
+    assert_eq!(words(&Profile::Balanced.control(), 7, 3, true)[7] | drawn::word(7680), 1 | 30 << 8);
 }
 
 #[test]
@@ -403,8 +418,8 @@ fn memory_goes_by_the_picture() {
         eprintln!("{}: {} MB at 1280 x 720, {} MB at 1920 x 1080", profile.name(), mb([1280, 720], *profile), mb([1920, 1080], *profile));
     }
     assert!(mb([1280, 720], Profile::Lite) <= 260, "{}", mb([1280, 720], Profile::Lite));
-    assert!(mb([1280, 720], Profile::Ultra) <= 340);
-    assert!(mb([1920, 1080], Profile::Ultra) <= 650, "as the option's text says");
+    assert!(mb([1280, 720], Profile::Balanced) <= 290);
+    assert!(mb([1920, 1080], Profile::Balanced) <= 540, "as the option's text says");
     assert_eq!(Room::of([0, 720], 18, false, false), None);
     assert_eq!(Room::of([7680, 4320], 18, false, false), None, "more pixels than a ray's word has bits for");
 }
@@ -1005,8 +1020,8 @@ impl Stage {
     /// pass (32) and this frame's sun pass (776) say the records are in; the second counts if there.
     fn mirrored(&mut self, size: [u32; 2], wet: bool, noted: (u32, Option<u32>)) -> Vec<Option<([f32; 3], f32)>> {
         let [w, h] = size;
-        let profile = Profile::Ultra;
-        let control = Control { glass: 1, ..profile.control() };
+        let profile = Profile::Balanced;
+        let control = Control { glass: 1, water: 1, ..profile.control() };
         let room = profile.room(size, &control).unwrap();
         assert!(room.panes && room.glazed && control.water != 0);
         let host = crate::host::host().unwrap();
@@ -1326,10 +1341,8 @@ fn a_frame_on_the_card() {
             let total: f64 = spent.iter().map(|(_, ms)| ms).sum();
             let groups: Vec<String> = spent.iter().filter(|(_, ms)| *ms >= 0.05).map(|(name, ms)| format!("{name} {ms:.2}")).collect();
             eprintln!("{} at {} x {}: {total:.2} ms ({fastest:.2} the fastest frame), {} MB, {:.2} rays a pixel; {}", profile.name(), size[0], size[1], room.bytes() >> 20, f64::from(rays) / f64::from(size[0] * size[1]), groups.join(", "));
-            // (Balanced and High send as many: what differs by chance is less than this.)
-            assert!(f64::from(rays) > 0.98 * f64::from(rays_before), "a higher level sends no fewer rays: {rays_before} {rays}");
-            if *profile == Profile::Ultra {
-                assert!(f64::from(rays) > 1.7 * f64::from(rays_before), "two ways of each kind: {rays_before} {rays}");
+            if *profile == Profile::Balanced {
+                assert!(f64::from(rays) > 1.3 * f64::from(rays_before), "every pixel its own ways: {rays_before} {rays}");
             }
             rays_before = rays;
             let clean = clean.expect("denoised");

@@ -112,8 +112,10 @@ struct Tally {
     spent: Vec<(&'static str, f64)>,
     frames: u32,
     windows: u32,
+    /// Windows the last step still stays ([`config::step_after`]).
+    rest: u32,
 }
-static TALLY: Mutex<Tally> = Mutex::new(Tally { spent: Vec::new(), frames: 0, windows: 0 });
+static TALLY: Mutex<Tally> = Mutex::new(Tally { spent: Vec::new(), frames: 0, windows: 0, rest: 0 });
 /// Steps of `Control::lowered` the budget asks for now.
 static STEP: AtomicU32 = AtomicU32::new(0);
 
@@ -139,7 +141,8 @@ impl Tally {
         let total = self.spent.iter().map(|(_, ms)| ms).sum::<f64>() / frames;
         let (profile, budget) = (super::running(), super::budget());
         let was = STEP.load(Relaxed);
-        let now = config::step_for(was, total as f32, budget);
+        let (now, rest) = config::step_after(was, self.rest, total as f32, budget);
+        self.rest = rest;
         STEP.store(now, Relaxed);
         if now != was {
             tracing::info!(profile = profile.name(), total_ms = %format_args!("{total:.2}"), ?budget, was, now, "path tracing: less or more work to keep its budget");

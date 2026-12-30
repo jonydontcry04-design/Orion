@@ -10,12 +10,10 @@ pub enum Profile {
     Off = 0,
     Lite = 1,
     Balanced = 2,
-    High = 3,
-    Ultra = 4,
 }
 
 impl Profile {
-    pub const ALL: [Profile; 5] = [Profile::Off, Profile::Lite, Profile::Balanced, Profile::High, Profile::Ultra];
+    pub const ALL: [Profile; 3] = [Profile::Off, Profile::Lite, Profile::Balanced];
 
     pub(super) fn of(word: u8) -> Self {
         Self::ALL.into_iter().find(|p| *p as u8 == word).unwrap_or(Self::Off)
@@ -26,8 +24,6 @@ impl Profile {
             Self::Off => "off",
             Self::Lite => "lite",
             Self::Balanced => "balanced",
-            Self::High => "high",
-            Self::Ultra => "ultra",
         }
     }
 
@@ -43,13 +39,13 @@ impl Profile {
     }
 
     /// What our passes may take of the card each frame, in milliseconds, before they do with
-    /// less ([`Control::lowered`]). None for the last: it is asked for whatever it costs.
+    /// less ([`Control::lowered`]): what the dearest streets took on an RX 7600 at 1280 x 720 and
+    /// a little more.
     pub(super) fn budget(self) -> Option<f32> {
         match self {
-            Self::Off | Self::Ultra => None,
-            Self::Lite => Some(9.0),
-            Self::Balanced => Some(14.0),
-            Self::High => Some(22.0),
+            Self::Off => None,
+            Self::Lite => Some(20.0),
+            Self::Balanced => Some(30.0),
         }
     }
 
@@ -58,14 +54,13 @@ impl Profile {
         match self {
             // One new path for every other pixel, two bounces, a short reach.
             Self::Off | Self::Lite => Control {
-                bounces: 2, half: true, share: 1, cells: 16, reach: 800.0, sun_reach: 800.0,
-                glass: 0, water: 0, fog: 0.0, spread: 3, ..base
+                bounces: 2, half: true, merge: 0.3, share: 1, cells: 16, reach: 800.0, sun_reach: 800.0,
+                water: 0, fog: 0.0, spread: 3, ..base
             },
-            // A path for every pixel; water has one for every other.
-            Self::Balanced => Control { bounces: 4, cells: 32, reach: 1500.0, sun_reach: 1500.0, water: 2, spread: 4, ..base },
-            Self::High => Control { picks: 2, bounces: 6, cells: 48, spread: 5, ..base },
-            // Two paths and two lamps for every pixel, eight bounces.
-            Self::Ultra => Control { samples: 2, picks: 2, bounces: 8, cells: 64, reach: 2500.0, sun_reach: 2500.0, spread: 5, ..base },
+            // A path for every pixel; water has one for every other. (A second path, a second lamp
+            // and longer ways took up to 7 ms more on an RX 7600 at 1280 x 720 and came no nearer
+            // to the reference: there is no level above this one.)
+            Self::Balanced => Control { bounces: 4, cells: 32, reach: 1500.0, sun_reach: 1500.0, water: 2, ..base },
         }
     }
 }
@@ -178,20 +173,22 @@ impl Control {
         cells: 48,
         least: 0.004,
         still: false,
-        hints: true,
+        // What they win in evenness did not show, outdoors nor in a lamp-lit room.
+        hints: false,
         outdoor: 1.0,
         shade: 0.75,
         sharp: 1.0,
-        // Off in every profile until a run with it lasts: "glassTrace" read an address that is
-        // nobody's within the first frames, and the card was lost (0x887A0006; DRED names its
-        // dispatch). The title's own reflections stay. `LARP_PT_TUNE=glass=1` runs it.
+        // Off in every profile: "glassTrace" read an address that is nobody's in two starts, and the
+        // card was lost each time (0x887A0006; DRED names its dispatch). Three later runs of about
+        // 20 minutes lasted, but why is not known. The title's own reflections stay.
+        // `LARP_PT_TUNE=glass=1` runs it.
         glass: 0,
         water: 1,
         wet: 1.1,
         glints: 0.0,
         drown: 0.5,
         see: 0.22,
-        spread: 5,
+        spread: 4,
     };
 
     /// `key=value` words, for tests while ORION is being worked on (`LARP_PT_TUNE`).
@@ -284,6 +281,8 @@ impl Control {
             self.picks = 1;
             self.share = self.share.min(1);
             self.fog = 0.0;
+            // The title's own water. Ours was seen to take 100 ms beside a pool.
+            self.water = 0;
         }
         self
     }
@@ -300,6 +299,21 @@ pub(super) fn step_for(step: u32, took: f32, budget: Option<f32>) -> u32 {
         // Well below it: one step costs about a third more, which has to fit too.
         Some(most) if took < 0.6 * most => step.saturating_sub(1),
         Some(_) => step,
+    }
+}
+
+/// For how many of the clock's windows the last step stays once it was needed: what it leaves out
+/// may be what cost too much, and would be back at once.
+pub(super) const REST: u32 = 60;
+
+/// [`step_for`], and how much of that rest is left.
+pub(super) fn step_after(step: u32, rest: u32, took: f32, budget: Option<f32>) -> (u32, u32) {
+    let next = step_for(step, took, budget);
+    match (step, next) {
+        _ if budget.is_none() => (next, 0),
+        (_, STEPS) if step < STEPS => (STEPS, REST),
+        (STEPS, n) if n < STEPS && rest > 0 => (STEPS, rest - 1),
+        _ => (next, rest.saturating_sub(1)),
     }
 }
 

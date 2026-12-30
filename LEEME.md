@@ -13,7 +13,7 @@ Orion es una bifurcación personal de [VODKA](https://git.gtahub.st/skuza/vodka)
 - **Sin firma:** los programas y el instalador no llevan firma digital. SmartScreen avisará de un editor desconocido. El hash de `SHA256SUMS.txt` es la única comprobación de origen.
 - **Las actualizaciones preguntan primero:** el launcher busca una versión nueva al iniciar y cuando presionas **Buscar actualizaciones**. Solo descarga e instala si aceptas, y solo un paquete cuyo SHA-256 coincida. Una descarga interrumpida continúa donde se quedó. Puedes desactivar la búsqueda en **Ajustes → Launcher → Buscar actualizaciones al iniciar**. La suma viene de la misma versión: detecta una descarga dañada, no un repositorio comprometido.
 - **Probado en una sola PC:** una AMD Radeon RX 7600 (8 GB) con un Ryzen 7 5700X y Windows 11. Orion no se ha probado en tarjetas NVIDIA o Intel, en Windows 10 ni en Linux. Lo que se dice aquí sobre ellos procede del proyecto original.
-- **Estado:** candidata a versión, no una versión estable. `docs/orion/`, en el código fuente, reúne los informes de prueba y lo que sigue pendiente.
+- **Estado:** candidata a versión, no una versión estable. El registro de cambios (CHANGELOG) dice qué se comprobó y qué sigue pendiente.
 
 ## Proyecto original (VODKA): no son canales de Orion
 

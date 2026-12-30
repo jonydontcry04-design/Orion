@@ -34,7 +34,7 @@ pub(crate) const SHADOW_OD: &str = "nvidia-od/191ecaed66eea3b1.compute.dxil";
 // Pin one digest over the sorted release manifest (name, NUL, binary SHA-256), including
 // the guarded variant. Regenerate with bundled_shader_fingerprint when shipping changed
 // replacements. Launcher-only builds never read Cargo's DXC outputs.
-const SHADER_PACK_SHA256: &str = "2368ea39ed70fb2c6f4e12965f16099215d3f209ba8ff9193e3a84f54ccba535";
+const SHADER_PACK_SHA256: &str = "ba6b8a79be07f2c5ec96c9ececa3b3c51ed63b9c184b0e89f69a687a533e2d60";
 
 fn shader_fingerprint(dir: &Path, names: &[&str]) -> Result<String> {
     shader_fingerprint_with(dir, names, |_| None)
@@ -114,8 +114,11 @@ macro_rules! promoted_sidecars {
 const PROMOTED_SIDECARS: &[(&str, &[u8])] = promoted_sidecars!(
     "2dc364df5d3278b8.compute",
     "34fb51b8a0312e82.compute",
+    "8cb27ccf2d50c606.compute",
+    "915ed81ea580a276.compute",
     "940c2635dc1312f4.compute",
     "f0c91b4d2578f5bf.compute",
+    "fd46520032208bed.compute",
 );
 
 fn unlinked_metadata(path: &Path) -> Option<fs::Metadata> {
@@ -900,11 +903,11 @@ mod shared_tests {
                 skipped.push(name);
             }
         }
-        assert_eq!(skipped.len(), 16);
+        assert_eq!(skipped.len(), 28);
         assert_eq!(shaders::check_shader_replace(&config, temp.path()).status, Status::Warn);
         let paired = || SelectedRuntime::Paired;
         let repair = restore_promoted_sidecars_checked(&dir, PROMOTED_SIDECARS, SHADER_PACK_SHA256, paired);
-        assert_eq!(repair, SidecarRepair::Restored(16));
+        assert_eq!(repair, SidecarRepair::Restored(28));
         let check = check_shader_replace(&config, temp.path());
         assert_eq!(check.status, Status::Ok, "{}", check.detail);
         assert_eq!(bundled_fingerprint(&dir).unwrap(), SHADER_PACK_SHA256);
@@ -994,13 +997,13 @@ mod shared_tests {
     }
 
     #[test]
-    fn migration_restores_the_missing_16_into_a_compatible_pack() {
+    fn migration_restores_the_missing_28_into_a_compatible_pack() {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().join("shader-replace");
         let expected = fixture_pack(&dir);
         let removed = remove_sidecars(&dir);
-        assert_eq!(removed.len(), 16);
-        assert_eq!(repair(&dir, &expected, SelectedRuntime::Paired), SidecarRepair::Restored(16));
+        assert_eq!(removed.len(), 28);
+        assert_eq!(repair(&dir, &expected, SelectedRuntime::Paired), SidecarRepair::Restored(28));
         for name in removed {
             assert_eq!(fs::read(dir.join(name)).unwrap(), embedded(name).unwrap());
         }

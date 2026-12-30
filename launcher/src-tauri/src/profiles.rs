@@ -27,6 +27,8 @@ pub(crate) enum Action {
     Rename(String),
     Select(String),
     Delete,
+    /// To the settings of the last game that went well (`known_good`), under this name.
+    Restore(String),
 }
 
 const MAX_PROFILE_BYTES: u64 = 256 * 1024;
@@ -151,6 +153,7 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
         "autoMinimize",
         "steadierSound",
         "autoRuntimes",
+        "updateCheck",
         "gpuCrashDiagnostics",
         "gpuCrashAuto",
         "gameDisplay",
@@ -316,6 +319,26 @@ fn available_name<'a>(config: &Config, name: &'a str) -> Result<&'a str> {
     Ok(name)
 }
 
+/// `name`, or with a number behind it if a profile has it.
+fn free_name(config: &Config, name: &str) -> String {
+    if available_name(config, name).is_ok() {
+        return name.to_owned();
+    }
+    (2..)
+        .map(|index| {
+            let suffix = format!(" ({index})");
+            let prefix: String = name.chars().take(40 - suffix.len()).collect();
+            format!("{prefix}{suffix}")
+        })
+        .find(|candidate| available_name(config, candidate).is_ok())
+        .expect("a free profile name")
+}
+
+/// Whether the file can be imported.
+pub(crate) fn readable(path: &Path) -> Result<()> {
+    read_profile(path).map(drop)
+}
+
 fn snapshot(launch: LaunchOptions, settings: Values) -> SettingsProfile {
     let mut profile = SettingsProfile { launch, settings };
     profile.store_overlay();
@@ -383,19 +406,26 @@ pub(crate) fn edit(base: &Path, mut config: Config, action: Action) -> Result<(C
             }
             let name = name.trim_end().to_owned();
             valid_name(&name)?;
-            let name = if available_name(&config, &name).is_ok() {
-                name
-            } else {
-                (2..)
-                    .map(|index| {
-                        let suffix = format!(" ({index})");
-                        let prefix: String = name.chars().take(40 - suffix.len()).collect();
-                        format!("{prefix}{suffix}")
-                    })
-                    .find(|candidate| available_name(&config, candidate).is_ok())
-                    .expect("a free profile name")
-            };
+            let name = free_name(&config, &name);
             let incoming = snapshot(imported.launch, imported.settings);
+            switch(&mut config, name, Some(&incoming));
+            Some(incoming)
+        }
+        Action::Restore(name) => {
+            let good = read_profile(&crate::known_good::path(base))?;
+            config.normalize_memory_budgets();
+            let incoming = snapshot(good.launch, good.settings);
+            let name = name.trim();
+            valid_name(name)?;
+            // The profile made the last time, if nothing has changed it.
+            let made = config.profiles.iter().find(|(_, p)| **p == incoming);
+            let name = match made.map(|(name, _)| name.clone()) {
+                Some(made) => {
+                    config.profiles.remove(&made);
+                    made
+                }
+                None => free_name(&config, name),
+            };
             switch(&mut config, name, Some(&incoming));
             Some(incoming)
         }
@@ -485,6 +515,11 @@ pub(crate) fn export(config: Config, path: &Path) -> Result<()> {
             .is_some_and(|name| name.eq_ignore_ascii_case("launcher-config.json")),
         "Choose a different name from launcher-config.json."
     );
+    settings::atomic_write(path, &to_json(config)?)
+}
+
+/// The profile in use as a file holds it.
+pub(crate) fn to_json(config: Config) -> Result<Vec<u8>> {
     // Default too: F10 can change settings.ini while it stays selected.
     let settings = if config.paths.data_dir.as_os_str().is_empty() {
         Values::new()
@@ -508,7 +543,7 @@ pub(crate) fn export(config: Config, path: &Path) -> Result<()> {
     }
     let mut json = serde_json::to_vec_pretty(&file)?;
     json.push(b'\n');
-    settings::atomic_write(path, &json)
+    Ok(json)
 }
 
 #[cfg(test)]
@@ -518,13 +553,13 @@ mod tests {
     // On Linux, loading fills paths the player left empty and records them as
     // automatic. Compare what would be stored, as `Config::save` does.
     fn stored(config: Config) -> Config {
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         return crate::platform::for_storage(&config);
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(unix))]
         config
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn explicit_cache_override_survives_automatic_path_population() {
         let root = tempfile::tempdir().unwrap();
@@ -938,6 +973,7 @@ mod tests {
         config.launch.auto_minimize = false;
         config.launch.steadier_sound = true;
         config.launch.auto_runtimes = false;
+        config.launch.update_check = false;
         config.launch.gpu_crash_diagnostics = true;
         config.launch.gpu_crash_auto = false;
         let display = r"\\?\DISPLAY#PRIVATE#uid1";
@@ -963,6 +999,7 @@ mod tests {
         assert_eq!(shared["launch"].get("steadierSound"), None);
         shared["launch"]["steadierSound"] = "ignored local value".into();
         assert_eq!(shared["launch"]["autoRuntimes"], true);
+        assert_eq!(shared["launch"]["updateCheck"], true);
         assert_eq!(shared["launch"]["gpuCrashDiagnostics"], false);
         assert_eq!(shared["launch"].get("gpuCrashAuto"), None);
         assert_eq!(shared["launch"].get("gameDisplay"), None);
@@ -985,7 +1022,7 @@ mod tests {
         assert!(config.launch.ultimate_edition && config.launch.vice_city_pack);
         assert_eq!(config.launch.game_language, "fr-FR");
         assert!(config.launch.steadier_sound);
-        assert!(!config.launch.auto_runtimes && !config.launch.gpu_crash_auto);
+        assert!(!config.launch.auto_runtimes && !config.launch.update_check && !config.launch.gpu_crash_auto);
         assert!(config.launch.disable_native_mods && !config.launch.auto_minimize && config.launch.gpu_crash_diagnostics);
         assert!(
             config.profiles["Mine"]
@@ -1009,7 +1046,7 @@ mod tests {
         assert!(config.launch.ultimate_edition && config.launch.vice_city_pack);
         assert_eq!(config.launch.game_language, "fr-FR");
         assert!(config.launch.steadier_sound);
-        assert!(!config.launch.auto_runtimes && !config.launch.gpu_crash_auto);
+        assert!(!config.launch.auto_runtimes && !config.launch.update_check && !config.launch.gpu_crash_auto);
         assert!(config.launch.disable_native_mods && !config.launch.auto_minimize && config.launch.gpu_crash_diagnostics);
         assert_eq!(Config::load(base).unwrap().active_profile, "Default");
         let (config, _) = edit(base, config, Action::Select("Mine (2)".into())).unwrap();

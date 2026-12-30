@@ -1,5 +1,10 @@
 //! Validate the whole package before moving any installed files. Keep backups
 //! until the new launcher starts successfully, including a separate running exe.
+
+use std::io::Write;
+
+use tempfile::NamedTempFile;
+
 use super::*;
 
 pub(super) struct Package {

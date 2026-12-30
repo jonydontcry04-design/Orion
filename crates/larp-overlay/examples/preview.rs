@@ -1,5 +1,6 @@
 //! Render every panel to its own PNG, with the same transparent corners the game leaves out.
 //! Run `cargo run -p larp-overlay --example preview -- ember 1.25 output`.
+//! A fourth argument names the language of the panels: `es` for Mexican Spanish.
 //! A theme may also be a full launcher theme string. The same scale applies to every view.
 
 use larp_overlay::perf::{Cpu, FrameGeneration, FrameWarp, Full, Lows, Pipelines};
@@ -15,9 +16,10 @@ const TABS: [&str; 5] = ["Graphics", "Display", "Controls", "Key bindings", "Adv
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let [theme, scale, folder] = args.as_slice() else {
-        return Err("Usage: preview <theme> <scale> <output-folder>".into());
+    let [theme, scale, folder, language @ ..] = args.as_slice() else {
+        return Err("Usage: preview <theme> <scale> <output-folder> [language]".into());
     };
+    larp_overlay::lang::start(Some(language.first().and_then(|l| l.to_str()).unwrap_or("en")));
     let theme = Theme::parse(&theme.to_string_lossy());
     let scale: f32 = scale.to_string_lossy().parse()?;
     if !scale.is_finite() || scale <= 0.0 {
@@ -32,31 +34,39 @@ fn main() -> Result<(), Box<dyn Error>> {
         detail: "FPS drops, stutters and blurry textures are likely. \
                  Lower the texture quality or upscaling mode.".into(),
         keys: vec![hint(&["F10"], "Settings"), hint(&["F11"], "Dismiss")],
+        critical: false,
     };
-    save("warning", warning.draw(&theme, scale, 1280.0))?;
-    save("warning-narrow", warning.draw(&theme, scale, 400.0))?;
-    save("limiter", Notice::Limiter(limiter()).draw(&theme, scale, 1280.0))?;
+    let refused = Notice::Warning {
+        headline: "VRAM ran out, 7.4 of 7.2 GB".into(),
+        detail: "The graphics driver refused memory. Missing textures or a crash are possible. Lower the texture quality.".into(),
+        keys: vec![hint(&["F10"], "Settings"), hint(&["F11"], "Dismiss")],
+        critical: true,
+    };
+    save("critical", refused.translated().draw(&theme, scale, 1280.0))?;
+    save("warning", warning.clone().translated().draw(&theme, scale, 1280.0))?;
+    save("warning-narrow", warning.clone().translated().draw(&theme, scale, 400.0))?;
+    save("limiter", Notice::Limiter(limiter()).translated().draw(&theme, scale, 1280.0))?;
     let progress = Notice::Progress {
         headline: "Preparing shaders".into(),
         detail: None,
         done: Some((5_607, 18_204)),
         warning: None,
     };
-    save("progress", progress.draw(&theme, scale, 1280.0))?;
+    save("progress", progress.clone().translated().draw(&theme, scale, 1280.0))?;
     let checking = Notice::Progress {
         headline: "Checking the shader cache".into(),
         detail: None,
         done: None,
         warning: None,
     };
-    save("progress-checking", checking.draw(&theme, scale, 1280.0))?;
+    save("progress-checking", checking.clone().translated().draw(&theme, scale, 1280.0))?;
     let compiling = Notice::Progress {
         headline: "Loading shaders from the cache".into(),
         detail: Some("Compiling missing shaders".into()),
         done: Some((17_992, 18_204)),
-        warning: Some("Low on virtual memory, up to 2 workers".into()),
+        warning: Some("Low on free RAM, 2 of 8 workers".into()),
     };
-    save("progress-warning", compiling.draw(&theme, scale, 1280.0))?;
+    save("progress-warning", compiling.clone().translated().draw(&theme, scale, 1280.0))?;
 
     let mut perf = PerfView {
         version: "0.7.8".into(),
@@ -78,7 +88,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         full: Some(Box::new(full.clone())),
         ..perf.clone()
     };
-    save("f9-cluster", cluster.draw(&theme, scale))?;
+    save("f9-cluster", cluster.clone().translated().draw(&theme, scale))?;
     for (count, one_percent_ms) in [(480, 30.0), (960, 18.2)] {
         let dense = PerfView {
             fps: Some(count as f32 / 8.0), frame_ms: Some(8000.0 / count as f32),
@@ -87,7 +97,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             full: Some(Box::new(full.clone())),
             ..perf.clone()
         };
-        save(&format!("f9-dense-{count}"), dense.draw(&theme, scale))?;
+        save(&format!("f9-dense-{count}"), dense.clone().translated().draw(&theme, scale))?;
     }
     for (suffix, ratio) in [("", 1.0), ("-2x", 2.0), ("-4x", 4.0)] {
         perf.frame_generation = (ratio > 1.0).then(|| FrameGeneration {
@@ -95,10 +105,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         });
         perf.full = None;
         perf.limiter = None;
-        save(&format!("f9-compact{suffix}"), perf.draw(&theme, scale))?;
+        save(&format!("f9-compact{suffix}"), perf.clone().translated().draw(&theme, scale))?;
         perf.limiter = Some(Limiter { tip: Some("Lower the upscaling mode or draw distance".into()), ..limiter() });
         perf.full = Some(Box::new(full.clone()));
-        save(&format!("f9-full{suffix}"), perf.draw(&theme, scale))?;
+        save(&format!("f9-full{suffix}"), perf.clone().translated().draw(&theme, scale))?;
     }
     perf.full = None;
     let fast = PerfView {
@@ -106,12 +116,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         frame_generation: Some(FrameGeneration { backend: String::new(), ratio: 4.0, fps: 1248.0 }),
         version: perf.version.clone(), ..Default::default()
     };
-    save("f9-compact-four-digits", fast.draw(&theme, scale))?;
+    save("f9-compact-four-digits", fast.clone().translated().draw(&theme, scale))?;
     perf.limiter = Some(Limiter {
         headline: "VRAM nearly full".into(), figure: Some("7.1 of 7.2 GB".into()),
         tip: Some("Lower the texture quality or upscaling mode".into()), urgent: true,
     });
-    save("f9-compact-4x-vram", perf.draw(&theme, scale))?;
+    save("f9-compact-4x-vram", perf.clone().translated().draw(&theme, scale))?;
     perf.frame_generation = Some(FrameGeneration { backend: "DLSS".into(), ratio: 2.0, fps: 124.0 });
     full.vram = Some(vram());
     perf.limiter = Some(Limiter { tip: Some("Lower the upscaling mode".into()), ..limiter() });
@@ -121,13 +131,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     full.frame_warp = Some(FrameWarp::Active { input_age_ms: 4.7, gpu_ms: 0.8, degrees: 1.2 });
     full.pipelines = Pipelines { ready: 18_204, making: 4, queued: 37 };
     perf.full = Some(Box::new(full));
-    save("f9-everything", perf.draw(&theme, scale))?;
+    save("f9-everything", perf.clone().translated().draw(&theme, scale))?;
 
     for (tab, name) in TABS.iter().enumerate() {
         let file = format!("f10-{}", name.to_lowercase().replace(' ', "-"));
-        save(&file, settings(tab).draw(&theme, scale))?;
+        save(&file, settings(tab).translated().draw(&theme, scale))?;
     }
-    save("f10-graphics-blocked", blocked_frame_generation().draw(&theme, scale))?;
+    save("f10-graphics-blocked", blocked_frame_generation().translated().draw(&theme, scale))?;
     Ok(())
 }
 

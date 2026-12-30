@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Check shell scripts
@@ -56,10 +56,10 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
       - name: Install native desktop build and smoke prerequisites
@@ -90,3 +90,15 @@ jobs:
           hash=$(sha256sum < "$native")
           dbus-run-session -- xvfb-run -a python3 -B linux/tests/native_smoke.py \
             "$native" "$GITHUB_SHA" "$ORION_BUILD_ID" "${hash%% *}"
+          mkdir "$RUNNER_TEMP/artifact"
+          cp "$native" "$RUNNER_TEMP/artifact/orion-launcher"
+          printf 'BuildId=%s\nCommit=%s\nSha256=%s\n' "$ORION_BUILD_ID" "$GITHUB_SHA" "${hash%% *}" \
+            > "$RUNNER_TEMP/artifact/build.txt"
+      # The launcher alone, for trying it by hand. It is not a release: the
+      # archive and the .deb need the Windows engine of the same build.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-linux-launcher
+          path: ${{ runner.temp }}/artifact
+          if-no-files-found: error
+          retention-days: 7

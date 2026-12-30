@@ -885,10 +885,13 @@ impl HostHeap {
         tracing::debug!(count, sampler, "host descriptor heap: made");
         // SAFETY: a live shader-visible heap.
         let gpu = unsafe { heap.GetGPUDescriptorHandleForHeapStart().ptr };
-        let table = |what: &'static str| {
+        let dwords = u64::from(larp_shader::emit::SLOT_STRIDES_COUNT) * 4;
+        // The path tracer takes views by numbers it finds in the title's records, and asks what
+        // each slot holds. Decided before the title's first heap; off, nothing is as much as told.
+        let kinds = !sampler && crate::pathtracing::enabled();
+        let table = |what: &'static str, bytes: u64| {
             (!sampler)
                 .then(|| {
-                    let bytes = u64::from(larp_shader::emit::SLOT_STRIDES_COUNT) * 4;
                     // Read by shaders, only written by the CPU: in the card's
                     // memory, as the lists' scratch memory.
                     let made = host.card_mapped_buffer(crate::hostmem::Pool::Bind, bytes);
@@ -906,9 +909,9 @@ impl HostHeap {
                 })
                 .flatten()
         };
-        let strides = table("element strides by view heap slot");
-        let shifts = table("raw view shifts by view heap slot")
-            .map(|(buffer, gpu, data)| (gpu, std::sync::Arc::new(Shifts::new(buffer, data as *mut u32))));
+        let strides = table("element strides by view heap slot", dwords);
+        let shifts = table("raw view shifts by view heap slot", if kinds { KINDS_AT + dwords / 4 } else { dwords })
+            .map(|(buffer, gpu, data)| (gpu, std::sync::Arc::new(Shifts::new(buffer, data as *mut u32, kinds))));
         // A view heap: [0, count) the title's, `title_null` null, the single
         // slots, the staged views, null to the end.
         let (dynamic, dynamic_base) = if sampler {
@@ -1869,6 +1872,11 @@ impl HostHeap {
     /// heaps; see the field).
     pub(crate) fn shifts_gpu(&self) -> Option<u64> {
         self.shifts.as_ref().map(|s| s.0)
+    }
+
+    /// Whether what each slot holds stands behind that table ([`Shifts`]).
+    pub(crate) fn tells_kinds(&self) -> bool {
+        self.shifts.as_ref().is_some_and(|s| !s.1.kinds.is_null())
     }
 
     /// The table of raw view shifts by host slot (see the field).
@@ -3850,6 +3858,9 @@ fn raw_window(offset: u64, first: u64, count: u32, element: u32) -> Option<(u64,
 /// out: the unlock of the lock its maker holds, at every view made. So a
 /// dword is stored only when its slot's shift changes, and the table is
 /// never read back.
+///
+/// Behind the dwords, for a run with path tracing, a byte for each slot with its `shape`: our own
+/// shaders take a view by a number only where the heap holds one of the kind they read it as.
 pub(crate) struct Shifts<B = ID3D12Resource> {
     /// Backing resource owning the mapped memory at `card`, kept alive for as
     /// long as any `Arc<Shifts>` (including `stage::REGION`) exists (larp #5488).
@@ -3860,7 +3871,11 @@ pub(crate) struct Shifts<B = ID3D12Resource> {
     /// Encoded DXIL SRV/UAV shape currently stored in each slot, for O(1)
     /// Tier-3 descriptor-table verification.
     shape: Box<[std::sync::atomic::AtomicU8]>,
+    /// The bytes with the same for shaders, mapped at [`KINDS_AT`]; null: not told.
+    kinds: *mut u8,
 }
+/// Where the bytes with what each slot holds begin (`KINDS_AT` of the path tracer's shaders).
+pub(crate) const KINDS_AT: u64 = larp_shader::emit::SLOT_STRIDES_COUNT as u64 * 4;
 // SAFETY: `buffer` owns the mapping for as long as `Shifts` lives; a slot's
 // dword has one writer at a time ([`write_shift`]).
 unsafe impl Send for Shifts<ID3D12Resource> {}
@@ -3885,11 +3900,12 @@ impl<B> Shifts<B> {
     }
 
     /// Over the table mapped at `card`, kept alive by `buffer`:
-    /// `SLOT_STRIDES_COUNT` dwords of zero.
-    fn new(buffer: B, card: *mut u32) -> Self {
+    /// `SLOT_STRIDES_COUNT` dwords of zero, and as many bytes of zero behind them if `kinds`.
+    fn new(buffer: B, card: *mut u32, kinds: bool) -> Self {
+        let kinds = if kinds { card.cast::<u8>().wrapping_add(KINDS_AT as usize) } else { std::ptr::null_mut() };
         let held = (0..larp_shader::emit::SLOT_STRIDES_COUNT).map(|_| std::sync::atomic::AtomicU8::new(0)).collect();
         let shape = (0..larp_shader::emit::SLOT_STRIDES_COUNT).map(|_| std::sync::atomic::AtomicU8::new(0)).collect();
-        Self { buffer, card, held, shape }
+        Self { buffer, card, held, shape, kinds }
     }
 }
 
@@ -3985,12 +4001,17 @@ pub(super) fn publish_view_descriptor(
     }
 }
 
-/// Records the encoded DXIL SRV/UAV shape currently held at host slot `index`.
+/// Records the encoded DXIL SRV/UAV shape currently held at host slot `index`, and tells shaders
+/// where the table has room for it. By the slot's one maker at a time, as [`write_shift`].
 #[inline]
 pub(super) fn write_slot_shape<B>(shifts: Option<&Shifts<B>>, index: u32, shape: u8) {
-    if let Some(cell) = shifts.and_then(|s| s.shape.get(index as usize)) {
-        cell.store(shape, std::sync::atomic::Ordering::Relaxed);
+    use std::sync::atomic::Ordering::Relaxed;
+    let Some((shifts, cell)) = shifts.and_then(|s| Some((s, s.shape.get(index as usize)?))) else { return };
+    if !shifts.kinds.is_null() && cell.load(Relaxed) != shape {
+        // SAFETY: inside the mapping (a byte for each cell); a byte is read whole.
+        unsafe { shifts.kinds.add(index as usize).write_volatile(shape) };
     }
+    cell.store(shape, Relaxed);
 }
 
 /// Encodes a D3D12 SRV's `(ViewDimension, Format)` into the DXIL shape byte
@@ -6053,6 +6074,35 @@ pub(super) fn null_view(at: D3D12_CPU_DESCRIPTOR_HANDLE) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The path tracer's shaders read a slot as what this table says it is: each write and each
+    /// change of a slot is told, no other slot's is touched, and without them nothing is written.
+    #[test]
+    fn the_kind_of_each_slot_stands_behind_the_shifts() {
+        const SLOTS: usize = larp_shader::emit::SLOT_STRIDES_COUNT as usize;
+        assert_eq!(KINDS_AT as usize, SLOTS * 4);
+        for told in [true, false] {
+            let mut card = vec![0u32; SLOTS + SLOTS / 4];
+            let table = Shifts::new((), card.as_mut_ptr(), told);
+            let last = SLOTS as u32 - 1;
+            // (a slot past the end has no place, and writes nowhere)
+            for (slot, shape) in [(4, 2), (5, 11), (6, UAV_SHAPE | 2), (7, 5), (last, 10), (last + 1, 2), (u32::MAX, 2)] {
+                write_slot_shape(Some(&table), slot, shape);
+            }
+            write_shift(Some(&table), 5, 12);
+            // A texture's slot gets a buffer, another one nothing that is known.
+            write_slot_shape(Some(&table), 4, 11);
+            write_slot_shape(Some(&table), 7, 0);
+            write_slot_shape(Some(&table), 5, 11);
+            assert_eq!([4, 5, 6, 7, 8, last].map(|s| table.slot_meta(s).0), [11, 11, UAV_SHAPE | 2, 0, 0, 10]);
+            drop(table);
+            // As a shader finds it: `kindOf` of trace.hlsl.
+            let kind = |slot: u32| (card[SLOTS + slot as usize / 4] >> ((slot & 3) * 8)) & 255;
+            let expected = if told { [0, 11, 11, u32::from(UAV_SHAPE | 2), 0, 0, 10] } else { [0; 7] };
+            assert_eq!([3, 4, 5, 6, 7, 8, last].map(kind), expected);
+            assert_eq!((card[4], card[5], card[6]), (0, 12, 0));
+        }
+    }
 
     #[test]
     fn cube_array_srvs_have_a_distinct_shape() {

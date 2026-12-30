@@ -56,6 +56,7 @@ export interface LaunchOptions {
   hidePipelineBanner: boolean
   autoMinimize: boolean
   autoRuntimes: boolean
+  updateCheck: boolean
   gameLanguage: string
   ultrawide: boolean
   disableNativeMods: boolean
@@ -86,13 +87,16 @@ export interface Theme {
   colors: Values
 }
 
+/** What runs the engine outside Windows. macOS has `crossover` and `bottle` instead of the Proton and FSR paths. */
 export interface LinuxOptions {
-  runner: 'proton' | 'wine'
+  runner: 'proton' | 'wine' | 'crossover'
   proton: string
   wine: string
   protonPrefix: string
   winePrefix: string
   fsr: string
+  crossover?: string
+  bottle?: string
   gameFile: string
   automatic?: Partial<Record<'gameDir' | 'dataDir' | 'cacheDir', string>>
   pins: Partial<Record<'frame_rate' | 'display_mode' | 'upscaler' | 'upscaler_mode' | 'frame_generation', string>>
@@ -182,6 +186,8 @@ export interface UpdateInfo {
   assetUrl: string | null
   assetSize: number | null
   checksumsUrl: string | null
+  needsVersion?: string | null
+  shadersAgain?: boolean
   source?: string
 }
 

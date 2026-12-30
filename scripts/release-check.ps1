@@ -271,7 +271,7 @@ def release(dist, evidence, output, profile=None):
             for key, name in (("zip", ZIP), ("setup", SETUP), ("checksums", "SHA256SUMS.txt")):
                 require(proof.sha(source(key)) == proof.sha(proof.local(dist, name)), "stale " + key)
             require(inspect_package(dist / ZIP, pkg["revision"], pkg["version"], True) == pkg, "stale package")
-            for name in ("README.md", "CHANGELOG.md", "LICENSE"):
+            for name in ("LEEME.md", "README.md", "CHANGELOG.md", "LICENSE"):
                 require(proof.sha(dist / "orion-win64" / name) == proof.sha(REPO / name), "stale copy " + name)
         verify_dist()
         installer(dist, pkg)

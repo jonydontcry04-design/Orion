@@ -1,9 +1,11 @@
 import { t } from '../i18n'
 import { esc } from '../ui'
+import { shownPath } from '../shown-path'
 import type { ModChecks, ModSource, ModUpdate } from '../mods'
 import { setNotice } from '../feedback'
 import { renderMods, type ModChange, type ModList } from '../mods'
 import { saveConfig } from '../persistence'
+import { backendText } from '../backend-text'
 import { el, profileEditBlocked, tx } from '../render'
 import { state } from '../state'
 import { type Page, views } from '../views'
@@ -104,7 +106,7 @@ async function editModProfile(action: ProfileAction): Promise<void> {
       if (error === 'profile-duplicate') throw profileText('A profile with that name already exists.')
       if (error === 'profile-missing') throw profileText('Could not open the profile.') + ' ' + profileText('Refresh')
       if (error === 'profile-recovery') throw profileText('A mod profile switch was interrupted. Restore the previous selection.')
-      throw profileText('Could not save the profile.') + ' ' + String(error)
+      throw profileText('Could not save the profile.') + ' ' + backendText(String(error))
     } finally {
       state.editingProfile = false
       views.updateChrome()
@@ -155,6 +157,17 @@ async function chooseModFolder(clear: boolean): Promise<void> {
   catch (error) { state.config.paths.modsDir = old; throw error }
 }
 
+type AddedMod = { mods: string[]; settings: string[]; leftOut: number }
+
+async function addMod(): Promise<void> {
+  const path = await open({ multiple: false, filters: [{ name: t('Mods'), extensions: ['zip', 'dll', 'asi'] }] })
+  if (typeof path !== 'string') return
+  const added = await invoke<AddedMod>('add_mod', { config: state.config, path })
+  const names = added.mods.join(', ')
+  setNotice(t('Added and turned off: {0}. Turn it on when you want to use it.', names)
+    + (added.leftOut ? ' ' + t('Files in the archive that were not copied: {0}.', added.leftOut) : ''))
+}
+
 const checks: ModChecks = new Map()
 let progress = ''
 
@@ -168,7 +181,7 @@ function repositoryDialog(path: string, source?: ModSource | null): Promise<{ re
   dialog.setAttribute('aria-labelledby', 'mod-dialog-title')
   dialog.innerHTML = `<form method="dialog">
     <h2 id="mod-dialog-title">${esc(t('Link a repository'))}</h2>
-    <bdi class="mod-path" dir="ltr">${esc(path)}</bdi>
+    <bdi class="mod-path" dir="ltr">${esc(shownPath(path))}</bdi>
     <label><bdi>GitHub / Forgejo</bdi>
       <input name="repo" dir="ltr" required maxlength="240" autocomplete="off" autofocus spellcheck="false"
         placeholder="https://github.com/owner/repo" value="${esc(source?.repo ?? '')}"></label>
@@ -260,6 +273,9 @@ async function runModAction(name: string, triggerBtn?: HTMLButtonElement): Promi
       break
     case 'mods-open':
       await invoke('open_mods_folder', { config: state.config, kind: triggerBtn?.dataset.folder })
+      break
+    case 'mods-add':
+      await changeMods(addMod)
       break
     case 'mods-clear':
     case 'mods-browse':

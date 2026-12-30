@@ -42,6 +42,7 @@ fn main() {
     if !sources.is_dir() {
         println!("cargo:warning={} is missing: no replacement shaders are compiled", sources.display());
     }
+    forget_another_compiler();
     replacements();
     build_id();
 }
@@ -161,6 +162,38 @@ fn stage_replacements(out: &Path, built: &[PathBuf]) {
             stage(&dir.join("nvidia-od"), &[sidecar]);
         }
     }
+}
+
+/// Takes away the outputs another DXC made, for `replacements` to make them
+/// again: it looks at the times of the sources alone, and another compiler
+/// gives the same code in other bytes, which the packager refuses.
+fn forget_another_compiler() {
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().join("target");
+    let out = target.join("shader-replace");
+    // Without a compiler to ask, what is there stays.
+    let Some(version) = Command::new(dxc()).arg("--version").output().ok()
+        .filter(|run| run.status.success() && !run.stdout.is_empty())
+        .map(|run| run.stdout)
+    else {
+        return;
+    };
+    std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{}: {e}", out.display()));
+    let guard = std::fs::File::options().create(true).truncate(false).read(true).write(true)
+        .open(target.join("shader-replace.lock"))
+        .expect("open shader replacement build lock");
+    guard.lock().expect("lock shader replacement outputs");
+    let stamp = target.join("shader-replace.compiler");
+    if std::fs::read(&stamp).ok().as_ref() == Some(&version) {
+        return;
+    }
+    for dir in [out.clone(), out.join("nvidia-od")] {
+        for path in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            if path.extension().is_some_and(|e| e == "dxil") {
+                std::fs::remove_file(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            }
+        }
+    }
+    std::fs::write(&stamp, version).unwrap_or_else(|e| panic!("{}: {e}", stamp.display()));
 }
 
 // The output directory is locked across builds. Within a build every job

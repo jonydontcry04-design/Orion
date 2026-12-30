@@ -2282,16 +2282,25 @@ fn sweep() {
     {
         return;
     }
+    let mut tick = crate::secondtick::Tick::start("sweep", "heap feed uploads");
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
+    tick.mark("lists and driver cache");
     crate::shadow::let_go_idle();
+    tick.mark("idle host copies");
     crate::rt::trim_live_tables();
+    tick.mark("ray tracing tables");
     crate::poolheap::trim_layouts();
+    tick.mark("alias pool layouts");
     crate::heaps::trim_idle_card_spare();
+    tick.mark("card heaps");
     crate::ownedslab::sweep();
+    tick.mark("slabs");
     trim_idle_bind_spares();
+    tick.mark("bind heaps");
     let finished = finished();
     crate::shadow::trim_uploads(finished, now);
+    tick.mark("uploads");
     crate::heapfeed::trim_uploads(finished, now);
 }
 
@@ -22813,11 +22822,14 @@ impl Meter {
         self.plots.frame();
         crate::list::thin_frame(std::time::Instant::now());
         crate::overlay::perf::frame(now);
+        crate::abrun::frame(now, crate::draw::drawn());
         crate::cardzones::frame();
         let elapsed = self.since.elapsed();
         if elapsed < std::time::Duration::from_secs(1) {
             return;
         }
+        // This runs on the thread that presents: what it takes, a frame waits.
+        let mut tick = crate::secondtick::Tick::start("accounting", "caption");
         let drawn = crate::draw::drawn();
         let interval_frames = self.frames;
         let interval_draws = drawn - self.drawn;
@@ -22953,11 +22965,14 @@ impl Meter {
         crate::skinstat::line(frames);
         #[cfg(feature = "diagnostics")]
         crate::nullviews::line(frames);
+        tick.mark("counters");
         let gpu_percent = card_clock_line(frames, ms);
         evidence_sample(interval_frames, interval_draws, dropped_count, indirect_count, gpu_percent);
         crate::overlay::perf::second(gpu_percent, copy_mb);
+        tick.mark("panel");
         crate::hostmem::second();
-        crate::heaps::second();
+        tick.mark("memory account");
+        crate::heaps::second(&mut tick);
         crate::heapfeed::line(frames);
         crate::shadow::object_direct_line(frames);
         copy_line(frames);
@@ -23026,6 +23041,7 @@ impl Meter {
         // Over the same frames as the counts above.
         #[cfg(feature = "diagnostics")]
         let drops = crate::pipeline::take_drops();
+        tick.mark("lines");
         if self.logged.elapsed() >= std::time::Duration::from_secs(5) {
             self.logged = std::time::Instant::now();
             self.intervals_line();
@@ -23159,6 +23175,7 @@ impl Meter {
                 }
             }
         }
+        tick.mark("five-second lines");
         if self.caption.is_none() {
             // The window's own text, read without a message.
             let mut buffer = vec![0u16; 512];

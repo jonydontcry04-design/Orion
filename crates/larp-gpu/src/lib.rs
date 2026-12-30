@@ -16,6 +16,7 @@
 //! `present` (swap chain).
 
 mod submitzones;
+mod abrun;
 mod submitahead;
 pub mod framewaits;
 #[cfg(feature = "aftermath")]
@@ -49,6 +50,7 @@ mod detile_gpu;
 mod bufobj;
 /// The title's freed view slots, held back from its pool while lists in flight can name them.
 pub mod slotfree;
+mod secondtick;
 /// Diagnostics: what each host descriptor shows, and those that show a destroyed object.
 mod shows;
 /// Diagnostics: the slots a material's texture-index table names, by what each names.
@@ -85,6 +87,8 @@ pub mod descriptor;
 pub mod device;
 mod draw;
 mod drivercache;
+mod drivercheck;
+mod drivershaders;
 pub mod dxgi;
 pub mod fence;
 pub mod frame;
@@ -100,6 +104,7 @@ mod halves;
 mod host;
 pub use host::{title_signalled, title_thread_started, title_waited, title_waits_traced};
 mod indirect;
+pub mod learn;
 pub mod list;
 #[cfg(feature = "diagnostics")]
 mod loopreport;
@@ -161,6 +166,9 @@ mod vmcalls;
 mod watch;
 pub mod wcheap;
 pub mod wcdemand;
+/// Ambient occlusion traced by the card, off unless asked for.
+pub mod tracedlight;
+pub mod pathtracing;
 pub mod windowplace;
 #[cfg(feature = "diagnostics")]
 mod writers;

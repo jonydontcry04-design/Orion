@@ -7,7 +7,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
 
 const names = ['sameCoreMismatch', 'pairKey', 'updateCoreMismatch', 'keepSelectedCore', 'drawCoreMismatch',
   'resolveCoreMismatch', 'pickPath', 'changePath', 'savePath', 'saveConfig', 'refreshReady',
-  'refreshPcChecks', 'refreshRuntimes', 'eligible', 'candidates', 'automaticRuntimeIds']
+  'refreshPcChecks', 'refreshRuntimes', 'eligible', 'candidates', 'awaitsConsent', 'automaticRuntimeIds']
 const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
 assert.equal(functions.length, names.length)
 const script = new Script(launcherScript(functions.map(node => node.getText().replace(/^export /, '')).join('\n')))

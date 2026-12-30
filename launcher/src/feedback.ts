@@ -4,6 +4,7 @@ import { t } from './i18n'
 import { el, tx } from './render'
 import { state, type NoticeAction } from './state'
 import { esc } from './ui'
+import { views } from './views'
 
 const copyFeedback = new WeakMap<HTMLButtonElement, { html: string; timer: number }>()
 
@@ -29,6 +30,8 @@ function renderNoticeActions(actions?: NoticeAction[]): string {
 function renderNotice(): void {
   const host = el('notice')
   if (!host) return
+  // The notification centre lists the same notice.
+  views?.syncOverview?.()
   if (!state.notice) {
     host.hidden = true
     return

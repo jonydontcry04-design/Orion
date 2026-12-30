@@ -25,6 +25,11 @@ pub(crate) fn observed_vendor() -> Option<u32> {
     DEVICE.get().map(|d| d.2)
 }
 
+/// The card's name and its driver's version.
+pub(crate) fn observed_device() -> Option<(&'static str, &'static str)> {
+    DEVICE.get().map(|d| (d.0.as_str(), d.1.as_str()))
+}
+
 pub(crate) fn vram_settings((w, h): (u32, u32)) -> Option<Settings> {
     let (_, choices) = SOURCE.get()?;
     let values = choices()?;
@@ -167,7 +172,8 @@ impl Session {
     }
 }
 
-fn save(path: &Path, record: &VramObserved) -> io::Result<()> {
+/// Writes `record` whole or not at all; a path that is no plain file is left alone.
+pub(crate) fn save(path: &Path, record: &impl serde::Serialize) -> io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(meta) if !meta.is_file() => return Ok(()),
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),

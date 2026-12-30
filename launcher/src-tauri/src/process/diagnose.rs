@@ -140,12 +140,12 @@ pub(super) fn diagnose_exit(
     {
         return (message.clone(), None, None);
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt;
         if let Some(signal) = report.exit.signal() {
             return (
-                format!("Linux runner terminated by signal {signal}"),
+                format!("{} runner terminated by signal {signal}", crate::platform::SYSTEM),
                 None,
                 None,
             );
@@ -156,7 +156,8 @@ pub(super) fn diagnose_exit(
         {
             return (
                 format!(
-                    "Linux runner exited ({}). Check the launcher log.",
+                    "{} runner exited ({}). Check the launcher log.",
+                    crate::platform::SYSTEM,
                     report.exit
                 ),
                 None,

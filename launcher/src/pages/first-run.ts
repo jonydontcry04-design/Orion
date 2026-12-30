@@ -1,14 +1,16 @@
 import { renderRunnerSetup, requiredSetupFailure, runnerBlocked } from '../runner-settings'
 import type { ImportResult } from '../api/saves'
+import { applyAutomatic } from '../auto-preset'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
 import { renderNoticeActions, setNotice } from '../feedback'
 import { t } from '../i18n'
 import { saveConfig } from '../persistence'
 import { shadersReady } from '../preparation'
-import { el, isBusyProcess, tx } from '../render'
+import { el, isBusyProcess, renderFieldByKey, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
+import { shownPath } from '../shown-path'
 import { views } from '../views'
 import { refineFailureNotice } from './logs'
 import { importSaveSource, refreshSaveSources, useSaveSource } from './saves'
@@ -108,7 +110,7 @@ function pathStep(key: SetupPath, current: boolean): string {
   const title = file ? t('Choose your game folder or file') : game ? t('Choose your game folder') : done ? t('Orion core found') : t('Orion core')
   const error = pathError?.key === key ? pathError.message : check.state === 'error' ? check.detail : ''
   const detail = done
-    ? `<small><bdi dir="ltr" class="save-path">${esc(path)}</bdi>${check.version ? ' · ' + tx('Version {0}', check.version) : ''}</small>`
+    ? `<small><bdi dir="ltr" class="save-path">${esc(shownPath(path))}</bdi>${check.version ? ' · ' + tx('Version {0}', check.version) : ''}</small>`
     : checking ? `<small>${tx('Checking…')}</small>`
     : error ? '' : `<small>${file ? tx('Choose the game executable or its folder') : game ? tx('Select the folder where the game is installed.') : tx('Choose the Orion core from your installation.')}</small>`
   if (fixed && !done) {
@@ -162,7 +164,7 @@ function savesStep(): string {
     detail = sources.length === 1 ? `<small>${description(sources[0])}</small>` : `
       <div class="select-wrap">
         <select class="select-native" id="setup-source" aria-label="${tx('Save source')}"${disabled}>
-          ${sources.map(src => `<option value="${esc(src.dataDir)}"${src.dataDir === selectedSource ? ' selected' : ''}>${description(src)} · ${esc(src.dataDir)}</option>`).join('')}
+          ${sources.map(src => `<option value="${esc(src.dataDir)}"${src.dataDir === selectedSource ? ' selected' : ''}>${description(src)} · ${esc(shownPath(src.dataDir))}</option>`).join('')}
         </select>
         <span class="select-chevron">${icons.chevron}</span>
       </div>`
@@ -229,6 +231,7 @@ export function renderFirstRunSetup(): string {
       ${shaderStep()}
     </ol>
     ${state.boot?.platform?.runnerChoices.length ? renderRunnerSetup() : ''}
+    <div class="setup-downloads">${renderFieldByKey('autoRuntimes')}</div>
     ${pcNote()}
   </section>`
 }
@@ -239,8 +242,15 @@ async function finishSetup(): Promise<void> {
   views.updateChrome()
   try {
     // A fully auto-detected installation may never have needed a config write.
-    if (state.boot.firstRun) await saveConfig()
+    if (state.boot.firstRun) {
+      await saveConfig()
+      // A new installation starts on the preset for this PC. The game may already
+      // be running when Play finished the setup: its settings are then left alone.
+      if (!isBusyProcess()) await applyAutomatic()
+    }
     state.firstRunPending = false
+    // The choice made above now applies: start the downloads it allows.
+    state.runtimeAuto?.changed()
     saves = undefined
     redrawSetup('topbar-launch')
   } catch {

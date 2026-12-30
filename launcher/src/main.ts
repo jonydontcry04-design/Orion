@@ -1,4 +1,5 @@
 import './legacy-storage'
+import { backendText } from './backend-text'
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
@@ -32,6 +33,7 @@ import {
 import { refreshPlaytime, refreshSaveSources } from './pages/saves'
 import {
   selectSettingsSection,
+  selectSettingsArea,
   drawSettingsTabContent,
   flushPendingWrites,
   handleSettingsShortcut,
@@ -103,6 +105,8 @@ import {
   type UpdateProgress,
 } from './types'
 import { arrowKeyItems, navigationIndex } from './ui'
+import { views } from './views'
+import { offerBar } from './bios-advice'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import './mods.css'
@@ -112,10 +116,13 @@ import './shell.css'
 import './redesign.css'
 import './brand-dawn.css'
 import './orion.css'
+import './orion2.css'
+import './orion3.css'
 import { startOrionPlanet } from './orion-planet'
+import { refreshHomePlaytime } from './pages/home'
 
 const splashPlanet = document.getElementById('bs-planet')
-if (splashPlanet instanceof HTMLCanvasElement) startOrionPlanet(splashPlanet, { x: 0.5, y: 0.5, r: 0.3 })
+if (splashPlanet instanceof HTMLCanvasElement) startOrionPlanet(splashPlanet, { x: 0.5, y: 0.5, r: 0.29, dawn: true })
 import { showRow, stepRow } from './pages/settings/selector'
 
 function wireEvents(): void {
@@ -166,6 +173,9 @@ function wireEvents(): void {
         startRemapCapture(button.dataset.remapCapture)
       } else if (button.dataset.remapCancel) {
         cancelRemapCapture()
+      } else if (button.dataset.settingsArea) {
+        state.capturingRemap = null
+        selectSettingsArea(button.dataset.settingsArea)
       } else if (button.dataset.jumpSettings || button.dataset.settingsTab) {
         state.capturingRemap = null
         selectSettingsSection((button.dataset.jumpSettings || button.dataset.settingsTab) as SettingsTab, selectTab, button.dataset.focusPath)
@@ -281,7 +291,10 @@ function wireEvents(): void {
       } else {
         target.value = state.config.activeProfile
         if (profileEditBlocked()) return
-        if (target.id === 'play-profile') selectTab('Settings')
+        if (target.id === 'play-profile') {
+          selectTab('Settings')
+          views.leaveOverview?.()
+        }
         showProfileEditor('create')
       }
     } else if (target.dataset.runnerField) {
@@ -433,7 +446,7 @@ function wireEvents(): void {
         return
       }
 
-      if (event.key === 'Escape' && document.querySelector('.action-menu:popover-open')) return
+      if (event.key === 'Escape' && document.querySelector('.action-menu:popover-open, .notif-panel:popover-open')) return
       const profileForm = el('new-profile')
       if (event.key === 'Escape' && profileForm && !profileForm.hidden) {
         event.preventDefault()
@@ -451,6 +464,7 @@ function wireEvents(): void {
         event.preventDefault()
         if (state.tab !== 'Settings') selectTab('Settings')
         else drawSettingsTabContent()
+        views.leaveOverview?.()
         el<HTMLInputElement>('setting-search')?.focus()
         return
       }
@@ -604,7 +618,7 @@ async function main(): Promise<void> {
   state.config.rememberWindowState ??= true
   state.firstRunPending = state.boot.firstRun
   if (state.firstRunPending) state.tab = 'Play'
-  await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('en', null))
+  await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('es', null))
   if (state.boot.platform?.importPath) {
     applyThemeToDocument(state.config.theme)
     playBrandIntro()
@@ -614,7 +628,10 @@ async function main(): Promise<void> {
   state.definitions = new Map(state.boot.definitions.map(def => [def.key, def]))
 
   await Promise.all([
-    listen('playtime-changed', () => { void refreshPlaytime() }),
+    listen('playtime-changed', () => {
+      void refreshPlaytime()
+      void refreshHomePlaytime()
+    }),
     listen<DiagnosticLogLine[]>('process-log', ({ payload }) => {
       for (const line of payload) ingestLogMetrics(line)
       appendLogs(payload, formatTimestamp())
@@ -655,12 +672,15 @@ async function main(): Promise<void> {
   void refreshBindings()
   const runtimes = state.config.paths.larpExe ? refreshRuntimes(false) : undefined
   drawUpdateUi()
-  if (state.boot.platform?.updateMode !== 'manual' && state.boot.platform?.updateMode !== 'off') window.setTimeout(() => {
+  if (state.config.launch.updateCheck && !['manual', 'off'].includes(state.boot.platform?.updateMode ?? '')) window.setTimeout(() => {
     void checkForUpdates(false)
   }, 1200)
 
+  // Two frames on screen prove a freshly installed version works.
+  requestAnimationFrame(() => requestAnimationFrame(() => { void invoke('update_settled').catch(() => {}) }))
+
   // Keep the Play checklist visible while recommendations load in the background.
-  void refreshSetup()
+  void refreshSetup().then(offerBar)
 
   const hardware = detectHardware().catch(error => setNotice(error, true))
   void hardware.then(noteHardwareChanges)
@@ -710,7 +730,7 @@ void main().catch(error => {
     const notice = document.createElement('div')
     notice.className = 'notice error'
     notice.role = 'alert'
-    notice.textContent = String(error)
+    notice.textContent = backendText(String(error))
     const close = document.createElement('button')
     close.className = 'btn sm'
     close.textContent = t('Close')

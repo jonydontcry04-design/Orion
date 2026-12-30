@@ -72,7 +72,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         r#"{
         "activeProfile": "Default", "profiles": {},
         "rainFixDefaultV090": true,
-        "language": "auto",
+        "language": "es",
         "rememberWindowState": true,
         "theme": {"preset": "ember", "colors": {}},
         "paths": {
@@ -85,7 +85,7 @@ fn empty_config_has_the_windows_wire_defaults() {
             "ultimateEdition": false, "viceCityPack": false,
             "dlssPreset": "default", "rrPreset": "auto", "dlssInt8": "off", "rt": "hardware", "mipBias": null,
             "subrenderWorkers": 0, "lazyPipelines": false, "prepareMode": "full",
-            "hidePipelineBanner": false, "autoMinimize": true, "autoRuntimes": true,
+            "hidePipelineBanner": false, "autoMinimize": true, "autoRuntimes": true, "updateCheck": true,
             "gameLanguage": "auto", "ultrawide": false, "noLetterbox": false, "disableNativeMods": false,
             "allowTearing": true, "vsync": false, "asyncCompute": true,
             "steadierSound": false, "weatherFix": false, "rainFix": true, "gpuCrashDiagnostics": false,
@@ -237,7 +237,7 @@ fn migration_prefers_legacy_sibling_and_persists_repairs() {
         .unwrap();
         let loaded = Config::load(root).unwrap();
         assert_eq!(loaded.paths.larp_exe, old.join("orion.exe"));
-        assert_eq!(loaded.language, "auto");
+        assert_eq!(loaded.language, "es");
         assert_eq!(loaded.launch.game_language, "auto");
         assert_eq!(loaded.launch.rt, "hardware");
         assert_eq!(loaded.launch.console, "series-x");
@@ -392,8 +392,8 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
             "{key}"
         );
         assert!(check_path(key.into(), "relative".into()).is_err(), "{key}");
-        // Linux can only use the runtime verified beside this launcher.
-        #[cfg(target_os = "linux")]
+        // A runner can only use the runtime verified beside this launcher.
+        #[cfg(unix)]
         if key == "larpExe" {
             assert!(check_path(key.into(), valid).is_err());
             assert!(check_path(key.into(), invalid).is_err());

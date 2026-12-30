@@ -234,7 +234,7 @@ mod tests {
         let alert = Notice::Warning {
             headline: "VRAM nearly full".into(),
             detail: "Lower texture quality to leave more room for the game.".into(),
-            keys: vec![],
+            keys: vec![], critical: false,
         };
         let progress = Notice::Progress {
             headline: "Preparing shaders".into(), detail: None, done: Some((1, 2)), warning: None,
@@ -269,7 +269,7 @@ mod tests {
     fn all_corners_inset_and_only_top_corners_reserve_notice_space() {
         use PanelPosition::*;
         let view = Notice::Warning {
-            headline: "Low memory".into(), detail: "Lower texture quality.".repeat(8), keys: vec![],
+            headline: "Low memory".into(), detail: "Lower texture quality.".repeat(8), keys: vec![], critical: false,
         };
         for output in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160), (3440, 1440), (740, 900)] {
             let (width, height) = output;

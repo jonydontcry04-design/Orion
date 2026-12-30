@@ -60,6 +60,11 @@ const RECORD: usize = 32;
 /// runtime knobs, logging, UI/presentation toggles, stall and crash
 /// diagnostics, and this switch itself.
 const RUNTIME_ONLY: &[&str] = &[
+    "LARP_AB_RUN",
+    "LARP_LEARN",
+    // Whether every blob is loaded at the start (`crate::drivercheck`): when
+    // one is made, never how.
+    "LARP_DRIVER_SHADERS_CHECK",
     "LARP_MESH_DRAIN",
     "LARP_QUEUE_COALESCE",
     "LARP_CACHE_GC",
@@ -299,6 +304,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_HDR_REFRESH",
     "LARP_COLOR_FILTER",
     "LARP_OVERLAY_THEME",
+    // The panels' words.
+    "LARP_LANG",
     "LARP_SHARPENING",
     "LARP_SHARPENER",
     "LARP_SHARPEN_RCAS_TILE",
@@ -310,6 +317,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // Frame pacing and memory reporting do not change pipeline descriptions.
     "LARP_FRAME_RATE",
     "LARP_FRAME_PACING",
+    "LARP_FRAME_WAIT_SHARED",
     "LARP_FRAME_WAITABLE_TIMER", "LARP_PRESENT_GATE",
     "LARP_FRAME_FLIP_CAP_ONLY",
     "LARP_FRAME_CATCH_UP",
@@ -418,6 +426,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_DLSS_INT8_DIR",
     "LARP_STREAMLINE_DIR",
     "LARP_FSR_PATH",
+    "LARP_FSR_VERSION",
     "LARP_XESS_PATH",
     "LARP_LATEWARP_PATH",
     // Exit policy has no effect on pipeline descriptions.
@@ -474,6 +483,31 @@ const RUNTIME_ONLY: &[&str] = &[
     // Window placement only. Resolution and HDR still count separately.
     "LARP_DISPLAY",
     "LARP_WINDOW_MEMORY",
+    // Rays of the layer's own for the lighting, with shaders the build carries: no shader of the
+    // title is made another way for them.
+    "LARP_TRACED_LIGHT",
+    "LARP_STANDALONE_RTAO",
+    "LARP_RTAO_HALF_RES",
+    "LARP_PT_LITE",
+    "LARP_PT_ENABLE_SUN",
+    "LARP_PT_SUN_SPP",
+    "LARP_PT_SUN_RADIUS_DEG",
+    "LARP_PT_GI_SPP",
+    "LARP_PT_GI_RADIUS",
+    "LARP_PT_GI_STRENGTH",
+    "LARP_PT_CONTACT_MASK",
+    "LARP_PT_RTAO_RADIUS",
+    "LARP_PT_RTAO_STRENGTH",
+    "LARP_PT_AO_RECEIVER_BEGIN",
+    "LARP_PT_AO_RECEIVER_END",
+    "LARP_PT_SPLIT_X",
+    "LARP_PT_FILTER",
+    // Whether path tracing is on is told apart by `crate::pathtracing::identity`: the profiles
+    // share their pipelines, and off is as if there were none.
+    "LARP_PATH_TRACING",
+    "LARP_PT_DENOISE",
+    "LARP_PT_TUNE",
+    "LARP_PT_BUDGET_MS",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
@@ -1251,6 +1285,8 @@ fn blob_env(vars: impl Iterator<Item = (OsString, OsString)>) -> Vec<(Vec<u8>, V
         })
         .map(|(key, value)| (key.as_encoded_bytes().to_vec(), value.as_encoded_bytes().to_vec()))
         .collect();
+    // Path tracing gives some of the title's root signatures one more place, whoever asked for it.
+    env.extend(crate::pathtracing::identity());
     env.sort();
     env
 }
@@ -1556,7 +1592,7 @@ mod tests {
             "LARP_SL_PRELOAD", "LARP_SWAPCHAIN_BUFFERS", "LARP_MEM_LOG", "LARP_LOG_FILE",
             "LARP_TRANSITION_RUNS", "LARP_COALESCE_LIST_BARRIERS",
             "LARP_SHARPENING", "LARP_SHARPENER", "LARP_SHARPEN_RCAS_TILE",
-            "LARP_DLSS_PATH", "LARP_FSR_PATH", "LARP_XESS_PATH",
+            "LARP_DLSS_PATH", "LARP_FSR_PATH", "LARP_FSR_VERSION", "LARP_XESS_PATH",
             "LARP_DLSS_INT8_DIR", "LARP_STREAMLINE_DIR", "LARP_DUALSENSE",
             "LARP_STRIPED_SWEEP", "LARP_UPLOAD_TAILS",
             "LARP_CLEAN_EXIT", "LARP_CLEAN_EXIT_TIMEOUT_MS",
@@ -1608,6 +1644,9 @@ mod tests {
         for key in [
             "LARP_CACHE_GC", "LARP_CACHE_GC_GRACE_DAYS",
             "LARP_D3D12_DRED",
+            "LARP_AB_RUN",
+            "LARP_LEARN",
+            "LARP_DRIVER_SHADERS_CHECK",
             "LARP_MESH_DRAIN",
             "LARP_THROTTLE_NV_COMPILER",
             "LARP_TEXEVENTS_DEFER_BLOCKED",
@@ -1623,7 +1662,7 @@ mod tests {
             "LARP_LIGHTING_SPLIT", "LARP_P11_SPLIT", "LARP_FRAME_CATCH_UP", "LARP_PSO_FIRST_BIND_LOCK",
             "LARP_DISPLAY", "LARP_WINDOW_MEMORY",
             "LARP_PANEL_POSITION", "LARP_MENU_SCALE", "LARP_OVERLAY_OPACITY",
-            "LARP_FRAME_PACING", "LARP_PSO_ACTIVITY",
+            "LARP_FRAME_PACING", "LARP_FRAME_WAIT_SHARED", "LARP_PSO_ACTIVITY",
             "LARP_FRAME_WAITABLE_TIMER", "LARP_PRESENT_GATE",
             "LARP_FRAME_FLIP_CAP_ONLY",
             "LARP_SAFECOPY_COMPACT",
@@ -1841,6 +1880,56 @@ mod tests {
             assert!(RUNTIME_ONLY.contains(&key), "{key}");
             assert!(affects_blobs(OsStr::new(&format!("{key}_EXTRA"))), "{key}_EXTRA");
             for value in ["0", "1", "both", "bluetooth", "-6"] {
+                let mut changed = base.clone();
+                changed.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
+                assert_eq!(base.identity(), changed.identity(), "{key}={value}");
+                assert_eq!(decode(&bytes, &changed.identity()).unwrap().get(&name(1)), Some(&name(2)));
+            }
+        }
+    }
+
+    #[test]
+    fn path_tracing_off_or_tuned_preserves_blob_and_manifest_identity() {
+        let base = parts();
+        for key in ["LARP_PATH_TRACING", "LARP_PT_DENOISE", "LARP_PT_TUNE", "LARP_PT_BUDGET_MS", "LARP_PT_SPLIT_X"] {
+            assert!(RUNTIME_ONLY.contains(&key), "{key}");
+            for value in ["off", "0", "lite", "bounces=2"] {
+                let mut changed = base.clone();
+                changed.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
+                assert_eq!(base.identity(), changed.identity(), "{key}={value}");
+            }
+        }
+        // Only a run in which it is armed is told apart, and nothing arms it here.
+        assert_eq!(crate::pathtracing::identity(), None);
+        assert!(blob_env(std::iter::empty()).is_empty());
+    }
+
+    #[test]
+    fn traced_light_switches_preserve_blob_and_manifest_identity() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        for key in [
+            "LARP_TRACED_LIGHT",
+            "LARP_STANDALONE_RTAO",
+            "LARP_RTAO_HALF_RES",
+            "LARP_PT_LITE",
+            "LARP_PT_ENABLE_SUN",
+            "LARP_PT_SUN_SPP",
+            "LARP_PT_SUN_RADIUS_DEG",
+            "LARP_PT_GI_SPP",
+            "LARP_PT_GI_RADIUS",
+            "LARP_PT_GI_STRENGTH",
+            "LARP_PT_CONTACT_MASK",
+            "LARP_PT_RTAO_RADIUS",
+            "LARP_PT_RTAO_STRENGTH",
+            "LARP_PT_AO_RECEIVER_BEGIN",
+            "LARP_PT_AO_RECEIVER_END",
+            "LARP_PT_SPLIT_X",
+            "LARP_PT_FILTER",
+        ] {
+            assert!(RUNTIME_ONLY.contains(&key), "{key}");
+            assert!(affects_blobs(OsStr::new(&format!("{key}_EXTRA"))), "{key}_EXTRA");
+            for value in ["0", "1", "0.5", "0xDA"] {
                 let mut changed = base.clone();
                 changed.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
                 assert_eq!(base.identity(), changed.identity(), "{key}={value}");

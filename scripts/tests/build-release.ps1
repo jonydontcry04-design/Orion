@@ -60,7 +60,7 @@ try {
     # Keep the native probe distinct from the game in process listings.
     $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\build-release.ps1'))
     [IO.File]::WriteAllText($packager, $source.Replace('\release\orion.exe', '\release\ManifestFixture.exe'))
-    foreach ($file in @('LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/larp-ultrawide/CREDITS.txt',
+    foreach ($file in @('LICENSE', 'LEEME.md', 'README.md', 'scripts/get-runtimes.ps1', 'crates/larp-ultrawide/CREDITS.txt',
         'crates/larp-ultrawide/LICENSE', 'third-party/libdeflate-1.27/COPYING', 'third-party/opus-1.5.2/COPYING',
         'third-party/NOTICES-addrlib-mesa.txt', 'THIRD-PARTY-NOTICES.txt',
         'crates/larp-gpu/d3d12ma/LICENSE.txt', 'crates/larp-gpu/d3d12ma/NOTICES.txt')) {
@@ -143,6 +143,7 @@ version = "1.2.3"
     Set-FixtureFile $pdb $symbols
     Set-FixtureFile $runtime $id
     Set-FixtureFile 'target/launcher/release/larp-launcher.exe' $id
+    Set-FixtureFile 'launcher/src-tauri/src/updater/manifest.rs' 'const SHADER_CACHE: &str = "TEST-1";'
     $native = Join-Path $target 'linux launcher'
     $header = [byte[]]::new(64)
     $header[0] = 127
@@ -422,6 +423,11 @@ public class ManifestFixture {
     if (Test-Path -LiteralPath $setup) { throw 'Stale installer survived.' }
     $sums = [IO.File]::ReadAllText((Join-Path $fixture 'dist\SHA256SUMS.txt')).Trim()
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  orion-win64.zip") { throw 'Incorrect sums.' }
+    $described = [IO.File]::ReadAllText((Join-Path $fixture 'dist\orion-release.json')) | ConvertFrom-Json
+    if ($described.schema -ne 1 -or $described.version -ne '1.2.3' -or $described.minimumVersion -ne '1.0.0' -or
+        $described.shaderCache -ne 'TEST-1' -or $described.package.name -ne 'orion-win64.zip' -or
+        $described.package.size -ne (Get-Item -LiteralPath $zip).Length -or
+        $described.package.sha256 -ne (Get-FileHash -LiteralPath $zip).Hash) { throw 'Incorrect release manifest.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/Archivo-OFL.txt').Open())

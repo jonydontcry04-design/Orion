@@ -25,14 +25,14 @@
 :root,
 :root[data-theme="ember"] {
   color-scheme: dark;
-  --bg: #06040b;
-  --bg-elevated: #0d0817;
+  --bg: #08050d;
+  --bg-elevated: #100a19;
   --surface: #150d24;
   --surface-hover: #1f1335;
   --border: #2a1a45;
   --border-strong: #4a2c7a;
-  --fg: #f3eefb;
-  --fg-muted: #a79bb8;
+  --fg: #f7f3ff;
+  --fg-muted: #a49aad;
   --fg-subtle: #6f6580;
   --accent: #a855f7;
   --accent-fg: #12041f;

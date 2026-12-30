@@ -61,6 +61,7 @@ fn override_value(s: &Setting, text: &str) -> Option<f64> {
         | Target::ScreenEffect(_)
         | Target::Hdr
         | Target::FramePacing
+        | Target::Learn
         | Target::AnisotropicFiltering
         | Target::FullReflections
         | Target::RawReflections => {

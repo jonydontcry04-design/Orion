@@ -28,7 +28,7 @@ function fixture(nvidia = true) {
     graphicsPresets: () => [{ label: 'Balanced' }], matchesPreset: () => state.preset ?? true,
     hdrSliderFields, elements, writes, hardware: { arch: 'ada' },
     ready: true, hardwarePending: false, values: { frame_rate: '40' }, pendingSettingWrites: {},
-    config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
+    config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { gameDir: 'D:\\Games\\Title', cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
     isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},

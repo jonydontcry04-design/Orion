@@ -2,6 +2,7 @@ import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
 import { parents } from './pages/settings/sections'
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
+import { applyAutomatic } from './auto-preset'
 import { applyGraphicsPreset, resetExperimental, undoGraphicsPreset } from './graphics-presets'
 import { clearTrimUndo, handleFitAction } from './vram-fit'
 import { setPlayWhenDone } from './preparation'
@@ -10,7 +11,9 @@ import { icons, pathsReady } from './controls'
 import { refreshDisplays } from './displays'
 import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback'
 import { setLanguage, t } from './i18n'
-import { initOrionHome, navIcons, orionMark, orionScene } from './orion-scene'
+import { initOrionHome, isOrionHome, navIcons, orionPlanetMark, setOrionHome } from './orion-scene'
+import { homeView, refreshHomePlaytime, updateHome } from './pages/home'
+import { mountOrionBar, orionBar, syncNotifications } from './topbar'
 import { updateCrashCard } from './pages/crash-card'
 import { refreshBindings } from './pages/keybinds'
 import { resetPlaytime } from './pages/settings-launcher-rows'
@@ -29,12 +32,14 @@ import {
   selectSettingsSection,
   syncSettingsCounts,
   settingsPage,
+  stepSettingsStop,
   toggleVramDetails,
 } from './pages/settings'
 import {
   installRuntimeIds,
   refreshPcChecks,
   refreshRuntimes,
+  measureNetwork,
   runSetupAction,
   systemPage,
 } from './pages/system'
@@ -154,6 +159,9 @@ function getTopbarSubtitle(): string {
       if (state.process?.active && state.process.kind === 'play') {
         return t('Changes here apply the next time you start the game. Press F10 in game to change settings now.').replace('F10', (state.values?.menu_key ?? 'f10').toUpperCase())
       }
+      if (state.settingsView === 'performance' && !state.search && !state.changedOnly) {
+        return t('Settings that change frame rate, input delay and memory, gathered from Graphics, Display and Advanced.')
+      }
       return state.settingsTab === 'advanced' && !state.search && !state.changedOnly
         ? t('For troubleshooting and testing. The defaults are best for most players.') : ''
     case 'Mods':
@@ -205,7 +213,21 @@ function updateSystemBadge(): void {
   }
 }
 
+// Any change of page, section or settings tab leaves Home, whatever asked for it.
+let shownView: string | undefined
+
+function syncOverview(): void {
+  if (isOrionHome()) updateHome()
+  syncNotifications()
+}
+
 function updateChrome(): void {
+  const view = [state.tab, state.subTab, state.settingsTab, state.settingsView].join('|')
+  if (view !== shownView) {
+    if (shownView !== undefined) setOrionHome(false)
+    shownView = view
+  }
+  if (isOrionHome()) updateHome()
   const profileSelect = el<HTMLSelectElement>('play-profile')
   const profileControls = el<HTMLFieldSetElement>('profile-controls')
   if (profileSelect) profileSelect.disabled = profileEditBlocked()
@@ -269,6 +291,7 @@ function updateChrome(): void {
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-action="install-dlss-fg"]')) {
     btn.disabled = isBusyProcess() || state.runtimeBusy || !!state.runtimeAuto?.active || !!state.setupBusy || state.updateInstalling || !state.config.paths.larpExe
   }
+  syncNotifications()
 }
 
 function setPaletteOpen(next: boolean): void {
@@ -498,8 +521,14 @@ export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
   if (event.ctrlKey && /^[1-4]$/.test(event.key)) {
     selectTab(primary[Number(event.key) - 1], true)
+    setOrionHome(false)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
+    if (state.tab === 'Settings' && el('area-general')) {
+      stepSettingsStop(event.key.toLowerCase() === 'q' ? -1 : 1, selectTab)
+      event.preventDefault()
+      return true
+    }
     const items = [...document.querySelectorAll<HTMLButtonElement>('.tab-track [role=tab]')]
     if (!items.length) return false
     const index = items.findIndex(item => item.getAttribute('aria-selected') === 'true')
@@ -514,6 +543,13 @@ function renderPane(): void {
   const pane = el('pane')
   if (!canvas || !pane) return
   if (state.tab === 'Play' && !state.firstRunPending) state.tab = 'Settings'
+  if (canvas.dataset.screen !== state.tab) {
+    // A page that opens settles in. Restarting the animation needs the class off for a layout.
+    const pane = el('pane')
+    pane?.classList.remove('is-entering')
+    void pane?.offsetWidth
+    pane?.classList.add('is-entering')
+  }
   canvas.dataset.screen = state.tab
   canvas.dataset.sub = state.subTab
   const sub = el('section-tabs')!
@@ -759,6 +795,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
   if (name.startsWith('profile-')) return runProfileAction(name)
   switch (name) {
     case 'mods-refresh':
+    case 'mods-add':
     case 'mods-link':
     case 'mods-check':
     case 'mods-open':
@@ -877,6 +914,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       clearTrimUndo()
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
       break
+    case 'graphics-auto':
+      clearTrimUndo()
+      await applyAutomatic()
+      break
     case 'undo-preset':
       undoGraphicsPreset()
       break
@@ -959,6 +1000,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'open-link':
       await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
+      break
+    case 'network-measure':
+      await measureNetwork()
       break
     case 'setup-recheck':
     case 'setup-pagefile':
@@ -1057,11 +1101,10 @@ function mountShell(): void {
   listenForClose()
   window.addEventListener('resize', fitShell)
   void document.fonts.ready.then(fitShell)
-  const brandMark = orionMark(38)
+  const brandMark = orionPlanetMark(84)
   closeDropdown(app)
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
-      ${orionScene()}
       <div class="titlebar" data-tauri-drag-region>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
@@ -1071,14 +1114,16 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b class="orion-word" data-word="Orion" data-tauri-drag-region>Orion</b><span class="brand-sub" data-tauri-drag-region>Game Launcher</span></div>
-        <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
+        <div class="brand" data-tauri-drag-region>${brandMark}<img class="orion-word" src="/brand/art/palabra.webp" alt="ORION" width="150" height="26" data-tauri-drag-region><span class="brand-sub" data-tauri-drag-region>${tx('Game Launcher')}</span></div>
+        <nav class="nav" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           <button type="button" class="nv nv-home" aria-pressed="false">${navIcons.Home}<span>${tx('Home')}</span></button>
+          <div class="nav-tabs" role="tablist" aria-label="${tx('Primary views')}">
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
             aria-selected="${id === primaryTab()}">${navIcons[id] ?? ''}<span>${tx(id)}</span>
             ${id === 'System' ? '<span class="badge" id="nav-badge-system" aria-hidden="true" hidden></span>' : ''}
           </button>`).join('')}
+          </div>
           <div class="orion-links" role="group" aria-label="Orion">
             ${(['Repository', 'Support'] as const).map(id => {
               const label = { Support: tx('Support Orion'), Repository: tx('Orion repository') }[id]
@@ -1087,6 +1132,7 @@ function mountShell(): void {
           </div>
           <button type="button" class="nv nv-exit" data-action="win-close">${navIcons.Exit}<span>${tx('Exit')}</span></button>
         </nav>
+        ${orionBar()}
         <div class="grow" data-tauri-drag-region></div>
       </header>
       <div id="section-tabs" class="tabs" hidden></div>
@@ -1096,11 +1142,13 @@ function mountShell(): void {
           <div class="notice" id="notice" role="status" hidden></div>
           <div class="launch-notices">${launchNotices()}</div>
           ${renderLogActions()}
+          ${homeView()}
           <div id="pane" role="tabpanel"></div>
         </div>
       </main>
 
       ${actionbar()}
+      <p class="orion-foot"><b>ORION</b><bdi dir="ltr">V${esc(state.boot.appVersion)}</bdi><i aria-hidden="true"></i><span>${tx('Powered by passion')}</span></p>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 
@@ -1138,7 +1186,12 @@ function mountShell(): void {
   shellObserver.observe(app.querySelector('.top')!)
   shellObserver.observe(menu)
   fitShell()
-  initOrionHome(!state.firstRunPending)
+  mountOrionBar()
+  initOrionHome(!state.firstRunPending, home => {
+    if (!home) return
+    updateHome()
+    void refreshHomePlaytime()
+  })
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {
       const button = (event.target as Element).closest('button')
@@ -1190,6 +1243,8 @@ connectViews({
   drawSettingsTabContent,
   syncSettingsCounts,
   refreshSettingsViewPreservingFocus,
+  syncOverview,
+  leaveOverview: () => setOrionHome(false),
 })
 
 export {

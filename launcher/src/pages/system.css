@@ -236,3 +236,13 @@
 @keyframes setup-review-in {
   from { opacity: 0; transform: translateY(6px); }
 }
+
+.network-finding {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 21px;
+}

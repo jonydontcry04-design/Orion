@@ -1,4 +1,6 @@
 use super::{Cpu, FrameGeneration, FrameWarp, Full, Lows, PerfView, Pipelines, Vram};
+use crate::art::Icon;
+use crate::lang::{tr, word};
 use crate::text::{self, Face, TextStyle};
 use crate::{Pool, Rect, Size, count};
 
@@ -8,6 +10,11 @@ pub(super) const CAPTION: f32 = 6.0 + ROW;
 pub(super) const LABEL: TextStyle = TextStyle::new(Face::Regular, 13.5);
 pub(super) const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 13.5);
 pub(super) const TITLE: TextStyle = TextStyle::new(Face::Bold, 15.0);
+/// Room for a row's icon, and where the meters start.
+pub(super) const SIGN: f32 = 22.0;
+pub(super) const METER_X: f32 = 122.0;
+/// The limiter's words stand right of its sign.
+pub(super) const LIMIT_INSET: f32 = 25.0;
 pub(super) const COLUMN_GAP: f32 = 18.0;
 pub(super) const POOL_LABEL_X: f32 = 15.0;
 pub(super) const POOL_GAP: f32 = 4.0;
@@ -40,7 +47,7 @@ pub(super) enum Block<'a> {
     Graph(&'a PerfView),
     Lows(Lows),
     Limiter { heading: Vec<String>, tip: Vec<String>, urgent: bool },
-    Meter { label: &'static str, value: String, fraction: Option<f32>, warn: bool },
+    Meter { label: &'static str, value: String, fraction: Option<f32>, warn: bool, sign: Option<Icon> },
     Line { label: &'static str, value: String, warn: bool },
     Memory(&'a Vram),
     Divider,
@@ -68,7 +75,7 @@ impl<'a> Layout<'a> {
             }
         }
         if let Some(limit) = &view.limiter {
-            let width = width - 2.0 * PAD;
+            let width = width - 2.0 * PAD - LIMIT_INSET;
             // The compact panel has no memory meters to explain a warning.
             let headline = limit.figure.as_ref().filter(|_| full.is_none())
                 .map(|figure| format!("{}, {figure}", limit.headline));
@@ -105,34 +112,35 @@ impl<'a> Layout<'a> {
     }
 
     fn line(&mut self, gap: f32, label: &'static str, value: String, warn: bool) {
-        self.push(gap, ROW, Block::Line { label, value, warn });
+        self.push(gap, ROW, Block::Line { label: word(label), value: tr(&value), warn });
     }
 
-    fn meter(&mut self, label: &'static str, value: String, fraction: Option<f32>, warn: bool) {
+    fn meter(&mut self, label: &'static str, value: String, fraction: Option<f32>, warn: bool, sign: Option<Icon>) {
         let gap = if matches!(self.blocks.last(), Some((_, Block::Meter { .. }))) { 3.0 } else { 11.0 };
-        self.push(gap, ROW, Block::Meter { label, value, fraction, warn });
+        self.push(gap, ROW, Block::Meter { label: word(label), value, fraction, warn, sign });
     }
 
     fn resources(&mut self, full: &'a Full) {
         if let Some(gpu) = full.gpu_percent {
-            self.meter("GPU", percent(gpu), Some(gpu / 100.0), false);
+            self.meter("GPU", percent(gpu), Some(gpu / 100.0), false, Some(Icon::Gpu));
         }
         if let Some(Cpu { own, pc, busiest_thread }) = full.cpu {
-            self.meter("CPU", percent(own), Some(own / 100.0), own >= 90.0);
-            self.meter("Whole PC", percent(pc), Some(pc / 100.0), pc >= 90.0);
+            self.meter("CPU", percent(own), Some(own / 100.0), own >= 90.0, Some(Icon::Cpu));
+            self.meter("Whole PC", percent(pc), Some(pc / 100.0), pc >= 90.0, None);
             if let Some(thread) = busiest_thread {
-                self.meter("Busiest thread", percent(thread), Some(thread / 100.0), thread >= 90.0);
+                self.meter("Busiest thread", percent(thread), Some(thread / 100.0), thread >= 90.0, None);
             }
         }
         let ram = (full.ram_total > 0).then(|| full.ram as f32 / full.ram_total as f32);
-        self.meter("RAM", format!("{:.1} GB", gb(full.ram)), ram, ram.is_some_and(|f| f >= 1.0));
+        self.meter("RAM", format!("{:.1} GB", gb(full.ram)), ram, ram.is_some_and(|f| f >= 0.9), Some(Icon::Ram));
         if let Some(mb) = full.copied_mb {
             self.line(3.0, "Copied per frame", format!("{mb:.1} MB"), false);
         }
         if let Some(vram) = &full.vram {
             let rows = pool_rows(&vram.pools, self.size.width - 2.0 * PAD).count() as f32;
             let legend = if rows > 0.0 { 8.0 + rows * (ROW + 1.0) - 1.0 } else { 0.0 };
-            self.push(12.0, ROW + 6.0 + 8.0 + legend, Block::Memory(vram));
+            let share = if vram.limit() > 0 { 8.0 + ROW - if rows > 0.0 { 7.0 } else { 0.0 } } else { 0.0 };
+            self.push(12.0, ROW + 6.0 + 8.0 + share + legend, Block::Memory(vram));
             if vram.budget > 0 && vram.target.is_some_and(|target| target > 0 && target != vram.budget) {
                 self.line(4.0, "Windows budget", format!("{:.1} GB", gb(vram.budget)), vram.used > vram.budget);
             }

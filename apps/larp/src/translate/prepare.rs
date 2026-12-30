@@ -933,6 +933,17 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
             s.pipelines - s.reused_pipelines,
         );
     }
+    // The path tracer's own passes, if the game is to run with it: the driver keeps them.
+    let paths = larp_hle::pathtracing::at_start(|name| std::env::var(name).ok()).unwrap_or_else(larp_hle::settings::path_tracing);
+    if let Some((host, _)) = device.as_ref().filter(|_| paths != larp_hle::pathtracing::Profile::Off) {
+        let begun = Instant::now();
+        let told = |[done, all]: [u32; 2]| println!("PROGRESS {done}/{all}");
+        match larp_hle::pathtracing::prepare_ahead(&host.device, &told) {
+            Ok(()) => println!("path tracing prepared in {} ms", begun.elapsed().as_millis()),
+            // The game keeps its own light then, and says why.
+            Err(e) => tracing::warn!(%e, "path tracing: its passes were not prepared"),
+        }
+    }
     let (hits, misses) = d3d12x::shader_cache_stats();
     println!(
         "timing       wall_ms={} scan_ms={} dedup_ms={} enqueue_ms={} shader_worker_ms={} pipeline_worker_ms={} workers={threads} mode={mode:?} history_ms={}",

@@ -182,7 +182,7 @@ pub(crate) fn evaluate_config_fit(hw: &Hardware, config: &Config, settings: &Val
 
 fn evaluate(hw: &Hardware, config: &Config, settings: &Values, observed: i64) -> ConfigFit {
     let mut values = settings.clone();
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     values.extend(config.linux.pins.clone());
     let mut fit = measure(hw, config, &values, observed);
     if fit.verdict == "fits" {
@@ -207,7 +207,7 @@ fn evaluate(hw: &Hardware, config: &Config, settings: &Values, observed: i64) ->
         if current.verdict == "fits" {
             break;
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         if config.linux.pins.contains_key(key) {
             continue;
         }
@@ -311,7 +311,7 @@ mod tests {
             let hw = adapter(case["gpu"].as_str().unwrap(), case["gb"].as_f64().unwrap());
             let mut config = Config::default();
             config.launch = serde_json::from_value(case["launch"].clone()).unwrap();
-            #[cfg(target_os = "linux")]
+            #[cfg(unix)]
             config.linux.pins.clear();
             let settings = serde_json::from_value(case["settings"].clone()).unwrap();
             let observed = case["observed"].as_i64().unwrap_or_default();
@@ -349,7 +349,7 @@ mod tests {
         config.launch.console = "series-x".into();
         config.launch.dlss_int8 = "m-perf".into();
         config.launch.dlss_preset = "M".into();
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         config.linux.pins.clear();
         let data = tempfile::tempdir().unwrap();
         let values = Values::from([

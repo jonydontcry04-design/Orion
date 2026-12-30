@@ -4,7 +4,7 @@ import {
   activeConsoleProfile, applyPreset, clearPresetHistory, consoleProfileEdit,
   graphicsPresets, matchesPreset, presetUndo, type GraphicsPreset,
 } from './graphics-presets'
-import { getLanguage } from './i18n'
+import { getLanguage, t } from './i18n'
 import { tx } from './render'
 import { state } from './state'
 import { views } from './views'
@@ -62,6 +62,12 @@ function reasonText({ key, params }: ConfigFit['reasons'][number]) {
   return tx(key, ...params.map(value => Number.isFinite(Number(value)) ? number(Number(value)) : value))
 }
 
+/** The same reasons as plain text, for lists outside the meter. */
+export function fitReasonLines(fit: ConfigFit): string[] {
+  return fit.reasons.map(({ key, params }) =>
+    t(key, ...params.map(value => Number.isFinite(Number(value)) ? number(Number(value)) : value)))
+}
+
 /** What uses VRAM, biggest first. PS5 Pro detail is part of the console choice. */
 function contributors(fit: ConfigFit) {
   const pro = fit.segments.find(part => part.id === 'proDetail')?.gb ?? 0
@@ -91,7 +97,7 @@ export function renderFitBar(fit: ConfigFit, open = false): string {
   const spread = Math.min(uncertainty, scale - fit.estimated_gb)
   return `<section class="fit-meter ${fit.verdict}${open ? ' open' : ''}" aria-label="${tx('Approx. VRAM fit')}">
     <button type="button" id="vram-toggle" data-action="toggle-vram" aria-expanded="${open}" aria-controls="vram-uses"
-      title="${tx('Show what uses VRAM')}" aria-label="${tx('VRAM')} · ${range}">
+      title="${tx('Show what uses VRAM')}" aria-description="${range}">
       <strong>${tx('VRAM')}</strong>
       <span class="fit-range">${tx('{0} of {1} GB', '\u0000', number(fit.budget_gb)).replace('\u0000', `<b>${low}–${high}</b>`)}</span>
       ${icons.chevron}

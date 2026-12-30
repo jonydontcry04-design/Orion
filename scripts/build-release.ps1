@@ -630,6 +630,7 @@ if ($actualShaderPack -cne $pinnedShaderPack) {
 }
 
 $package = 'orion-win64'
+$minimumVersion = '1.0.0'
 $zipName = "$package.zip"
 $setupName = 'ORION-Setup.exe'
 $linuxName = 'orion-linux-x86_64.tar.gz'
@@ -639,7 +640,7 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('orion.exe', 'orion-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
+$rootFiles = @('orion.exe', 'orion-launcher.exe', 'LICENSE', 'LEEME.md', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
@@ -652,6 +653,7 @@ $copies = [ordered]@{
     'linux/common.sh' = 'linux\common.sh'
     'linux/README.md' = 'linux\README.md'
     'LICENSE' = 'LICENSE'
+    'LEEME.md' = 'LEEME.md'
     'README.md' = 'README.md'
     'CHANGELOG.md' = 'CHANGELOG.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
@@ -762,6 +764,17 @@ try {
     $sumLines = New-Object System.Collections.Generic.List[string]
     $sumLines.Add("$hash  $zipName")
 
+    # What the launcher reads before it offers this release. Raise the minimum
+    # only for a release that cannot replace every published version.
+    $source = [IO.File]::ReadAllText((Join-Path $launcherDir 'src-tauri\src\updater\manifest.rs'))
+    if ($source -notmatch 'const SHADER_CACHE: &str = "([A-Z0-9-]+)";') { throw 'The launcher does not name its shader cache.' }
+    $manifest = [ordered]@{
+        schema = 1; version = $version; minimumVersion = $minimumVersion; shaderCache = $Matches[1]
+        package = [ordered]@{ name = $zipName; size = (Get-Item -LiteralPath $zip).Length; sha256 = $hash }
+    }
+    $manifestFile = Join-Path $stage 'orion-release.json'
+    [IO.File]::WriteAllText($manifestFile, ($manifest | ConvertTo-Json) + "`n")
+
     $setup = $null
     if ($makensis) {
         $nsi = Join-Path $PSScriptRoot 'orion-setup.nsi'
@@ -827,6 +840,7 @@ try {
         Move-Item -LiteralPath $linuxArchive -Destination (Join-Path $dist $linuxName) -Force
     }
     Move-Item -LiteralPath $sums -Destination (Join-Path $dist 'SHA256SUMS.txt') -Force
+    Move-Item -LiteralPath $manifestFile -Destination (Join-Path $dist 'orion-release.json') -Force
 } finally {
     $preserveBackup = (Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $release)
     if ($preserveBackup) {

@@ -282,6 +282,20 @@ test('forward review guards double clicks, held keys, concurrent work and repeat
   s.requests[0].resolve({})
 })
 
+test('the review names a version to install first and a full shader preparation', () => {
+  for (const [extra, says, blocked] of [
+    [{ needsVersion: '1.5.0', shadersAgain: true }, /Install Orion .+ first/, true],
+    [{ needsVersion: null, shadersAgain: true }, /All shaders are prepared again/, false],
+    [{ needsVersion: null, shadersAgain: false }, /settings, saves and shader cache are kept/, false],
+  ]) {
+    const s = fixture()
+    s.updateInfo = { latestVersion: '2.0.0', updateAvailable: true, notes: 'Changes', ...extra }
+    s.showUpdate()
+    assert.match(s.dialog.innerHTML, says)
+    assert.equal(/btn primary" type="button" disabled/.test(s.dialog.innerHTML), blocked)
+  }
+})
+
 test('manual checking keeps the trigger focusable, ignores duplicates and shows both versions', async () => {
   const s = fixture(true)
   const button = () => ({ classList: { toggle() {} }, setAttribute(key, value) { this[key] = value } })

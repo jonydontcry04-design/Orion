@@ -6,7 +6,7 @@ export const LAUNCHER_LANGUAGES: readonly [Language, string][] = [
   ['ar', 'العربية'],
   ['zh-CN', '简体中文'],
   ['zh-TW', '繁體中文'],
-  ['es', 'Español'],
+  ['es', 'Español (México)'],
   ['pt-BR', 'Português (Brasil)'],
   ['fr', 'Français'],
   ['de', 'Deutsch'],
@@ -43,6 +43,7 @@ const catalogs: Record<Locale, () => Promise<Messages>> = {
 
 let language: Locale = 'en'
 let messages: Messages = {}
+let native: Messages = {}
 let request = 0
 
 export function systemLocale(tags: readonly string[]): Locale {
@@ -57,7 +58,7 @@ export function systemLocale(tags: readonly string[]): Locale {
       // Ignore malformed OS language tags.
     }
   }
-  return 'en'
+  return 'es'
 }
 
 /** Keep the saved preference separate from the language currently displayed. */
@@ -65,9 +66,12 @@ export async function setLanguage(value: string, system: string | null): Promise
   const serial = ++request
   const preference = Object.hasOwn(catalogs, value) ? value as Locale : 'auto'
   const next = preference === 'auto' ? systemLocale(system ? [system] : navigator.languages) : preference
-  const table = await catalogs[next]()
+  const [table, spoken] = await Promise.all([
+    catalogs[next](), next === 'es' ? import('./native-es').then(module => module.default) : {},
+  ])
   if (serial !== request) return null
   messages = table
+  native = spoken
   language = next
   document.documentElement.lang = next
   document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr'
@@ -76,6 +80,11 @@ export async function setLanguage(value: string, system: string | null): Promise
 
 export function getLanguage(): Locale {
   return language
+}
+
+/** The native side's errors in this language. Only Spanish has them; the others show them as written. */
+export function nativeMessages(): Messages {
+  return native
 }
 
 /** Joins short facts in one line, such as a date and a slot count. */

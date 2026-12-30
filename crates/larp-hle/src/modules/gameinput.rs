@@ -4096,13 +4096,18 @@ mod host {
             static EMPTY: std::sync::Once = std::sync::Once::new();
             EMPTY.call_once(|| {
                 empty_slots();
-                std::thread::spawn(|| {
+                // Named: a hook on XInput that overflows this stack is reported with it.
+                let asker = std::thread::Builder::new().name("gameinput: empty slots".into());
+                let asker = asker.spawn(|| {
                     larp_tracy::thread_name("gameinput: empty slots");
                     loop {
                         std::thread::sleep(EMPTY_SLOT_RECHECK);
                         empty_slots();
                     }
                 });
+                if let Err(error) = asker {
+                    tracing::warn!(%error, "host pads: a pad connected later is not seen");
+                }
             });
             if !CONNECTED[slot].load(Ordering::Relaxed) {
                 return None;

@@ -292,7 +292,7 @@ pub fn hide() {
 }
 
 pub(crate) fn show_perf(view: PerfView) {
-    Place::Corner.show(Scene::Perf(view));
+    Place::Corner.show(Scene::Perf(view.translated()));
 }
 
 pub(crate) fn hide_corner() {
@@ -300,7 +300,7 @@ pub(crate) fn hide_corner() {
 }
 
 pub(crate) fn show_progress(notice: Notice) {
-    Place::Top.show(Scene::Notice(notice));
+    Place::Top.show(Scene::Notice(notice.translated()));
 }
 
 pub(crate) fn hide_top() {
@@ -308,7 +308,7 @@ pub(crate) fn hide_top() {
 }
 
 pub(crate) fn show_notice(notice: Notice) {
-    Place::Alert.show(Scene::Notice(notice));
+    Place::Alert.show(Scene::Notice(notice.translated()));
 }
 
 pub(crate) fn hide_alert() {

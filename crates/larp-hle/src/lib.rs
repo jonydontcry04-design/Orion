@@ -45,6 +45,8 @@ pub use larp_gpu::fsr;
 pub use larp_gpu::xess;
 pub use larp_gpu::xefg;
 pub use larp_gpu::sharpen;
+pub use larp_gpu::tracedlight;
+pub use larp_gpu::pathtracing;
 pub use larp_gpu::console;
 pub use larp_gpu::copyback;
 pub use larp_gpu::descriptor::translate_as_host;

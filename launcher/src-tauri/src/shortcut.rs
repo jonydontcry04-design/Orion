@@ -1,7 +1,7 @@
 //! Only explicit UI commands can change the fixed desktop entry. The shortcut
 //! targets this launcher, so moving settings or changing them needs no rewrite.
 use std::{fs, path::Path};
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
@@ -23,7 +23,7 @@ pub enum Outcome {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entry {
     // Only the Windows installer provides an existing launcher shortcut.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[cfg_attr(unix, allow(dead_code))]
     Launcher,
     QuickPlay,
 }
@@ -67,9 +67,10 @@ fn edit(desktop: &Path, exe: &Path, remove: bool) -> Result<Outcome> {
     // contain user metadata that IShellLink cannot reproduce.
     let mut path = primary;
     let mut existing = inspect(&path, exe)?;
-    if let Some(second) = platform::ALTERNATE
-        && (matches!(existing, Some((Entry::Launcher, _)))
-            || (existing.is_none() && fs::symlink_metadata(desktop.join(second)).is_ok()))
+    let present = |name: &&&str| fs::symlink_metadata(desktop.join(name)).is_ok();
+    let second = platform::ALTERNATES.iter().find(present);
+    if let Some(second) = second.or(platform::ALTERNATES.first())
+        && (matches!(existing, Some((Entry::Launcher, _))) || (existing.is_none() && present(&second)))
     {
         path = desktop.join(second);
         existing = inspect(&path, exe)?;
@@ -128,7 +129,8 @@ fn remove_checked(
     Ok(Outcome::Removed)
 }
 
-#[cfg(test)]
+// macOS keeps applications in the Dock, so it has no such shortcut.
+#[cfg(all(test, not(target_os = "macos")))]
 mod tests {
     use super::*;
 
@@ -176,7 +178,11 @@ mod tests {
             assert_eq!(edit(dir, &exe, false).unwrap(), Outcome::Created);
             assert_eq!(edit(dir, &exe, false).unwrap(), Outcome::Updated);
             assert_eq!(fs::read(&path).unwrap(), original);
-            assert!(dir.join(platform::ALTERNATE.unwrap()).is_file());
+            assert!(dir.join(platform::ALTERNATES[0]).is_file());
+            // A link made when the name was English is updated and removed, not doubled.
+            fs::rename(dir.join(platform::ALTERNATES[0]), dir.join(platform::ALTERNATES[1])).unwrap();
+            assert_eq!(edit(dir, &exe, false).unwrap(), Outcome::Updated);
+            assert!(!dir.join(platform::ALTERNATES[0]).exists());
             assert_eq!(edit(dir, &exe, true).unwrap(), Outcome::Removed);
             assert_eq!(fs::read(&path).unwrap(), original);
         }
@@ -242,14 +248,14 @@ mod tests {
             let moved = fs::rename(&replacement, &path);
             #[cfg(windows)]
             assert!(moved.is_err());
-            #[cfg(target_os = "linux")]
+            #[cfg(unix)]
             moved.unwrap();
         })
         .unwrap();
         drop(original);
         #[cfg(windows)]
         assert_eq!(fs::read(replacement).unwrap(), b"keep");
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         assert_eq!(fs::read(path).unwrap(), b"keep");
     }
 

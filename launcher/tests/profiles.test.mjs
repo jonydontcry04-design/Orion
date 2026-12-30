@@ -24,7 +24,7 @@ function fixture() {
       ['controller_remap_cross', { inProfiles: false }], ['controller_remap_circle', { inProfiles: false }]]),
     settingsQueue: Promise.resolve(), configQueue: Promise.resolve(), bindingsQueue: Promise.resolve(),
     window: { clearTimeout() {} }, document: { querySelectorAll: () => [select] },
-    t: text => text, tx: text => text, el() {}, structuredClone,
+    t: text => text, tx: text => text, backendText: text => text, el() {}, structuredClone,
     updateSyncPill() {}, updateChrome() {}, refreshSettings() {}, refreshProfileControls() {},
     renderPane() { calls.push('render') }, clearTrimUndo() { calls.push('clear') },
     setNotice(message) { app.notice = message },

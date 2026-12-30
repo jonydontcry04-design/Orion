@@ -111,7 +111,7 @@ try {
     Check 'the folder and version are registered' ((Registered 'InstallDir') -eq $dir -and (Registered 'Version') -eq '0.9.1') "$(Registered 'InstallDir') $(Registered 'Version')"
     $entry = Get-ItemProperty -Path $uninstallKey
     Check 'the Apps list entry names ORION, its version and its uninstaller' ($entry.DisplayName -eq 'ORION' -and $entry.DisplayVersion -eq '0.9.1' -and $entry.Publisher -eq 'ORION Platform' -and $entry.UninstallString -eq "`"$dir\Uninstall.exe`"")
-    Check 'Desktop and Start Menu shortcuts exist' ((Test-Path -LiteralPath $desktopLink) -and (Test-Path -LiteralPath "$menuFolder\ORION.lnk") -and (Test-Path -LiteralPath "$menuFolder\Uninstall ORION.lnk"))
+    Check 'Desktop and Start Menu shortcuts exist' ((Test-Path -LiteralPath $desktopLink) -and (Test-Path -LiteralPath "$menuFolder\ORION.lnk") -and (Test-Path -LiteralPath "$menuFolder\Desinstalar ORION.lnk"))
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($desktopLink)
     Check 'the shortcut starts the installed launcher from its folder' ($link.TargetPath -eq "$dir\orion-launcher.exe" -and $link.WorkingDirectory -eq $dir) $link.TargetPath
@@ -226,7 +226,7 @@ try {
     if ($Setup) {
         $Setup = (Resolve-Path -LiteralPath $Setup).ProviderPath
         $version = (Get-Item -LiteralPath $Setup).VersionInfo
-        Check 'the real installer carries the ORION name and a version' ($version.ProductName -eq 'ORION' -and $version.FileDescription -eq 'ORION Setup' -and $version.ProductVersion) "$($version.ProductName) $($version.ProductVersion)"
+        Check 'the real installer carries the ORION name and a version' ($version.ProductName -eq 'ORION' -and $version.FileDescription -eq 'Instalador de ORION' -and $version.ProductVersion) "$($version.ProductName) $($version.ProductVersion)"
         foreach ($target in @((Join-Path $root 'real install'), '')) {
             $label = if ($target) { 'a chosen folder' } else { 'the default folder' }
             $code = Install $Setup $target

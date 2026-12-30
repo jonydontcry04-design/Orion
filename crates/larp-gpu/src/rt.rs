@@ -810,16 +810,44 @@ struct TransientBuffer {
     _bytes: CountedBytes,
 }
 
-type TransientPools<T> = [TransientSpares<T>; 3];
-static TRANSIENT_POOLS: Mutex<TransientPools<TransientBuffer>> = Mutex::new([const { TransientSpares::new() }; 3]);
+struct TransientPools<T> {
+    spares: Mutex<[TransientSpares<T>; 3]>,
+    drains: AtomicU64,
+}
 
-fn drain_transients<T>(pools: &Mutex<TransientPools<T>>, limit: u64, mut release: impl FnMut(Vec<(u64, T)>, u64)) {
+impl<T> TransientPools<T> {
+    const fn new() -> Self {
+        Self { spares: Mutex::new([const { TransientSpares::new() }; 3]), drains: AtomicU64::new(0) }
+    }
+
+    fn put(&self, kind: TransientKind, cap: u64, buffer: T, sample: impl FnOnce() -> u64) -> Option<T> {
+        // Sampling can itself drain the pools. Keep it outside the lock, but
+        // never refill a drained pool from a decision made before the drain.
+        let before = self.drains.load(Ordering::Acquire);
+        let limit = sample();
+        if limit == 0 {
+            return Some(buffer);
+        }
+        let mut spares = self.spares.lock().unwrap_or_else(|e| e.into_inner());
+        if self.drains.load(Ordering::Relaxed) != before {
+            return Some(buffer);
+        }
+        spares[kind as usize].put(cap, buffer, limit)
+    }
+}
+
+static TRANSIENT_POOLS: TransientPools<TransientBuffer> = TransientPools::new();
+
+fn drain_transients<T>(pools: &TransientPools<T>, limit: u64, mut release: impl FnMut(Vec<(u64, T)>, u64)) {
     if limit != 0 {
         return;
     }
     let drained = {
-        let mut pools = pools.lock().unwrap_or_else(|e| e.into_inner());
-        std::mem::replace(&mut *pools, [const { TransientSpares::new() }; 3])
+        let mut spares = pools.spares.lock().unwrap_or_else(|e| e.into_inner());
+        // Even an empty pool may have a return in progress. Writers hold the lock.
+        let next = pools.drains.load(Ordering::Relaxed).wrapping_add(1);
+        pools.drains.store(next, Ordering::Release);
+        std::mem::replace(&mut *spares, [const { TransientSpares::new() }; 3])
     };
     // Each kind has its own capacity limit. Offer them separately so
     // a combined drain above the queue limit needn't all fall back.
@@ -851,10 +879,13 @@ struct TransientUav {
 impl TransientUav {
     fn take(kind: TransientKind, size: u64) -> Option<Self> {
         let need = size.max(256).checked_next_multiple_of(256)?;
+        // A concurrent drain can leave this limit stale. Taking a buffer
+        // cannot refill the pool. Before caching it, put samples again
+        // and checks for drains since that sample began.
         let limit = trim_transients();
         let poolable = need <= limit.min(32 << 20);
         if poolable {
-            let mut pools = TRANSIENT_POOLS.lock().unwrap_or_else(|e| e.into_inner());
+            let mut pools = TRANSIENT_POOLS.spares.lock().unwrap_or_else(|e| e.into_inner());
             if let Some((cap, buffer)) = pools[kind as usize].take(need) {
                 return Some(Self { kind, cap, buffer: Some(buffer) });
             }
@@ -894,12 +925,10 @@ impl TransientUav {
 impl Drop for TransientUav {
     fn drop(&mut self) {
         let Some(buffer) = self.buffer.take() else { return };
-        let limit = if self.cap == 0 { 0 } else { trim_transients() };
-        let excess = if limit == 0 {
+        let excess = if self.cap == 0 {
             Some(buffer)
         } else {
-            TRANSIENT_POOLS.lock().unwrap_or_else(|e| e.into_inner())[self.kind as usize]
-                .put(self.cap, buffer, limit)
+            TRANSIENT_POOLS.put(self.kind, self.cap, buffer, trim_transients)
         };
         if let Some(buffer) = excess {
             // One-shot buffers have no pool cap. Charge their actual
@@ -2911,6 +2940,33 @@ pub(crate) fn structure(list: &HostList, title: Option<u64>, hash: &str, view: u
     list.keep(&ready.empty);
     count(hash, P_BOUND_EMPTY);
     Some((ready.empty_gpu, pool))
+}
+
+/// The host addresses of the title's near and far top levels, for rays of the layer's own
+/// ([`crate::tracedlight`]): what the views at `views` name has to be what the title built at
+/// `roots`, both of them built, neither empty nor the same. Both are kept alive with what they
+/// hold until `list` is reset.
+pub(crate) fn lighting_scene(list: &HostList, views: [u64; 2], roots: [u64; 2]) -> Option<[u64; 2]> {
+    if roots.contains(&0) || roots[0] == roots[1] {
+        return None;
+    }
+    for (view, root) in views.into_iter().zip(roots) {
+        if crate::descriptor::structure_address(&crate::descriptor::view(view)?) != Some(root) {
+            return None;
+        }
+    }
+    let empty = made()?.empty_gpu;
+    let held = roots.map(|root| readers(root, list.id()));
+    let mut found = [0; 2];
+    for (gpu, held) in found.iter_mut().zip(&held) {
+        *gpu = held.first().filter(|top| top.top && top.gpu != empty)?.gpu;
+    }
+    if found[0] == found[1] {
+        return None;
+    }
+    list.note_rt_read();
+    held.into_iter().flatten().for_each(|generation| keep_generation(list, generation));
+    Some(found)
 }
 
 /// Whether `at` lies in a block of the title's structure memory ([`Block`], named by its card
@@ -5737,6 +5793,59 @@ const T_CHANGED: usize = 1;
 #[cfg(feature = "diagnostics")]
 const T_UNREADABLE: usize = 2;
 
+/// Splits a batch of acceleration-structure jobs so every TLAS build runs in a
+/// strictly later chunk than any preceding BLAS build in the same title call.
+///
+/// A single `record_jobs` pass snapshots [`MAP`] via [`live`] before publishing
+/// the pass's own BLAS builds, so a TLAS following a BLAS in the same pass
+/// would translate instance BLAS pointers against a stale table. Splitting
+/// before each TLAS that follows a BLAS ensures prior BLASes are published to
+/// [`MAP`] and synchronized by the preceding pass's trailing UAV barrier before
+/// the dependent TLAS pass runs.
+///
+/// Batches with no BLAS-before-TLAS order (empty, BLAS-only, TLAS-only, or
+/// `[TLAS..., BLAS...]`) are returned unsplit without moving or reallocating
+/// the input vector.
+fn split_mixed_rt_batches<T>(
+    items: Vec<T>,
+    is_top: impl Fn(&T) -> bool,
+) -> smallvec::SmallVec<[Vec<T>; 2]> {
+    let mut chunks = smallvec::SmallVec::new();
+    if items.is_empty() {
+        return chunks;
+    }
+    let mut seen_blas = false;
+    let needs_split = items.iter().any(|item| {
+        if is_top(item) {
+            seen_blas
+        } else {
+            seen_blas = true;
+            false
+        }
+    });
+    if !needs_split {
+        chunks.push(items);
+        return chunks;
+    }
+    let mut current = Vec::new();
+    let mut chunk_has_blas = false;
+    for item in items {
+        let top = is_top(&item);
+        if top && chunk_has_blas {
+            chunks.push(std::mem::take(&mut current));
+            chunk_has_blas = false;
+        }
+        if !top {
+            chunk_has_blas = true;
+        }
+        current.push(item);
+    }
+    if !current.is_empty() {
+        chunks.push(current);
+    }
+    chunks
+}
+
 /// Records `jobs` on the host list of the title's list `list`: the decodes and instance
 /// passes, then the builds and the compacted sizes.
 fn record(list: usize, jobs: Vec<Job>, rehydrate: bool) {
@@ -5745,6 +5854,7 @@ fn record(list: usize, jobs: Vec<Job>, rehydrate: bool) {
         return;
     }
     let Some(ready) = made() else { return };
+    let chunks = split_mixed_rt_batches(jobs, |j| j.top);
     let done = crate::list::with_recording(list as crate::object::This, |l, state| {
         for (copy, at, len) in &copies {
             copy.refresh(l, *at, *len, Ask::sized(Who::RtRange, *len));
@@ -5762,7 +5872,15 @@ fn record(list: usize, jobs: Vec<Job>, rehydrate: bool) {
                 }
             }
         }
-        let passes = record_jobs(ready, l, jobs, rehydrate, &inputs);
+        let mut passes = false;
+        for chunk in chunks {
+            // Each non-empty `record_jobs` call publishes its builds to `MAP`
+            // and finishes with `rt_barriers` over its destinations, scratch,
+            // UAV inputs and shared pool (or a global UAV barrier when
+            // unscoped), so a dependent TLAS chunk sees the published BLAS
+            // entries in `live()` and is ordered after their builds.
+            passes |= record_jobs(ready, l, chunk, rehydrate, &inputs);
+        }
         if passes {
             // Our passes set the compute root signature and pipeline.
             state.host_compute_lost();
@@ -5770,6 +5888,127 @@ fn record(list: usize, jobs: Vec<Job>, rehydrate: bool) {
     });
     if done.is_none() {
         C[C_NO_LIST].fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod mixed_batch_split_tests {
+    use super::split_mixed_rt_batches;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct Item {
+        id: usize,
+        top: bool,
+    }
+
+    fn blas(id: usize) -> Item {
+        Item { id, top: false }
+    }
+
+    fn tlas(id: usize) -> Item {
+        Item { id, top: true }
+    }
+
+    #[test]
+    fn empty_batch_returns_no_chunks() {
+        let chunks = split_mixed_rt_batches(Vec::<Item>::new(), |i| i.top);
+        assert!(chunks.is_empty());
+    }
+
+    #[test]
+    fn single_kind_and_tlas_before_blas_batches_stay_unsplit_without_reallocation() {
+        for batch in [
+            vec![blas(0)],
+            vec![blas(0), blas(1), blas(2)],
+            vec![tlas(0)],
+            vec![tlas(0), tlas(1)],
+            vec![tlas(0), blas(1)],
+            vec![tlas(0), tlas(1), blas(2), blas(3)],
+        ] {
+            let expected = batch.clone();
+            let ptr = batch.as_ptr();
+            let chunks = split_mixed_rt_batches(batch, |i| i.top);
+            assert_eq!(chunks.len(), 1);
+            assert_eq!(chunks[0], expected);
+            assert_eq!(chunks[0].as_ptr(), ptr);
+        }
+    }
+
+    #[test]
+    fn blas_followed_by_tlas_splits_before_tlas() {
+        assert_eq!(
+            split_mixed_rt_batches(vec![blas(0), tlas(1)], |i| i.top).as_slice(),
+            &[vec![blas(0)], vec![tlas(1)]],
+        );
+        assert_eq!(
+            split_mixed_rt_batches(vec![blas(0), blas(1), tlas(2)], |i| i.top).as_slice(),
+            &[vec![blas(0), blas(1)], vec![tlas(2)]],
+        );
+        assert_eq!(
+            split_mixed_rt_batches(vec![blas(0), blas(1), tlas(2), tlas(3)], |i| i.top).as_slice(),
+            &[vec![blas(0), blas(1)], vec![tlas(2), tlas(3)]],
+        );
+    }
+
+    #[test]
+    fn alternating_batches_isolate_every_tlas_after_preceding_blases() {
+        assert_eq!(
+            split_mixed_rt_batches(vec![blas(0), tlas(1), blas(2), tlas(3)], |i| i.top).as_slice(),
+            &[vec![blas(0)], vec![tlas(1), blas(2)], vec![tlas(3)]],
+        );
+        assert_eq!(
+            split_mixed_rt_batches(vec![tlas(0), blas(1), tlas(2)], |i| i.top).as_slice(),
+            &[vec![tlas(0), blas(1)], vec![tlas(2)]],
+        );
+    }
+
+    #[test]
+    fn exhaustive_patterns_preserve_order_and_dependency_invariants() {
+        for len in 0..=6usize {
+            for mask in 0..(1usize << len) {
+                let items: Vec<Item> = (0..len)
+                    .map(|i| Item { id: i, top: (mask & (1 << i)) != 0 })
+                    .collect();
+                let chunks = split_mixed_rt_batches(items.clone(), |i| i.top);
+
+                // Exact order preservation and no empty chunks.
+                assert!(chunks.iter().all(|c| !c.is_empty()));
+                let flattened: Vec<Item> = chunks.iter().flatten().copied().collect();
+                assert_eq!(flattened, items);
+
+                // Every TLAS must be in a strictly later chunk than every earlier BLAS.
+                let mut chunk_of = vec![0usize; len];
+                for (ci, chunk) in chunks.iter().enumerate() {
+                    let mut saw_blas_in_chunk = false;
+                    for item in chunk {
+                        if item.top {
+                            assert!(!saw_blas_in_chunk, "TLAS followed BLAS in chunk {ci} for mask {mask:#b}");
+                        } else {
+                            saw_blas_in_chunk = true;
+                        }
+                        chunk_of[item.id] = ci;
+                    }
+                }
+                for b in 0..len {
+                    if !items[b].top {
+                        for t in (b + 1)..len {
+                            if items[t].top {
+                                assert!(
+                                    chunk_of[t] > chunk_of[b],
+                                    "TLAS {t} not in a strictly later chunk than BLAS {b} for mask {mask:#b}",
+                                );
+                            }
+                        }
+                    }
+                }
+
+                // Zero unnecessary splits when no BLAS precedes a TLAS.
+                let has_inversion = (0..len).any(|b| !items[b].top && ((b + 1)..len).any(|t| items[t].top));
+                if !has_inversion {
+                    assert!(chunks.len() <= 1, "unexpected split for mask {mask:#b}");
+                }
+            }
+        }
     }
 }
 
@@ -9804,31 +10043,61 @@ mod prebuilt_tests {
         f.used = f.target() - f.reserve() - 1;
         let limit = transient_limit(true, 0, Some(f));
         assert_eq!(limit, 16 << 20);
-        let pools = Mutex::new([const { TransientSpares::new() }; 3]);
-        for pool in pools.lock().unwrap().iter_mut() {
+        let pools = TransientPools::new();
+        for pool in pools.spares.lock().unwrap().iter_mut() {
             assert_eq!(pool.put(limit, (), limit), None);
         }
         drain_transients(&pools, limit, |_, _| panic!("released below pressure threshold"));
-        assert!(pools.lock().unwrap().iter().all(|p| p.bytes == limit));
+        assert!(pools.spares.lock().unwrap().iter().all(|p| p.bytes == limit));
         assert_eq!(transient_limit(false, 1, None), 0);
         f.used += 1;
         let near = transient_limit(true, 0, Some(f));
         assert_eq!(near, 0);
         let mut batches = 0;
         drain_transients(&pools, near, |buffers, bytes| {
-            assert!(pools.try_lock().unwrap().iter().all(|p| p.buffers.is_empty()));
+            assert!(pools.spares.try_lock().unwrap().iter().all(|p| p.buffers.is_empty()));
             assert_eq!(buffers, [(limit, ())]);
             assert_eq!(bytes, limit);
             batches += 1;
         });
         assert_eq!(batches, 3);
-        for pool in pools.lock().unwrap().iter_mut() {
+        for pool in pools.spares.lock().unwrap().iter_mut() {
             assert!(pool.buffers.is_empty());
             assert_eq!(pool.bytes, 0);
             assert_eq!(pool.put(64 << 10, (), near), Some(()));
         }
         f.used = f.budget;
         assert_eq!(transient_limit(false, 0, Some(f)), 0);
+    }
+
+    #[test]
+    fn a_late_return_cannot_refill_the_pool_after_a_pressure_drain() {
+        let pools = TransientPools::new();
+        let cap = 1 << 20;
+        for kind in [TransientKind::Scratch, TransientKind::Decoded, TransientKind::Instances] {
+            // Pause between sampling a healthy limit and locking the pool.
+            // Even with no spare to release, pressure invalidates that sample.
+            let excess = pools.put(kind, cap, 1, || {
+                assert!(pools.spares.try_lock().is_ok());
+                let limit = transient_limit(true, 0, None);
+                drain_transients(&pools, 0, |_, _| panic!("empty pool"));
+                limit
+            });
+            assert_eq!(excess, Some(1));
+            assert!(pools.spares.lock().unwrap().iter().all(|p| p.bytes == 0));
+
+            // A fresh decision after recovery may cache the next return.
+            assert_eq!(pools.put(kind, cap, 2, || cap), None);
+            let excess = pools.put(kind, cap, 3, || {
+                drain_transients(&pools, 0, |buffers, bytes| {
+                    assert!(pools.spares.try_lock().is_ok());
+                    assert_eq!(buffers, [(cap, 2)]);
+                    assert_eq!(bytes, cap);
+                });
+                2 * cap
+            });
+            assert_eq!(excess, Some(3));
+        }
     }
 
     #[test]

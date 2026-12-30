@@ -52,6 +52,18 @@ pub(crate) fn upload_arena_shared() -> bool {
     env_bool(&ON, "LARP_UPLOAD_ARENA_SHARED", "shared texture upload arenas")
 }
 
+/// Draws whose pipeline is late share one second of waiting per frame
+/// (`LARP_FRAME_WAIT_SHARED`, default on). Off: each may hold its frame for
+/// four seconds of its own. Dispatches and culls wait the same either way.
+#[inline]
+pub(crate) fn frame_wait_shared() -> bool {
+    if let Some(on) = crate::abrun::side(crate::abrun::Switch::FrameWaitShared) {
+        return on;
+    }
+    static ON: OnceLock<bool> = OnceLock::new();
+    env_bool(&ON, "LARP_FRAME_WAIT_SHARED", "one second of shader waits shared by a frame's draws")
+}
+
 /// Heaps of placed buffers (`crate::heaps`): one thread at a time makes a
 /// heap of a kind and the others short of room wait for it; upload heaps are
 /// made ahead in the background when their room runs low

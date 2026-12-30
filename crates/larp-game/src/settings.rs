@@ -41,6 +41,9 @@ pub enum Target {
     /// Adaptive pacing of the title's blocking flips
     /// (`larp_gpu::frame::set_frame_pacing`): 0 off, 1 on (default).
     FramePacing,
+    /// Whether the engine times its own ways of working while the title is played and keeps the
+    /// faster (`larp_gpu::learn`): 0 off (default), 1 on.
+    Learn,
     /// What answers the title's upscaler (`larp_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
@@ -99,6 +102,10 @@ pub enum Target {
     /// Whether reflections are traced on the full grid at every quality level, as the
     /// title's Ultra does (`apps/larp`, `gi_ultra`): 0 the level's own, 1 the full grid.
     FullReflections,
+    /// Light decided by the layer's own rays: a choice's value is `tracedlight::Mode`.
+    TracedLight,
+    /// Light from paths the layer traces itself: a choice's value is `pathtracing::Profile`.
+    PathTracing,
     /// Whether the title hands its reflections on unfiltered for Ray Reconstruction to clean
     /// (`larp_gpu::rrraw`): 0 off, 1 on.
     RawReflections,
@@ -184,12 +191,14 @@ impl Target {
             Target::FrameWarp => Some("off"),
             Target::FrameWarpReach => Some("1.9"),
             Target::FramePacing => Some("on"),
+            Target::Learn => Some("off"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
             Target::TextureSharpness => Some("sharp"),
             Target::AnisotropicFiltering => Some("on"),
             Target::FullReflections => Some("off"),
+            Target::TracedLight | Target::PathTracing => Some("off"),
             Target::RawReflections => Some("off"),
             Target::FirstPerson => Some("off"),
             Target::FirstPersonFov => Some("game"),
@@ -252,6 +261,7 @@ impl Target {
             | Target::FrameWarp
             | Target::FrameWarpReach
             | Target::FramePacing
+            | Target::Learn
             | Target::Upscaler
             | Target::Sharpening
             | Target::Sharpener
@@ -272,6 +282,8 @@ impl Target {
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
             | Target::FullReflections
+            | Target::TracedLight
+            | Target::PathTracing
             | Target::RawReflections
             | Target::FirstPerson
             | Target::FirstPersonFov
@@ -701,7 +713,7 @@ impl Setting {
     /// this PC's own, and older launchers refuse a profile with a key they do
     /// not know.
     pub const fn in_profiles(&self) -> bool {
-        !matches!(self.page, Page::Controller)
+        !matches!(self.page, Page::Controller) && !matches!(self.target, Target::TracedLight | Target::PathTracing | Target::Learn)
     }
 
     /// Whether the option is given at the launch alone, by its environment
@@ -1060,6 +1072,16 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("LARP_FRAME_PACING"),
     },
     Setting {
+        key: "tune_to_pc",
+        page: Page::Picture,
+        label: "Tune to this PC",
+        about: "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.",
+        target: Target::Learn,
+        choices: &[c("off", 0.0), c("on", 1.0)],
+        when: When::Now,
+        env: Some("LARP_LEARN"),
+    },
+    Setting {
         key: "upscaler",
         page: Page::Picture,
         label: "Upscaler",
@@ -1327,6 +1349,26 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("on", 1.0)],
         when: When::Start("the title's quality table is changed at the start"),
         env: Some("LARP_FULL_REFLECTIONS"),
+    },
+    Setting {
+        key: "traced_light",
+        page: Page::Picture,
+        label: "Ray-traced light",
+        about: "Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.",
+        target: Target::TracedLight,
+        choices: &[c("off", 0.0), c("corners half", 2.0), c("corners", 1.0), c("contact", 3.0), c("contact and sun", 4.0)],
+        when: When::Start("the title's lighting is hooked before it starts"),
+        env: Some("LARP_TRACED_LIGHT"),
+    },
+    Setting {
+        key: "path_tracing",
+        page: Page::Picture,
+        label: "Path tracing",
+        about: "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 540 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.",
+        target: Target::PathTracing,
+        choices: &[c("off", 0.0), c("lite", 1.0), c("balanced", 2.0)],
+        when: When::Start("the title's pipelines are made with a place for it"),
+        env: Some("LARP_PATH_TRACING"),
     },
     Setting {
         key: "depth_of_field",

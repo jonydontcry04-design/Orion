@@ -25,7 +25,7 @@ mod diagnose;
 use diagnose::*;
 mod environment;
 use crate::platform::LaunchContext;
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub(crate) use environment::dry_check;
 #[cfg(windows)]
 pub(crate) use environment::is_managed_larp_env;

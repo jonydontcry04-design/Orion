@@ -78,7 +78,7 @@ fn said(value: Option<&OsStr>) -> Said<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Said, said, value_on, word_in};
+    use super::{Said, on, said, value_on, word, word_in};
     use std::ffi::OsStr;
 
     fn said_str(value: &str) -> Said<'_> {
@@ -129,6 +129,21 @@ mod tests {
         assert!(!on(Some("")), "empty");
         assert!(on(Some("1")), "\"1\"");
         assert!(on(Some("garbage")), "an unknown word reads as on");
+    }
+
+    /// The two readers ask the real environment, not a value handed to them.
+    /// A variable that is there anyway serves: the test changes none.
+    #[test]
+    fn the_readers_ask_the_environment() {
+        let (name, value) = std::env::vars()
+            .find(|(name, value)| {
+                !name.starts_with('=') && value.trim() == value && matches!(said_str(value), Said::Unknown(_))
+            })
+            .expect("a variable with some text");
+        assert!(on(&name));
+        assert_eq!(word(&name, &["xyzzy", &value]), Some(value.as_str()));
+        assert!(!on("LARP_TEST_NEVER_SET"));
+        assert_eq!(word("LARP_TEST_NEVER_SET", &["fast"]), None);
     }
 
     const WORDS: &[&str] = &["fast", "title", "free"];

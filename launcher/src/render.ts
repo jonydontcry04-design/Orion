@@ -67,6 +67,7 @@ const TITLE_CASE: Values = {
   high: 'High',
   ultra: 'Ultra',
   full: 'Full',
+  'corners half': 'Corners, half res',
   '1 level down': 'Half',
   '2 levels down': 'Quarter',
   natural: 'Natural',

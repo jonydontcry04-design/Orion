@@ -34,12 +34,12 @@ function releaseSummary(info: UpdateInfo): string {
 
 function updateMenu(): string {
   return `<button type="button" class="rail-update-btn" id="rail-update-btn" popovertarget="update-menu"
-      aria-label="${tx('Orion version')}"></button>
+      title="${tx('Orion version')}"></button>
     <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('Orion update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
       ${state.boot.platform?.updateMode === 'off' ? `
       <p>${tx('This build has no update server. Install a newer Orion package to update.')}</p>` : state.boot.platform?.updateMode === 'manual' ? `
-      <p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
+      <p>${state.boot.platform.archive.endsWith('.dmg') ? tx('Download {0} and replace Orion in the Applications folder.', state.boot.platform.archive) : state.boot.platform.archive.endsWith('.deb') ? tx('Download {0} and install it over this version.', state.boot.platform.archive) : tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
@@ -69,6 +69,7 @@ function drawUpdateUi(): void {
   if (close) close.disabled = updateLocksClose()
   const info = state.updateInfo
   const available = !['manual', 'off'].includes(state.boot.platform?.updateMode ?? '') && info?.updateAvailable ? info : null
+  views?.syncOverview?.()
   const version = state.boot.appVersion
   const rail = el<HTMLButtonElement>('rail-update-btn')
   if (rail) {
@@ -76,9 +77,10 @@ function drawUpdateUi(): void {
     rail.classList.toggle('has-update', !!available && !state.updateInstalling)
     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
       : available ? t('Update v{0}', available.latestVersion) : ['manual', 'off'].includes(state.boot.platform?.updateMode ?? '') ? t('Updates') : t('Check for updates')
-    rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>`
+    rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi> <span class="rail-update-label">${esc(label)}</span>`
     rail.title = `Orion v${version} · ${label}`
-    rail.setAttribute('aria-label', rail.title)
+    // The words on the button, in their order: what voice control listens for.
+    rail.setAttribute('aria-label', `v${version} ${label}`)
   }
   const review = el<HTMLButtonElement>('menu-update')
   if (review) {
@@ -188,12 +190,14 @@ function showUpdate(): void {
   dialog.innerHTML = `
     <h2 id="version-title">${tx('Orion {0} is available', info.latestVersion)}${esc(size)}</h2>
     <p>${tx('Installed v{0}', info.currentVersion)}</p>
-    <p>${tx('Orion will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'git.gtahub.st')}</p>
+    <p>${tx('Orion will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'github.com')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
-    <p>${tx('Your settings, saves and shader cache are kept.')}</p>
+    <p>${info.needsVersion ? tx('Install Orion {0} first: this version cannot be updated directly.', info.needsVersion)
+      : info.shadersAgain ? tx('Your settings and saves are kept. All shaders are prepared again after this update.')
+      : tx('Your settings, saves and shader cache are kept.')}</p>
     <div class="version-actions">
       <button class="btn" type="button" autofocus>${tx('Cancel')}</button>
-      <button class="btn primary" type="button">${tx('Update & Restart')}</button>
+      <button class="btn primary" type="button"${info.needsVersion ? ' disabled' : ''}>${tx('Update & Restart')}</button>
     </div>`
   const [cancel, next] = dialog.querySelectorAll('button')
   dialog.onkeydown = guardRepeat

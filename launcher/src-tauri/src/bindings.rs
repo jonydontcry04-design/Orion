@@ -778,16 +778,16 @@ pub fn validate_and_normalize(mut b: Bindings) -> Result<Bindings> {
 
 pub fn format_ini(b: &Bindings) -> String {
     let mut out = String::new();
-    out.push_str("# Edit while the game is closed, or live via Settings -> Key bindings.\n");
-    out.push_str("# Multiple keys for one button are separated by commas. Mouse1 = left, Mouse2 = right.\n");
+    out.push_str("# Edítalo con el juego cerrado, o cambia las teclas en Ajustes -> Asignación de teclas.\n");
+    out.push_str("# Separa con comas varias teclas para un botón. Mouse1 = izquierdo, Mouse2 = derecho.\n");
     out.push_str(&format!(
-        "# These actions accept only one key each: {}\n",
+        "# Estas acciones aceptan una sola tecla: {}\n",
         SINGLE_KEY_ACTIONS.join(", ")
     ));
-    out.push_str("# A-Z, 0-9, named keys (CapsLock, Shift, Ctrl, Alt, Mouse1..5, WheelUp/WheelDown, F1..F12,\n");
-    out.push_str("# Num0..Num9, Arrows), or Windows virtual key codes such as 0xA2.\n");
-    out.push_str("# Live hotkeys: F5 = on-foot mode, F6 = cursor lock, F8 = auto-center, [/] = AimSensitivity\n");
-    out.push_str("# Enabled = 0 disables Orion's mouse and keyboard input.\n");
+    out.push_str("# A-Z, 0-9, teclas con nombre (CapsLock, Shift, Ctrl, Alt, Mouse1..5, WheelUp/WheelDown, F1..F12,\n");
+    out.push_str("# Num0..Num9, flechas) o códigos de tecla virtual de Windows, como 0xA2.\n");
+    out.push_str("# Durante el juego: F5 = controles a pie, F6 = bloquear el cursor, F8 = centrado automático, [/] = AimSensitivity\n");
+    out.push_str("# Enabled = 0 desactiva el teclado y el mouse de Orion.\n");
     out.push_str(&format!("Enabled = {}\n", u8::from(b.enabled)));
     out.push_str(&format!("Sensitivity = {}\n", b.sensitivity));
     out.push_str(&format!("NativeAim = {}\n", u8::from(b.native_aim)));

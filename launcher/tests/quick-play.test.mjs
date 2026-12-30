@@ -10,24 +10,31 @@ assert.equal(handlers.length, names.length)
 const script = new Script(launcherScript(handlers.map(node => node.getText().replace(/^export /, '')).join('\n')),
   { filename: 'launcher:quick-play' })
 
-async function open(startupStatus, duringLoad = []) {
-  const listeners = new Map(), notices = [], chrome = []
-  let mounted = false
+async function open(startupStatus, duringLoad = [], { updateCheck = false, updateMode } = {}) {
+  const listeners = new Map(), notices = [], chrome = [], timers = [], checks = [], frames = []
+  let mounted = false, settled = 0
   const state = {
     app: {}, installDropdowns() {},
     async listen(name, handler) { listeners.set(name, handler) },
+    requestAnimationFrame(run) { frames.push(run) },
     async invoke(name) {
+      if (name === 'update_settled') {
+        assert.ok(mounted)
+        settled++
+        return
+      }
       assert.equal(name, 'bootstrap')
       assert.ok(listeners.has('process-status'))
-      return { config: { paths: {} }, definitions: [], configPath: 'private-config-path', startupStatus }
+      return { config: { paths: {}, launch: { updateCheck } }, platform: { updateMode, messages: [] }, definitions: [], configPath: 'private-config-path', startupStatus }
     },
     async setLanguage() {
       for (const payload of duringLoad) listeners.get('process-status')({ payload })
     },
-    tab: 'Play', telemetry: {}, window: { addEventListener() {}, setTimeout() {} },
+    tab: 'Play', telemetry: {}, window: { addEventListener() {}, setTimeout(run) { timers.push(run) } },
+    async checkForUpdates(manual) { checks.push(manual) },
     mountShell() {}, startBootSplash() {}, playBrandIntro() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {},
     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
-    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSetup() {},
+    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, async refreshSetup() {}, async offerBar() {},
     async detectHardware() {}, async noteHardwareChanges() {}, resetLiveMetrics() {},
     setNotice(text, error, actions) { notices.push({ text, error, actions }) },
     updateChrome() {
@@ -37,7 +44,13 @@ async function open(startupStatus, duringLoad = []) {
   }
   script.runInNewContext(state)
   await state.main()
-  return { chrome, notices, send: payload => listeners.get('process-status')({ payload }) }
+  for (const run of timers) run()
+  // The page counts as working after its second frame, once.
+  frames.shift()()
+  assert.equal(settled, 0)
+  frames.shift()()
+  assert.deepEqual([settled, frames.length], [1, 0])
+  return { chrome, notices, checks, send: payload => listeners.get('process-status')({ payload }) }
 }
 
 const running = { kind: 'play', active: true, failed: false, message: 'Game running' }
@@ -64,6 +77,13 @@ test('an exit during UI startup wins over an active snapshot, with no dropped or
   assert.deepEqual(chrome, [running, failure, running])
   assert.deepEqual((await open(failure, [failure])).chrome, [failure])
   assert.deepEqual((await open(null)).chrome, [])
+})
+
+test('the launcher asks for a newer version at startup only when the setting and the platform allow it', async () => {
+  const checks = async options => (await open(null, [], options)).checks
+  assert.deepEqual(await checks({ updateCheck: true, updateMode: 'automatic' }), [false])
+  assert.deepEqual(await checks({ updateCheck: false, updateMode: 'automatic' }), [])
+  for (const updateMode of ['manual', 'off']) assert.deepEqual(await checks({ updateCheck: true, updateMode }), [])
 })
 
 test('Dawn waits for bootstrap even after the animation and a slow startup', () => {

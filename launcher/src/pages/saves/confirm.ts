@@ -4,6 +4,7 @@ import { getLanguage, t } from '../../i18n'
 import { tx } from '../../render'
 import type { SaveSource } from '../../types'
 import { esc } from '../../ui'
+import { shownPath } from '../../shown-path'
 
 export function saveDate(seconds: number | null): string {
   return seconds ? new Date(seconds * 1000).toLocaleString(getLanguage(), {
@@ -25,7 +26,7 @@ export function confirmSaveImport(preview: ImportPreview): Promise<boolean> {
     `<li><bdi dir="ltr">${esc(slot.profile)} / ${esc(slot.title)} / ${esc(slot.name)}</bdi></li>`,
   )
   return confirmChange(t('Import saves?'), `
-    <p><bdi dir="ltr" class="save-path">${esc(preview.source)}</bdi></p>
+    <p><bdi dir="ltr" class="save-path">${esc(shownPath(preview.source))}</bdi></p>
     <p>${esc(slotCount(preview.slots))} · ${tx('Newest save {0}', saveDate(preview.newest))}</p>
     ${preview.older ? `<p class="save-warning">${tx('These saves are older than yours. Your newest save is from {0}.', saveDate(preview.currentNewest))}</p>` : ''}
     ${slots.length
@@ -35,7 +36,7 @@ export function confirmSaveImport(preview: ImportPreview): Promise<boolean> {
 
 export function confirmUseFolder(dataDir: string, current: CurrentSaves | undefined, src: SaveSource): Promise<boolean> {
   const folder = (label: string, path: string, saves?: { slots: number; newest: number | null }) => `
-    <p>${label}<br><bdi dir="ltr" class="save-path">${esc(path)}</bdi>${saves
+    <p>${label}<br><bdi dir="ltr" class="save-path">${esc(shownPath(path))}</bdi>${saves
       ? `<br>${esc(slotCount(saves.slots))}${saves.slots ? ` · ${tx('Newest save {0}', saveDate(saves.newest))}` : ''}` : ''}</p>`
   return confirmAction(t('Use this folder?'), `
     ${folder(tx('In use now'), dataDir, current)}

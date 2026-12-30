@@ -225,9 +225,7 @@ pub fn enter(app: &AppHandle) -> Result<()> {
         if error.is::<InstallBusy>() {
             // Registration precedes the web interface. Read only, without migrations.
             let base = &app.state::<crate::Launcher>().base;
-            let language = crate::Config::read_saved(base).ok().flatten().map(|c| c.language);
-            let language = language.filter(|s| s != "auto").or_else(crate::config::system_language);
-            anyhow::anyhow!("{}", startup::busy_message(language.as_deref().unwrap_or("en")))
+            anyhow::anyhow!("{}", startup::busy_message(&crate::config::shown_language(base)))
         } else {
             error
         }
@@ -352,7 +350,7 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn unrelated_fork_cannot_extend_owner_or_installation_locks() {
         let dir = tempfile::tempdir().unwrap();

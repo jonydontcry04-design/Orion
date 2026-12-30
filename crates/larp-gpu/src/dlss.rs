@@ -398,7 +398,7 @@ pub fn render_frame_begins() {
     let taken = TAKEN.load(Relaxed);
     let can_ask = request != 0 && taken != NOT_TAKEN;
     let end_raw = crate::rrraw::state::frame_begins(can_ask);
-    if can_ask && (end_raw || taken != asked_for()) {
+    if can_ask && (end_raw || taken != asked_for() || crate::tracedlight::wants_reset()) {
         // SAFETY: the title's global in its mapped image, a byte its own
         // code sets to 1 (`frame_reset_request`) and reads on its update
         // and render threads.
@@ -446,6 +446,7 @@ pub fn resetting() {
     let active = wanted() && NOT_USED.get().is_none() && upscaler_of(asked) != OWN;
     crate::mip_bias::set_scale(active.then(|| f32::from_bits(asked as u32)));
     let was = TAKEN.swap(asked, Relaxed);
+    crate::tracedlight::frame_reset();
     if upscaler_of(asked) != DLSS {
         // Only a DLSS dispatch would let them go, and none comes now.
         crate::rr::release_guides();
@@ -1325,6 +1326,7 @@ pub extern "system" fn create_context(context: *mut *mut c_void, desc: *const u8
         max_upscale = format_args!("{}x{}", ctx.max_upscale[0], ctx.max_upscale[1]),
         "upscaler: the title made its FidelityFX context"
     );
+    crate::pathtracing::note_upscaler(ctx.max_render);
     // SAFETY: the title's slot for the context.
     unsafe { context.write(Arc::into_raw(Arc::new(ctx)).cast_mut().cast()) };
     code

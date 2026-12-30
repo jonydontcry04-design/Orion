@@ -10,9 +10,12 @@ export const modules = readdirSync(root, { recursive: true })
   .map(path => ts.createSourceFile(path, readFileSync(new URL(path, root), 'utf8'), ts.ScriptTarget.Latest, true))
 export const statements = modules.flatMap(file => [...file.statements])
 
+// Every fixture gets the real path display from ui.ts, not a stand-in.
+const shownPath = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'shownPath').getText().replace(/^export /, '')
+
 // The VM fixtures supply both mutable state and redraw callbacks on their global object.
 export function launcherScript(source) {
-  return ts.transpileModule('const state = globalThis, views = globalThis\n' + source, {
+  return ts.transpileModule(`const state = globalThis, views = globalThis\nglobalThis.shownPath ??= ${shownPath}\n` + source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText
 }

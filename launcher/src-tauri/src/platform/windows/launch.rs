@@ -122,12 +122,27 @@ fn game_window(hooked: bool, class: &[u16]) -> Option<GameWindow> {
 /// Posts one WM_CLOSE to the game window of `pid`. Nothing here waits for
 /// that window's thread. False without a window or if the post failed.
 fn request_close(pid: u32) -> bool {
+    use ::windows::Win32::{
+        Foundation::{LPARAM, WPARAM},
+        UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE},
+    };
+    // SAFETY: the message carries no pointers and Windows validates the handle.
+    find_game_window(pid)
+        .is_some_and(|hwnd| unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok() })
+}
+
+pub(crate) fn has_game_window(pid: u32) -> bool {
+    find_game_window(pid).is_some()
+}
+
+/// The visible game window of `pid`.
+fn find_game_window(pid: u32) -> Option<::windows::Win32::Foundation::HWND> {
     use ::windows::{
         Win32::{
-            Foundation::{HWND, LPARAM, WPARAM},
+            Foundation::{HWND, LPARAM},
             UI::WindowsAndMessaging::{
                 EnumWindows, GA_ROOTOWNER, GetAncestor, GetClassNameW, GetPropW,
-                GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
+                GetWindowThreadProcessId, IsWindowVisible,
             },
         },
         core::{BOOL, w},
@@ -164,14 +179,11 @@ fn request_close(pid: u32) -> bool {
         }
     }
     let mut target = Target { pid, window: None };
-    // SAFETY: the callback borrows target only during this enumeration. The
-    // message carries no pointers and Windows validates the handle.
+    // SAFETY: the callback borrows target only during this enumeration.
     unsafe {
         let _ = EnumWindows(Some(visit), LPARAM(&raw mut target as isize));
-        target
-            .window
-            .is_some_and(|hwnd| PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok())
     }
+    target.window
 }
 
 impl LaunchContext {

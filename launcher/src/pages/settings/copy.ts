@@ -95,6 +95,18 @@ export const settingCopy: Record<string, SettingCopy> = {
     description: 'Reflections in water and glass look sharper. Costs some FPS.',
     impact: { GPU: 2 },
   },
+  traced_light: {
+    label: 'Ray-traced light',
+    tag: 'Beta',
+    description: 'Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.',
+    impact: { GPU: 3, VRAM: 1 },
+  },
+  path_tracing: {
+    label: 'Path tracing',
+    tag: 'Experimental',
+    description: 'Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 540 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.',
+    impact: { GPU: 3, VRAM: 3 },
+  },
   draw_scale: {
     label: 'Draw distance',
     description:
@@ -174,6 +186,11 @@ export const settingCopy: Record<string, SettingCopy> = {
     label: 'Smooth frame pacing',
     description: 'Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.',
     impact: { Latency: 1 },
+  },
+  tune_to_pc: {
+    label: 'Tune to this PC',
+    tag: 'Beta',
+    description: 'While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.',
   },
   gamma: { label: 'Gamma', description: 'Adjusts mid-tone brightness in SDR. Higher values look darker.' },
   hdr: { label: 'HDR', description: 'Turn on HDR in Windows display settings first.' },
@@ -295,7 +312,6 @@ export const settingCopy: Record<string, SettingCopy> = {
   language: { label: 'Language' },
   uiScale: { label: 'Interface size' },
   theme: { label: 'Theme' },
-  autoMinimize: { label: 'While playing', description: 'The launcher comes back when you quit the game.' },
   rememberWindowState: { label: 'Remember window size' },
   playtime: {
     label: 'Total playtime',

@@ -232,7 +232,7 @@ test('native shader warnings keep the affected paths and point to the localized 
 test('Windows display language, regional aliases and manual overrides', async () => {
   for (const [tag, expected] of [
     ['ar-SA', 'ar'], ['es_MX', 'es'], ['pt-PT', 'pt-BR'], ['zh-SG', 'zh-CN'],
-    ['zh-HK', 'zh-TW'], ['zh-Hans-HK', 'zh-CN'], ['zh-Hant', 'zh-TW'], ['xx', 'en'],
+    ['zh-HK', 'zh-TW'], ['zh-Hans-HK', 'zh-CN'], ['zh-Hant', 'zh-TW'], ['xx', 'es'],
   ]) assert.equal(systemLocale([tag]), expected)
   assert.equal(systemLocale(['?', 'ko-KR']), 'ko')
   assert.equal(systemLocale(['ja-JP']), 'ja')
@@ -1395,6 +1395,8 @@ test('catalogs cover launcher controls, messages and runtime descriptions', asyn
     assert.notEqual(backendText('The cache folder does not exist yet. Prepare shaders first.'), 'The cache folder does not exist yet. Prepare shaders first.')
     assert.notEqual(backendText('The game could not read packs.rpf. Verify your game files and try again.'), 'The game could not read packs.rpf. Verify your game files and try again.')
     assert.equal(backendText('untouched diagnostic 0x1234'), 'untouched diagnostic 0x1234')
+    const cut = 'The download was interrupted. What already arrived is kept, so trying again continues from there: Downloading orion-win64.zip: connection reset'
+    assert.ok(backendText(cut).endsWith(' (Downloading orion-win64.zip: connection reset)') && !backendText(cut).includes('interrupted'), code)
     const trap = 'Orion could not resolve the import libHttpClient.GDK.dll!HCInitialize (0xC0000409). See launcher.log for details.'
     const translated = backendText(trap)
     assert.notEqual(translated, trap, code)
@@ -1508,7 +1510,9 @@ test('Updater: a failed download is not shown as a download in progress', async 
     await setLanguage(code, null)
     for (const context of contexts) {
       const message = context + ': ' + cause
-      assert.equal(backendText(message), message, code)
+      // Spanish says the step that failed too; the others leave the line as it came.
+      const failed = code === 'es' ? 'Al descargar ' + context.slice('Downloading '.length) + ': ' + cause : message
+      assert.equal(backendText(message), failed, code)
       assert.equal(backendText(context), t('Downloading {0}', context.slice('Downloading '.length)), code)
     }
   }

@@ -18,7 +18,6 @@ const checked = (item: Element) => item.matches('[aria-checked=true], [aria-pres
 
 function switchLabels(key: string): string[] {
   if (key === 'hidePipelineBanner') return [t('Shown'), t('Hidden')]
-  if (key === 'autoMinimize') return [t('Keep open'), t('Minimize launcher')]
   return [t('Off'), t('On')]
 }
 
@@ -90,8 +89,8 @@ export function prepareRow(row: HTMLElement, key: string): void {
   syncPicker(row)
 }
 
-// A switch reads On or Off. These two say what happens instead.
-const wordedSwitches = ['hidePipelineBanner', 'autoMinimize']
+// A switch reads On or Off. This one says what happens instead.
+const wordedSwitches = ['hidePipelineBanner']
 
 function relabel(row: HTMLElement, key: string, items: HTMLButtonElement[]): void {
   if (state.definitions.get(key)?.advanced) {

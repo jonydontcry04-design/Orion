@@ -11,14 +11,18 @@ mod first_run;
 mod hardware;
 mod hardware_seen;
 mod instance;
+mod known_good;
+mod live;
 mod memory;
 mod mods;
+mod network;
 mod pcsetup;
 mod platform;
 mod playtime;
 mod process;
 mod profiles;
 mod quick_play;
+mod resting;
 mod runtimes;
 mod save_import;
 mod settings;
@@ -735,7 +739,7 @@ async fn import_runtime(
 
 #[tauri::command]
 async fn check_update() -> Reply<updater::UpdateInfo> {
-    upstream_updates_disabled()?;
+    platform::authorize_update()?;
     async_runtime::spawn_blocking(|| reply(updater::check()))
         .await
         .map_err(|error| error.to_string())?
@@ -743,7 +747,7 @@ async fn check_update() -> Reply<updater::UpdateInfo> {
 
 #[tauri::command]
 async fn previous_releases() -> Reply<Vec<updater::UpdateInfo>> {
-    upstream_updates_disabled()?;
+    platform::authorize_update()?;
     async_runtime::spawn_blocking(|| reply(updater::previous_releases()))
         .await
         .map_err(|error| error.to_string())?
@@ -756,7 +760,7 @@ async fn install_update(
     larp_exe: PathBuf,
     version: Option<String>,
 ) -> Reply<updater::UpdateInfo> {
-    upstream_updates_disabled()?;
+    platform::authorize_update()?;
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
         reply(freeze_for_update(&state, || {
@@ -936,6 +940,11 @@ fn check_mods_dir(config: Config, path: PathBuf) -> Reply<PathBuf> {
 }
 
 #[tauri::command]
+fn add_mod(state: State<'_, Launcher>, config: Config, path: PathBuf) -> Reply<mods::add::Added> {
+    change_mod(&state, || mods::add::add(&config, &path))
+}
+
+#[tauri::command]
 fn toggle_mod(state: State<'_, Launcher>, config: Config, path: PathBuf, enabled: bool) -> Reply<PathBuf> {
     change_mod(&state, || mods::set_enabled(&config, &path, enabled))
 }
@@ -1074,12 +1083,41 @@ fn a_panic_line_is_appended_and_the_log_stays_bounded() {
     assert!(path.with_extension("log.1").is_file());
 }
 
+/// An update that never drew its page cannot offer the way back itself, so this
+/// asks before any window exists. True when the older version is taking over.
+fn go_back_after_failed_starts(app: &AppHandle) -> bool {
+    let base = app.state::<Launcher>().base.clone();
+    let Some(previous) = updater::health::starting(&base, updater::CURRENT_VERSION) else { return false };
+    if !platform::offer_previous(&config::shown_language(&base), updater::CURRENT_VERSION, &previous) {
+        updater::health::settled(&base);
+        return false;
+    }
+    let core = config::Config::load(&base).map(|c| c.paths.larp_exe).unwrap_or_default();
+    match updater::install_and_restart(app, &base, &core, Some(&format!("v{previous}"))) {
+        Ok(_) => true,
+        // Open anyway: the page may work this time, and the offer comes again.
+        Err(error) => {
+            platform::previous_failed(&config::shown_language(&base), &format!("{error:#}"));
+            false
+        }
+    }
+}
+
+/// The page is drawn, so an update that was just installed works.
+#[tauri::command]
+fn update_settled(state: State<'_, Launcher>) {
+    updater::health::settled(&state.base);
+}
+
 fn setup_launcher(app: &AppHandle) -> Result<()> {
     let base = platform::base_dir(&shortcut::launcher_path(app)?, || Ok(app.path().app_config_dir()?))?;
     let _ = PANIC_LOG.set(base.join("logs").join("launcher-panic.log"));
     app.manage(Launcher::new(base));
     instance::enter(app)?;
-    if platform::UPDATES { updater::cleanup_old_launcher(); }
+    if platform::UPDATES {
+        updater::cleanup_old_launcher();
+        if go_back_after_failed_starts(app) { return Ok(()); }
+    }
     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
     quick_play::start(app, play)
 }
@@ -1103,7 +1141,7 @@ fn main() {
         }
         return;
     }
-    #[cfg(all(target_os = "linux", not(test)))]
+    #[cfg(all(unix, not(test)))]
     if platform::lease::monitor_requested() {
         platform::lease::monitor().expect("Monitoring the runner lease");
         return;
@@ -1115,8 +1153,8 @@ fn main() {
     }
     #[cfg(all(target_os = "linux", not(test)))]
     platform::prefer_software_webview();
-    // Keep the release identity in stripped ELF binaries under linker GC.
-    #[cfg(target_os = "linux")]
+    // Keep the release identity in stripped ELF and Mach-O binaries under linker GC.
+    #[cfg(unix)]
     std::hint::black_box(concat!(
         "ORION-SOURCE:", env!("ORION_SOURCE_COMMIT"), ":", env!("CARGO_PKG_VERSION"), ";"
     ));
@@ -1152,6 +1190,7 @@ fn main() {
             platform::import_launcher_settings,
             hardware_info,
             hardware_changes,
+            network::measure_network,
             displays::game_displays,
             check_path,
             is_bundled_shader_dir,
@@ -1161,10 +1200,12 @@ fn main() {
             shortcut::create_desktop_shortcut,
             shortcut::remove_desktop_shortcut,
             edit_profile,
+            known_good::known_good,
             export_profile,
             load_settings,
             load_vram_observed,
             playtime::playtime_seconds,
+            live::live_usage,
             playtime::reset_playtime,
             save_settings,
             load_bindings,
@@ -1189,12 +1230,14 @@ fn main() {
             check_update,
             previous_releases,
             install_update,
+            update_settled,
             open_logs,
             open_cache,
             list_mods,
             list_mod_profiles,
             edit_mod_profile,
             check_mods_dir,
+            add_mod,
             toggle_mod,
             open_mods_folder,
             toggle_vise,
@@ -1240,6 +1283,7 @@ fn release_only_reuses_an_existing_legacy_configuration() {
     assert!(use_legacy_directory(&old, false));
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))] // an application never keeps its own settings
 fn portable_directory(dir: &Path) -> bool {
     // `vodka-portable.txt` is the marker's name before the rename.
     ["launcher-config.json", "orion-portable.txt", "vodka-portable.txt"].iter().any(|name| dir.join(name).is_file())
@@ -1365,18 +1409,18 @@ async fn save_benchmark_report(app: AppHandle, png: Vec<u8>) -> Reply<bool> {
 }
 
 /// Tells the page when the window is minimised or back, so nothing in it
-/// animates while nobody can see it. Only a change is sent.
+/// animates while nobody can see it. Only a change is sent. During the game a
+/// launcher the player had opened again goes back to rest instead.
 fn note_minimized(window: &tauri::Window) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static AWAY: AtomicBool = AtomicBool::new(false);
     let Ok(away) = window.is_minimized() else { return };
+    // Hiding the window answers with another of these events, so the page must
+    // not be told of a minimised window that will never come back as one.
+    if away && resting::rest(tauri::Manager::app_handle(window)) {
+        return;
+    }
     if AWAY.swap(away, Ordering::Relaxed) != away {
         let _ = tauri::Emitter::emit(window, "orion-away", away);
     }
-}
-
-/// Orion is a fork: an upstream release would replace it with VODKA, so the
-/// updater commands refuse before any request is made.
-fn upstream_updates_disabled() -> Reply<()> {
-    Err("Orion does not install upstream releases. Update it from its own source.".into())
 }

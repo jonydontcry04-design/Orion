@@ -668,3 +668,20 @@ test('Custom respects new Linux pins and ignores unrelated keys from storage', (
   for (const key of ['upscaler', 'frame_generation', 'reflex']) assert.ok(!(key in next.writes[0]))
   assert.equal(next.config.launch.console, 'series-s')
 })
+
+test('Automatic is the checked choice until another preset or an edit takes its place', async () => {
+  const app = fixture()
+  const checked = () => [...app.renderPresetRow().matchAll(/id="graphics-([^"]+)"[^>]*aria-checked="true"/g)].map(m => m[1])
+  app.applyGraphicsPreset('performance')
+  assert.deepEqual(checked(), ['performance'])
+  app.rememberAuto('performance')
+  assert.deepEqual(checked(), ['auto'])
+  assert.equal(app.renderPresetRow().match(/tabindex="0"/g).length, 1)
+  assert.match(app.renderPresetRow(), /<small>Performance<\/small>/)
+  // The same preset chosen by hand is no longer Automatic's.
+  await clickPreset(app, 'performance')
+  assert.deepEqual(checked(), ['performance'])
+  app.rememberAuto('performance')
+  app.values.draw_scale = '93%'
+  assert.deepEqual(checked(), ['custom'])
+})

@@ -210,6 +210,39 @@ export function applyPresetSettings(settings: Values, label?: string): Promise<v
 
 let historyEntry: { profile: string; dataDir: string; id?: string; undo?: GraphicsPreset } | undefined
 
+const autoTiers = new Map<string, string>()
+
+function autoKey(): string {
+  const { activeProfile, paths } = state.config
+  return 'orion.auto-preset.v1:' + JSON.stringify([paths.dataDir, activeProfile])
+}
+
+/** Keeps that Automatic chose this preset for the profile in use; no preset forgets it. */
+export function rememberAuto(id?: string): void {
+  const key = autoKey()
+  if (id) autoTiers.set(key, id)
+  else autoTiers.delete(key)
+  try {
+    if (id) localStorage.setItem(key, id)
+    else localStorage.removeItem(key)
+  } catch {
+    // Storage may be disabled. The choice then lasts for this session.
+  }
+  if (id) views.refreshSettingsViewPreservingFocus()
+}
+
+/** The preset Automatic chose, while the settings are still that preset's. */
+export function automaticTier(): string | undefined {
+  const key = autoKey()
+  let id = autoTiers.get(key)
+  try {
+    id ??= localStorage.getItem(key) ?? undefined
+  } catch {
+    // Storage may be disabled.
+  }
+  return id && graphicsPresets().find(matchesPreset)?.id === id ? id : undefined
+}
+
 export function clearPresetHistory(): void {
   historyEntry = undefined
 }
@@ -313,6 +346,7 @@ export function applyConsoleProfile(id: string): void {
 }
 
 export function applyGraphicsPreset(id: string): void {
+  rememberAuto()
   if (id === 'custom') {
     const saved = customPreset()
     if (saved && graphicsPresets().some(matchesPreset)) applyWithUndo(saved, t('Custom'))

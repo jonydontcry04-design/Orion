@@ -207,9 +207,9 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
-    key: 'autoMinimize',
-    label: 'Minimize Launcher While Playing',
-    description: 'Restores the launcher when you quit the game.',
+    key: 'updateCheck',
+    label: 'Check for updates at startup',
+    description: 'Asks Orion’s GitHub repository whether there is a newer version. Nothing is downloaded or installed until you accept it.',
     control: 'toggle',
   },
   {
@@ -703,7 +703,7 @@ export const postfxFields: string[] = [
 ]
 
 /** World detail & population: lower to cut CPU load in the city (applied live). */
-export const worldFields: string[] = ['texture_detail', 'texture_sharpness', 'anisotropic_filtering', 'full_reflections', 'draw_scale', 'crowd_density', 'traffic_density']
+export const worldFields: string[] = ['texture_detail', 'texture_sharpness', 'anisotropic_filtering', 'full_reflections', 'traced_light', 'path_tracing', 'draw_scale', 'crowd_density', 'traffic_density']
 
 export const neuralRenderingFields = [
   'neural_rendering',
@@ -733,10 +733,11 @@ export const upscalingTabFields: string[] = [
   'reflex',
   'frame_warp',
   'frame_warp_reach',
+  'tune_to_pc',
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'steadierSound', 'weatherFix', 'rainFix']
+export const gameTabLaunchFields: string[] = ['gameLanguage', 'skipIntro', 'steadierSound', 'weatherFix', 'rainFix']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */
@@ -800,11 +801,14 @@ export const friendlyDescriptions: Record<string, string> = {
   frame_generator: 'DLSS needs an RTX card. FSR works on most GPUs.',
   reflex: 'Lowers input lag. Boost keeps GPU clocks high.',
   frame_warp: 'Experimental RTX camera warp for snappier aim. Needs an upscaler.',
+  tune_to_pc: 'While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.',
   frame_warp_reach: 'Max camera shift per frame. Above 1.9 deg may blur screen edges.',
   texture_detail: 'Lower this if you run out of VRAM.',
   texture_sharpness: 'Sharp keeps fine detail when upscaling. Choose Soft if metal grating or fabric shimmers. Off looks blurrier.',
   anisotropic_filtering: 'Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game’s own, lower levels. After a change, the next start prepares some shaders again.',
   full_reflections: 'Reflections in water and glass look sharper. Costs some FPS.',
+  traced_light: 'Rays shade corners and contacts, and the last choice adds the sun’s shadows. No light bounces: this is not path tracing. Costs FPS and VRAM. Needs DLSS, FSR or XeSS. Restart required.',
+  path_tracing: 'Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 540 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.',
   decoration_resolution_shift: 'Controls tattoo and decal sharpness (0 = full, 3 = 1/8). Restart required.',
   motion_blur: '',
   depth_of_field: 'Blurs objects outside the focus area.',
@@ -986,6 +990,18 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
     { value: 'default', label: 'Full', matches: ['default', 'full'] },
     { value: '1 level down', label: 'Half' },
     { value: '2 levels down', label: 'Quarter' },
+  ],
+  traced_light: [
+    { value: 'default', label: 'Off', matches: ['default', 'off'] },
+    { value: 'corners half', label: 'Corners, half res' },
+    { value: 'corners', label: 'Corners' },
+    { value: 'contact', label: 'Contact' },
+    { value: 'contact and sun', label: 'Contact and sun' },
+  ],
+  path_tracing: [
+    { value: 'default', label: 'Off', matches: ['default', 'off'] },
+    { value: 'lite', label: 'Low' },
+    { value: 'balanced', label: 'Balanced' },
   ],
   texture_sharpness: [
     { value: 'default', label: 'Sharp', matches: ['default', 'sharp'] },

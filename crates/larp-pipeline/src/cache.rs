@@ -114,6 +114,14 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    #[test]
+    fn a_key_has_the_same_digest_as_bytes_and_as_text() {
+        let key = CacheKey::for_version("reverse", 1, b"abc");
+        let text: String = key.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(text, key.to_hex());
+        assert_ne!(key.as_bytes(), CacheKey::for_version("reverse", 2, b"abc").as_bytes());
+    }
+
     /// Reverses its input, counting the runs; fails on an empty input.
     struct Reverse {
         id: &'static str,

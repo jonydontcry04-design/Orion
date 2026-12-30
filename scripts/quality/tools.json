@@ -1,0 +1,30 @@
+{
+  "cargo-deny": {
+    "version": "0.22.3",
+    "license": "MIT OR Apache-2.0",
+    "exe": "cargo-deny.exe",
+    "url": "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-pc-windows-msvc.tar.gz",
+    "sha256": "244ce1116e926a0c16dec32fffcaac92f6580c14768c8609c3be6861291d724c"
+  },
+  "gitleaks": {
+    "version": "8.30.1",
+    "license": "MIT",
+    "exe": "gitleaks.exe",
+    "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+    "sha256": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+  },
+  "zizmor": {
+    "version": "1.33.1",
+    "license": "MIT",
+    "exe": "zizmor.exe",
+    "url": "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-pc-windows-msvc.zip",
+    "sha256": "f02ebeedf651da468b4de19d31f0609050af74e11be41dc46d82e355cf44f68b"
+  },
+  "cargo-mutants": {
+    "version": "27.1.0",
+    "license": "MIT",
+    "exe": "cargo-mutants.exe",
+    "url": "https://github.com/sourcefrog/cargo-mutants/releases/download/v27.1.0/cargo-mutants-x86_64-pc-windows-msvc.zip",
+    "sha256": "2a2f00e47d4b458262a41501b0820aa26015fd35779903d2c8b30b2993f36791"
+  }
+}

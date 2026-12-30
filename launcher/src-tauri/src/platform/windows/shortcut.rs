@@ -32,8 +32,10 @@ use ::windows::{
 use anyhow::{Context, Result, ensure};
 
 pub(crate) const NAME: &str = "Orion.lnk";
-pub(crate) const ALTERNATE: Option<&str> = Some("Orion (quick play).lnk");
-const PLAY: &str = "Play Orion";
+/// The name beside an existing launcher link; the older English one is still found.
+pub(crate) const ALTERNATES: &[&str] = &["Orion (juego rápido).lnk", "Orion (quick play).lnk"];
+const PLAY: &str = "Jugar Orion";
+const PLAY_BEFORE: &str = "Play Orion";
 
 fn with_link<T>(action: impl FnOnce(&IShellLinkW, &IPersistFile) -> Result<T>) -> Result<T> {
     struct Apartment;
@@ -91,7 +93,7 @@ fn inspect_file(file: &File, exe: &Path) -> Result<Option<Entry>> {
         if args.is_empty() {
             return Ok(Some(Entry::Launcher));
         }
-        if args != ARG || description != PLAY {
+        if args != ARG || (description != PLAY && description != PLAY_BEFORE) {
             return Ok(None);
         }
         let mut folder = [0; 32768];

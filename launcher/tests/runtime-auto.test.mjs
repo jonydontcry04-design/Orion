@@ -8,7 +8,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
 
 // Exercise the real plan, scheduler, status/install IPC handlers and Play path.
 // No launcher, network, file writes or wall-clock timers are used.
-const names = ['eligible', 'candidates', 'automaticRuntimeIds', 'createRuntimeAuto', 'selectedRuntimes', 'settingValue',
+const names = ['eligible', 'candidates', 'awaitsConsent', 'automaticRuntimeIds', 'createRuntimeAuto', 'selectedRuntimes', 'settingValue',
   'isNvidiaGpu', 'vendor', 'installRuntimeIds', 'finishRuntimeInstall', 'refreshRuntimes', 'runRuntimeAction',
   'launchProcess', 'isBusyProcess', 'requiredSetupFailure', 'saveConfig', 'isLaunchModified']
 const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
@@ -203,6 +203,31 @@ test('the launcher-wide opt-out neither forks Default nor installs, and re-enabl
   await s.saveConfig()
   await s.fire()
   assert.deepEqual(s.calls.slice(-2), ['save_config', 'streamline'])
+})
+
+test('a first setup downloads nothing until it is finished or Play is pressed', async () => {
+  const s = fixture()
+  s.firstRunPending = true
+  await s.start()
+  s.runtimeAuto.changed()
+  await s.fire()
+  assert.deepEqual(s.calls, [])
+  assert.equal(s.runtimeAuto.manages('streamline'), false)
+  assert.deepEqual(s.ids('play'), ['streamline'], 'Play accepts the switch in view')
+  s.firstRunPending = false
+  s.runtimeAuto.changed()
+  await s.fire()
+  assert.deepEqual(s.calls, ['streamline'])
+
+  const off = fixture()
+  off.firstRunPending = true
+  await off.start()
+  off.config.launch.autoRuntimes = false
+  off.firstRunPending = false
+  off.runtimeAuto.changed()
+  await off.fire()
+  assert.deepEqual(off.calls, [])
+  assert.deepEqual(off.ids('play'), [])
 })
 
 test('rapid edits coalesce, stale selections are skipped and one change can land mid-install', async () => {

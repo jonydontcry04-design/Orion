@@ -25,13 +25,19 @@ function candidates(snapshot: typeof state, pending: Package[]) {
   return eligible(snapshot, pending).filter(pkg => pkg.status === 'Missing')
 }
 
+// The first setup shows the switch for these downloads. Until the player has
+// finished it, or presses Play with it in view, nothing is downloaded.
+function awaitsConsent(snapshot: typeof state): boolean {
+  return snapshot.firstRunPending
+}
+
 // Play reserves state.starting before it flushes edits. Only that launch may
 // install under the reservation. A live process always takes precedence.
 export function automaticRuntimeIds(trigger: RuntimeTrigger, snapshot: typeof state, pending: Package[]): string[] {
   if (!snapshot.runtimesChecked || snapshot.hardwarePending || !snapshot.hardware ||
       snapshot.runtimeLoading || snapshot.runtimeBusy || snapshot.setupBusy || snapshot.updateInstalling ||
       snapshot.modsBusy || snapshot.editingProfile || snapshot.process?.active || snapshot.stopping ||
-      (snapshot.starting && trigger !== 'play')) return []
+      ((snapshot.starting || awaitsConsent(snapshot)) && trigger !== 'play')) return []
   return candidates(snapshot, pending).map(pkg => pkg.id)
 }
 
@@ -74,6 +80,7 @@ export function createRuntimeAuto() {
   // Follows what the selection needs, not what is verified, so a verification
   // result can never hide a settings change that has not run yet.
   function signature() {
+    if (awaitsConsent(state)) return ''
     const ids = eligible(state, selectedRuntimes().recommended).map(pkg => pkg.id)
     const gpu = state.hardware
     return ids.length ? JSON.stringify([state.config.paths.larpExe, gpu?.gpu, gpu?.arch, gpu?.vendorId, ids.sort()]) : ''
@@ -217,7 +224,7 @@ export function createRuntimeAuto() {
     get active() { return active },
     get queuedIds() { return queuedIds },
     manages(id: string) {
-      return !failed.has(id) && candidates(state, selectedRuntimes().pending).some(pkg => pkg.id === id)
+      return !awaitsConsent(state) && !failed.has(id) && candidates(state, selectedRuntimes().pending).some(pkg => pkg.id === id)
     },
     get canceling() { return !!active && canceled },
   }

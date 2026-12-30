@@ -53,6 +53,14 @@ pub(super) fn apply_truekeys_compat(
     true
 }
 
+/// The language of the panels in the game: the launcher's own, "auto" being the system's.
+pub(super) fn overlay_language(language: &str) -> String {
+    match language {
+        "auto" => config::system_language().unwrap_or_else(|| "es".into()),
+        chosen => chosen.into(),
+    }
+}
+
 pub(super) fn overlay_theme_env(theme: &config::Theme) -> String {
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
     parts.push(theme.preset.clone());
@@ -77,6 +85,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_XESS_PATH",
     "LARP_STREAMLINE_DIR",
     "LARP_MNK_BINDINGS",
+    "LARP_LANG",
     "LARP_OVERLAY_THEME",
     "LARP_XESS_FG",
     "LARP_MFG_UNLOCKER",
@@ -159,7 +168,7 @@ pub(super) fn prepare_command_for_gpu(
     )
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub(crate) fn dry_check(mut config: Config) -> Result<String> {
     config.validate()?;
     let ctx = LaunchContext::new(&mut config, Kind::Play)?;
@@ -289,6 +298,8 @@ fn build_for_adapter(
         anyhow::bail!(
             "Missing shader-replace folder. Extract the complete Linux archive or fix Settings → Advanced → Overrides → Shader replacements folder."
         );
+        #[cfg(target_os = "macos")]
+        anyhow::bail!("The engine folder has no shader-replace folder. Extract the complete orion-win64.zip there.");
         #[cfg(windows)]
         anyhow::bail!(
             "Missing 'shader-replace' folder next to orion.exe ({}). Extract the full orion-win64.zip archive (including the shader-replace folder) into one folder, not just the .exe files.",
@@ -360,6 +371,7 @@ fn build_for_adapter(
             child.env("LARP_MNK_BINDINGS", bindings);
         }
         child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
+        child.env("LARP_LANG", overlay_language(&config.language));
     }
 
     // Balanced looks up Play's warm manifest before checking previously drawn shaders.

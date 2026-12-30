@@ -11,7 +11,7 @@ use {
 #[cfg(target_os = "linux")]
 pub(crate) const NAME: &str = "Orion.desktop";
 #[cfg(target_os = "linux")]
-pub(crate) const ALTERNATE: Option<&str> = None;
+pub(crate) const ALTERNATES: &[&str] = &[];
 
 fn desktop_entry(exe: &Path) -> Result<String> {
     let target = exe.to_str().context("The launcher path must be UTF-8.")?;

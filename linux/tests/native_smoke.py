@@ -15,6 +15,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "linux"))
+import deb  # noqa: E402
 import package  # noqa: E402
 
 
@@ -74,6 +75,38 @@ def run(binary, cwd, env, ready):
                 child.wait()
 
 
+def fake_compiler(root):
+    common = root / "linux/common.sh"
+    compiler = b"fixture compiler"
+    common.write_text(re.sub(r"(?m)^    compiler_sha=[a-f0-9]{64}$",
+                             "    compiler_sha=" + hashlib.sha256(compiler).hexdigest(), common.read_text()))
+    (root / "d3dcompiler_47.dll").write_bytes(compiler)
+
+
+def smoke_deb(args, base, stage, version, env, ready):
+    """The .deb's launcher runs the engine from the player's own copy."""
+    output = base / "orion-linux-amd64.deb"
+    deb.package(stage, output, args.native, args.sha256, args.commit, version, args.build_id)
+    subprocess.run(["dpkg-deb", "--info", output], check=True)
+    system = base / "system"
+    subprocess.run(["dpkg-deb", "--extract", output, system], check=True)
+    launcher = system / "usr/bin/orion-launcher"
+    if "not found" in subprocess.check_output(["ldd", launcher], text=True):
+        raise RuntimeError("The packaged launcher misses a library")
+    bundled = system / "usr/lib/orion/engine"
+    fake_compiler(bundled)
+    before = sorted(bundled.rglob("*"))
+    for mark in (ready, ready.with_suffix(".ack")):
+        mark.unlink(missing_ok=True)
+    home = base / "isolated home"
+    run(launcher, base, env | {"XDG_DATA_HOME": str(home / "deb data"),
+                               "XDG_CONFIG_HOME": str(home / "deb config")}, ready)
+    if (home / "deb data/orion/engine/orion.exe").read_bytes() != (stage / "orion.exe").read_bytes():
+        raise RuntimeError("The engine did not run from the player's copy")
+    if sorted(bundled.rglob("*")) != before:
+        raise RuntimeError("The launcher wrote into the system folder")
+
+
 def smoke(args, base):
     stage = base / "staged"
     for name in package.REQUIRED:
@@ -102,11 +135,7 @@ def smoke(args, base):
     if launcher.read_bytes() != args.native.read_bytes():
         raise RuntimeError("ELF changed during packaging")
     # Substitute a fixture compiler digest in this extracted test copy only.
-    common = install / "linux/common.sh"
-    compiler = b"fixture compiler"
-    common.write_text(re.sub(r"(?m)^    compiler_sha=[a-f0-9]{64}$",
-                             "    compiler_sha=" + hashlib.sha256(compiler).hexdigest(), common.read_text()))
-    (install / "d3dcompiler_47.dll").write_bytes(compiler)
+    fake_compiler(install)
     home = base / "isolated home"
     tools = home / "bin"
     tools.mkdir(parents=True)
@@ -148,7 +177,9 @@ exit 88
     setup = install / "linux/setup.sh"
     setup.write_text('if [[ $1 == --check ]]; then touch "$HOME/ui-check"; fi\n' + setup.read_text())
     run(launcher, base, env, None)
+    smoke_deb(args, base, stage, version, env, ready)
     print("Extracted Tauri launcher passed fake quick play, webview setup and window close.")
+    print("The .deb launcher passed fake quick play from the player's copy of the engine.")
 
 
 if __name__ == "__main__":

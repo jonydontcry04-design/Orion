@@ -1,17 +1,19 @@
 # Orion
 
+**Español:** la guía principal está en [LEEME.md](LEEME.md).
+
 Orion is a personal fork of [VODKA](https://git.gtahub.st/skuza/vodka) by **skuza**, which is a standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply. Orion keeps the upstream code, credits and licence (GPL-3.0-or-later); it is not an official VODKA build and is not endorsed by its authors.
 
 **This repository and its packages contain no original game files, game code, game assets, saves, caches, or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher. The layer uses replacement HLSL written by hand or adapted from the layer's own shader translation output. See `shaders/replace/README.md` in the source tree.
 
 ## What Orion is, and is not
 
-- **What changes from upstream:** the name, the colours and the logo; the programs are `orion.exe` and `orion-launcher.exe`; the launcher's own updater is switched off; plus the fixes recorded in this repository's Git history, starting from upstream commit 330ec30 (2026-12-23).
-- **Where it comes from:** Orion's only official page is its GitHub repository, [jonydontcry04-design/Orion](https://github.com/jonydontcry04-design/Orion); builds are published under its Releases. There is no other website, chat or update server. A build is the pair `ORION-Setup.exe` / `orion-win64.zip` with its `SHA256SUMS.txt`, made from this source with `scripts\build-release.ps1`. Check the hash before running anything, and treat a copy from anywhere else as untrusted.
+- **What changes from upstream:** the name, the colours and the logo; the programs are `orion.exe` and `orion-launcher.exe`; the launcher's updater reads only this project's own GitHub releases; plus the fixes recorded in this repository's Git history, starting from upstream commit 330ec30 (2026-12-23).
+- **Where it comes from:** Orion has no website and no chat. Releases are published only in its GitHub repository. A build is the pair `ORION-Setup.exe` / `orion-win64.zip` with its `SHA256SUMS.txt` and `orion-release.json`, which the launcher reads before offering an update, made from this source with `scripts\build-release.ps1`. Check the hash before running anything, and treat a copy from anywhere else as untrusted.
 - **Not signed:** the programs and the installer carry no code signature. Windows SmartScreen will warn about an unknown publisher; the hash in `SHA256SUMS.txt` is the only check of origin.
-- **No automatic updates:** **Check for updates** and **Other versions** do nothing in Orion. To change version, install another Orion build by hand; settings, saves and caches stay in place.
+- **Updates ask first:** the launcher asks Orion's GitHub repository for a newer version when it starts and on **Check for updates**. It downloads and installs only after you accept, and only a package whose SHA-256 matches the release. An interrupted download continues where it stopped. **Settings → Launcher → Check for updates at startup** turns the check at startup off. The checksum comes from the same release, so it detects a damaged or mixed download, not a compromised repository.
 - **Tested on one machine:** an AMD Radeon RX 7600 (8 GB) with a Ryzen 7 5700X on Windows 11. Nothing here has been run by Orion on NVIDIA or Intel cards, on Windows 10 or on Linux. Statements below about those come from upstream.
-- **Status:** first release (1.0.0). Run on one PC only (Windows 11, an AMD card with 8 GB); other hardware is untested.
+- **Status:** release candidate, not a stable release. See the changelog for what was checked and what is still open.
 
 ## Upstream project (VODKA): not Orion channels
 
@@ -34,6 +36,14 @@ Everything from here on is the upstream README, adapted only where a program or 
 
 ## Requirements
 
+| System | What works | Tested by Orion |
+| --- | --- | --- |
+| Windows 10 or 11 x64 | Launcher and game | Yes, on one PC with Windows 11 and a Radeon RX 7600 |
+| Linux x86-64 | Launcher, and the game through your own Proton or Wine. Experimental. [Linux guide](linux/README.md) | No |
+| macOS 14 or newer | Launcher. The game is not known to start, and cannot on Intel Macs or before macOS 15. Experimental. [macOS guide](macos/README.md) | No |
+
+The rest of this section is about the PC the game runs on.
+
 - **Minimum GPU** is **NVIDIA RTX** or **AMD Radeon RX 6000+ (RDNA 2+)**, with **8 GB or more of VRAM** on either family. NVIDIA RTX is upstream's tested Windows configuration; Orion itself was tested only on a Radeon RX 7600. GPUs without mesh shaders may show missing objects.
 - ⚠️ AMD Radeon support is experimental (RDNA 2 or newer). Even high-end GPUs may crash, show missing textures or fail to start. Start with FSR and frame generation off.
 - Selected Radeon RX 7000 cards enable the car glass shader by default. RX 6000, RX 9000 and unrecognized Radeon devices skip it because some drivers hang or crash during compilation. Car windows may appear dark or flicker when it is skipped. Set `LARP_AMD_GLASS_PREPASS=0` before starting the launcher to disable the shader on other Radeon cards.
@@ -49,7 +59,7 @@ For a portable installation, take `orion-win64.zip` and `SHA256SUMS.txt` from th
 
 To keep launcher settings beside the executable, create an empty file named `orion-portable.txt` next to `orion-launcher.exe` before first launch. Existing saves and settings stay where they are.
 
-New installations follow the Windows display language. Choose **Settings → Launcher → Language** to switch languages or return to **System Default**. This setting only changes the launcher. The game has its own text and subtitle setting.
+New installations start in Spanish. Choose **Settings → Launcher → Language** to switch languages or to follow Windows with **System Default**. This setting only changes the launcher. The game has its own text and subtitle setting.
 
 With multiple controllers connected, Auto checks for duplicate input from remapping software. This can delay PlayStation buttons and triggers by about 16 ms. Two simultaneous button presses on different controllers can look like a duplicate.
 
@@ -72,7 +82,7 @@ If the launcher reports a missing Microsoft Edge WebView2 Runtime, install or re
 
 To watch the opening videos, turn off **Settings → Game → Skip intro videos** before starting the game.
 
-**Changing version:** the launcher's updater is switched off in Orion, so **Check for updates** and **Other versions** under **Settings → Launcher → Version** do nothing. Install another Orion build by hand (run its `ORION-Setup.exe` over the same folder, or extract its ZIP). Game files, saves and caches stay in place. An older build may ignore newer settings, so keep a copy of custom settings and shaders.
+**Changing version:** **Check for updates** and **Other versions** under **Settings → Launcher → Version** install a published Orion release over this one. You can also install a build by hand (run its `ORION-Setup.exe` over the same folder, or extract its ZIP). Game files, saves and caches stay in place. An older build may ignore newer settings, so keep a copy of custom settings and shaders. If an update does not manage to open twice in a row, the next start offers to go back to the version it replaced.
 
 ### In-game settings and performance
 
@@ -87,6 +97,8 @@ To watch the opening videos, turn off **Settings → Game → Skip intro videos*
 The game remembers the last display and, on Windows, the position and size of a window you move or resize. A different output aspect ratio keeps the position and fits the new size. On Wine and Proton only the display is remembered. Set `LARP_WINDOW_MEMORY=0` to skip reading and saving placement. An explicit `LARP_DISPLAY` still applies. HDR is selected at startup, so restart after moving to a different HDR or SDR display.
 
 **Smooth frame pacing** keeps frames evenly spaced when the game runs below the frame rate limit. It is on by default and may add a little input delay. Change it under **F10 → Graphics → Smoothness and response** or **Settings → Display → Screen** in the launcher. Direct `orion.exe` launches also accept `LARP_FRAME_PACING=0`, which overrides `frame_pacing` in `settings.ini`. On Windows, the launcher clears this variable.
+
+**Tune to this PC** (beta, off by default) compares two of the engine's own ways of working while you play: whether its own threads translate the draw lists, and whether they watch briefly before sleeping. The picture is the same either way. A first comparison of a switch that does nothing must come out even, or nothing is learned in that session. The factory side stays unless the other shortens frames by at least 1% in nearly every block without longer slowest frames. The result is kept in `learned.json` beside `settings.ini` for this card, driver, processor and build. Nothing leaves the PC. Change it under **F10 → Graphics → Smoothness and response** or **Settings → Advanced → Performance** in the launcher. In `settings.ini`, set `tune_to_pc = on`. For direct launches, `LARP_LEARN` overrides it.
 
 Find these settings under **F10 → Display → Overlays**. The launcher also offers the overlay key, size and alerts under **Settings → Display → Overlays**.
 
@@ -265,7 +277,7 @@ The five effects below **Motion blur** are experimental and default to **On**.
 
 ## Performance
 
-> **Upstream measurements, not reproduced on Orion.** These figures were taken by upstream on its own builds and an RTX 3070. Orion has not repeated them.
+> **Upstream measurements, not reproduced on Orion.** These figures were taken by upstream on its own builds and an RTX 3070. Orion does not claim them.
 
 Measured on an **RTX 3070 8 GB** + **Ryzen 5 7600 (6C/12T)**, Xbox Series S preset, **1920×1080**, **DLSS Quality (Preset K)**, **Hardware Ray Tracing ON**, **Native / Frame Generation OFF**, 8 subrender workers, warm caches:
 
@@ -367,6 +379,17 @@ Optional environment variables for troubleshooting are listed below. Restart the
 | `LARP_LEAN_SHADERS=<hash>,<hash>` | Run pipelines with the listed shader hashes without promoted bindings or shader replacements, on any GPU. No Prepare Shaders run is needed. Use it to find the shaders behind an artifact that `LARP_PROMOTE_BINDINGS=0` removes; see [Visual regression checks](docs/visual-regression.md#narrowing-down-promoted-binding-artifacts). |
 | `LARP_ANISO_16=0` | Use the game's own anisotropic filtering instead of 16x, which is on by default. Some pipelines are prepared again at the next start after a change. Same as **16x anisotropic filtering** in F10 and the launcher. While set, the variable wins, but the Windows launcher clears it. |
 | `LARP_FULL_REFLECTIONS=1` | Trace reflections at full detail at every quality level, as the game's own Ultra level does. Off by default. Costs some FPS. Does not rebuild shaders. Same as **Full-detail reflections** in F10 and the launcher. While set, the variable wins, but the Windows launcher clears it. |
+| `LARP_TRACED_LIGHT=<choice>` | `corners half`, `corners`, `contact` or `contact and sun`. Off by default. Same as **Ray-traced light** in F10 and the launcher; the variables below are for tests and win over it. While set, the variable wins, but the Windows launcher clears it. |
+| `LARP_STANDALONE_RTAO=1` | Experimental, on any card with DXR 1.1 and shader model 6.6. Rays instead of a screen estimate decide how much of the game's indirect light reaches corners and contacts. Off by default. Needs DLSS, FSR or XeSS running and costs FPS and up to 24 bytes of VRAM per rendered pixel (about 50 MB at 1080p). Nothing bounces: this is ambient occlusion, not path tracing. Does not rebuild shaders. |
+| `LARP_RTAO_HALF_RES=1` | With `LARP_STANDALONE_RTAO=1`: trace one pixel in four and gather the rest over frames. Costs least. |
+| `LARP_PT_LITE=1` | Experimental, with the same needs as `LARP_STANDALONE_RTAO=1`, in whose place it runs. Short rays darken the game's indirect light only where things touch or nearly do, out to 100 m and never by more than 40%. Nothing bounces here either. |
+| `LARP_PT_ENABLE_SUN=1` | With `LARP_PT_LITE=1`: rays towards the sun replace the game's shadow maps by day. Cutouts such as leaves and fences keep the game's own shadows. Also needs resource binding tier 3. |
+| `LARP_PT_FILTER=0` | With traced light on: leave out the edge-aware filter, which shows the noise of the few rays. For troubleshooting only. |
+| `LARP_PT_SPLIT_X=0.5` | With path tracing or traced light on: leave the left half of the picture, or any other share from `0` to `1`, to the game's own light to compare the two. |
+| `LARP_PATH_TRACING=<choice>` | `lite` or `balanced`; `off` by default. Experimental. Same as **Path tracing** in F10 and the launcher. Rays bounce between the game's own surfaces, with the colours the picture shows or their plain textures, and take the place of its indirect light, reflections, lamps and shadow masks. Needs DXR 1.1, shader model 6.6, resource binding tier 3 and DLSS, FSR or XeSS. Traced light does not run beside it. The log says `path tracing: active`, or why it is not. Where each rule for light comes from is in [docs/path-tracing.md](docs/path-tracing.md). |
+| `LARP_PT_DENOISE=0` | With path tracing on: leave out ORION's denoiser, which shows the noise of the paths. For troubleshooting only. |
+| `LARP_PT_BUDGET_MS=<ms>` | With path tracing on: the card's time a frame above which fewer paths and bounces are traced. `0` never lowers them. By default 20 for `lite` and 30 for `balanced`. |
+| `LARP_PT_TUNE="bounces=2 half=1"` | With path tracing on: single numbers of the chosen level, for tests. The names are in `crates/larp-gpu/src/pathtracing/config.rs`. |
 | `LARP_SECONDARY_MIP_BIAS=soft` | Softer textures with upscaling, for less shimmer on fine patterns such as metal grating and fabric. The default, `sharp`, uses the sharpness the game sets for its upscaler. `off` ignores it, which looks blurrier. Does not rebuild shaders. Same as **Texture sharpness** in F10 and the launcher. While set, the variable wins, but the Windows launcher clears it. |
 | `LARP_DLSS_KEEP_SR=1` | Keep Super Resolution resident alongside Ray Reconstruction on all GPUs. By default, idle Super Resolution is released after 3 s of clean Ray Reconstruction to avoid duplicate VRAM use, with a bounded 60 s to 10 min hold backoff if the game alternates rapidly (shortened under severe VRAM pressure). Set `=0` to always release on any GPU. |
 
@@ -383,7 +406,7 @@ Before each game tick, the first rule that matches decides whether Reflex may de
 
 By default, capped direct presents split the wait between the game's blocking flip and the final call to Present. Set `LARP_PRESENT_GATE=0` to keep the whole wait at the flip. This setting is independent of the Streamline limiter.
 
-Scheduling, pipeline retention and long-frame diagnostics incorporate work from [recompdev/Tequila v0.1.0](https://github.com/recompdev/tequila/tree/b1bafc74a939a183e36f98b175cb277c15a50b1f) under the GNU GPL.
+Scheduling, pipeline retention and long-frame diagnostics incorporate work from [recompdev/Tequila v0.1.0](https://github.com/recompdev/tequila/tree/b1bafc74a939a183e36f98b175cb277c15a50b1f) under the GNU GPL. Three compute replacements come from its v0.8.1 (`7a1051a2`): classified fog (`915ed81ea580a276` with `gather_classified*.hlsli`), the local exposure histogram (`fd46520032208bed`) and the probe radiance update (`8cb27ccf2d50c606`).
 
 ## Build from source
 
@@ -424,10 +447,13 @@ VODKA, and Orion with it, is licensed under **GPL-3.0-or-later**. Third-party so
 - **[CreativeNa](https://github.com/skuza-oss/vodka/issues/1323)** reported a compiler compatibility problem in two replacement shaders.
 - **[VGLALALA](https://github.com/VGLALALA/vodka-rdna/pull/63)** identified five pixel shaders for the optional Radeon discard workaround.
 - **[joshdude/PengVIn](https://git.gtahub.st/joshdude/PengVIn)** (GPL-3.0-or-later) provided the basis for Linux PCIe and Resizable BAR diagnostics, log search that ignores ANSI escape sequences, and the sharded texture layout cache.
-- **[larp-more-better](https://github.com/larp-more-better/larp-more-better)** (GPL-3.0-or-later): **EmanuelErnesto** provided single-pass mip-0 detiling and direct plain-file DirectStorage reads (larp-more-better PR #219). VODKA also adapted v0.6.3's small-buffer packing, streaming category floors and graphics presets (the latter also from recompdev/tequila v0.3.0, `49973e7`). Later ports include resource cleanup, frame timing and descriptor waits from v0.8.0.
+- **[larp-more-better](https://github.com/larp-more-better/larp-more-better)** (GPL-3.0-or-later): **EmanuelErnesto** provided single-pass mip-0 detiling and direct plain-file DirectStorage reads (larp-more-better PR #219). VODKA also adapted v0.6.3's small-buffer packing, streaming category floors and graphics presets (the latter also from recompdev/tequila v0.3.0, `49973e7`). Later ports include resource cleanup, frame timing and descriptor waits from v0.8.0. ORION adapted its traced ambient occlusion, contact shading and sun shadows with their shaders from v0.9.1.
+- **[noasden/VIPT](https://github.com/noasden/VIPT)** (GPL-3.0), commit `759e553`: the path tracer (`crates/larp-gpu/src/full_pt.rs` and `full_pt/`), itself built on VODKA 0.9.2. ORION adapted its paths, light cache, lamp, water, glass and sky programs, and the places in the frame where they join. Its material programs are not in ORION. ORION wrote the denoiser that takes the place of DLSS Ray Reconstruction, so that it runs on AMD and Intel cards too, the base colours of what rays meet (from the picture, from what the light cache remembers of it, or from the plain texture), and the memory sized by the picture, the levels, the time budget and the checks around them.
 - **[larpalpatin/LarpCeption](https://github.com/larpalpatin/LarpCeption)** v2 (REA's `super4-gpu-only`, `35bfab6`, GPL-3.0-or-later) originated dynamic LPT scheduling with ready-phase hoisting, the lighting splits and the phase 11 scene/water/SSR split. VODKA adapted this work via **[cuddlyblanket/larp-frontier](https://git.gtahub.st/cuddlyblanket/larp-frontier)** and larp-more-better. See [Frontier's credits](https://git.gtahub.st/cuddlyblanket/larp-frontier/src/commit/2d1a38811dfb9806b04db75a51a4eaf5ba389fcc/CREDITS.md).
 - **[mythical](https://git.gtahub.st/cuddlyblanket/larp-frontier/commit/96e6ddc141e05df91d8282e8d45e2327834d3d66)** wrote the screen-space reflection ray pre-pass and idle LDS read rules in larpcity/larp #4059 (GPL-3.0-or-later). VODKA adapted the rules in `whole.rs` and `idle_lds_reads.rs` via Frontier, SousaTrashBin/larp (`959b4f0`) and [VGLALALA/vodka-rdna #39](https://github.com/VGLALALA/vodka-rdna/pull/39).
 - **[MrEikka/jaxe](https://git.gtahub.st/MrEikka/jaxe)** provided the XeSS frame generation port's source (`crates/jaxe-gpu/src/xefg.rs`, GPL-3.0), cube range checks via ByBogdy and half-float rounding and tests (`735b23a27d`, ported by @notgoodatstocks in #4879).
+- **[mathiash98/vodka-macos](https://github.com/mathiash98/vodka-macos)** (GPL-3.0) found what D3DMetal, Rosetta and CrossOver need to play the title on Apple silicon. Orion's macOS launcher follows its version limits and runner variables. None of its engine changes are included.
+- **[VODKA Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued)** (GPL-3.0-or-later): **ClemEsBot1** wrote the shader wait shared by a frame's draws (`82bd68cd`); **samblian** capped the explosion sprite dispatch that stopped the card (`2ceec4ff`), found by **firewaterburn12345**; ray tracing fixes: pool returns after a drain by **ابن بطّوطة** (`983e74a8`) and scene builds ordered after their parts by **Sanjxz** (`0ef6ff13`).
 - **[ka1qux/Clancy](https://github.com/ka1qux/clancy-larp)** provided the translation manifest framework, per-profile output digests and script frame layout. **LinkoArts** contributed the entity search recovery used by the script guard.
 - **[megafist-dragon](https://github.com/skuza-oss/vodka/pull/468)** contributed local shadow rules via recompdev/tequila. [Frontier credits affluentlizard](https://git.gtahub.st/cuddlyblanket/larp-frontier/commit/d46b4937e5addbca2390cfe41917d8e7376a2a9c) for its related plain-visibility shadow atlas fix. VODKA packs visibility and class together and uses the filter normalization from [Zedjones](https://github.com/skuza-oss/vodka/pull/4057).
 - **[iws322112](https://github.com/larpcity/larp/pull/183)** contributed the facial animation shader adapted via lucasreis1 and vodka-rdna #51.

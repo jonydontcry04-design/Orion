@@ -366,7 +366,7 @@ static MAIN_TID: AtomicU64 = AtomicU64::new(0);
 static MAIN_AWAITS: AtomicU64 = AtomicU64::new(0);
 /// A wait of the main thread's this long names what it waits on.
 const MAIN_WAIT_NS: u64 = 5_000_000;
-/// A signal on it this long after the one before is late.
+/// A signal on it this long after the one before is late, or sooner if `LARP_HITCH_MS` asks for shorter frames.
 const AWAITED_LATE_US: u64 = 45_000;
 
 /// Of the main thread's waits in a frame, the longest and who ended it.
@@ -1006,7 +1006,7 @@ mod os {
             let object = super::MAIN_AWAITS.load(super::Relaxed);
             if let Some((by, at)) = (object != 0).then(|| super::last_signal(&super::SIGNALS, object)).flatten() {
                 let gap = now.saturating_sub(at);
-                if at != awaited_at && gap >= super::AWAITED_LATE_US && gap < 1_000_000 {
+                if at != awaited_at && gap >= after_us.min(super::AWAITED_LATE_US) && gap < 1_000_000 {
                     awaited_at = at;
                     if let Some(stack) = stopped(by) {
                         tracing::warn!(

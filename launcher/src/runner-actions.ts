@@ -13,6 +13,7 @@ import { saveConfig } from './persistence'
 import { state } from './state'
 import type { Bootstrap, LinuxOptions } from './types'
 import { esc } from './ui'
+import { shownPath } from './shown-path'
 import { views } from './views'
 import { runnerLabels, runnerBlocked, setupReport, pinKeys, type Pin, type RunnerPath } from './runner-settings'
 import { tx } from './render'
@@ -27,7 +28,7 @@ function restoreRunnerField(key: string): void {
   const options = state.config.linux
   if (!field || !options) return
   field.value = pinKeys.includes(key as Pin) ? options.pins[key as Pin] ?? ''
-    : key === 'runner' ? options.runner : options[key as RunnerPath]
+    : key === 'runner' ? options.runner : options[key as RunnerPath] ?? ''
   syncDropdowns(field)
 }
 
@@ -176,13 +177,16 @@ export async function runRunnerAction(action: string): Promise<void> {
   } finally {
     state.setupBusy = null
     if (revision === state.setupRevision && config === JSON.stringify(state.config)) {
-      const details = installed + (failure || t('Files and runner found. Vulkan and gameplay are unverified.'))
+      const mac = facts.runnerChoices.includes('crossover')
+      const details = installed + (failure || (mac
+        ? t('Files and runner found, but the engine has not been adapted to macOS or tested on it. The game may not start.')
+        : t('Files and runner found. Vulkan and gameplay are unverified.')))
       setupReport.current = { config, error: !!failure, details }
       if (checked) {
         // A background scan started while the manual check was pending is older too.
         state.setupRevision++
         state.setupChecks = state.setupChecks.filter(check => check.id !== 'setup')
-        state.setupChecks.push({ id: 'setup', title: 'Linux setup', status: failure ? 'bad' : 'ok',
+        state.setupChecks.push({ id: 'setup', title: mac ? 'macOS setup' : 'Linux setup', status: failure ? 'bad' : mac ? 'warn' : 'ok',
           detail: details, admin: false, reboot: false })
         if (failure) {
           const paths = document.querySelector<HTMLDetailsElement>('#runner-paths')
@@ -202,8 +206,8 @@ export async function reviewLauncherImport(): Promise<void> {
   if (!path) return
   const problem = facts.messages.find(([id]) => id === 'repairConfig')?.[1]
   const text = problem || t('Import your previous settings? The original file stays unchanged.')
-  const accept = !problem && await confirmAction(t('Previous launcher settings'), `<p>${esc(text)}</p><bdi dir="ltr">${esc(path)}</bdi>`, t('Import settings'), t('More options'))
-  if (!accept && !await confirmAction(t('Use new settings?'), `<p>${esc(problem || path)}</p><p>${tx('This skips the import and keeps the original file. Cancel to decide later.')}</p>`, t('Use defaults'))) {
+  const accept = !problem && await confirmAction(t('Previous launcher settings'), `<p>${esc(text)}</p><bdi dir="ltr">${esc(shownPath(path))}</bdi>`, t('Import settings'), t('More options'))
+  if (!accept && !await confirmAction(t('Use new settings?'), `<p>${esc(problem || shownPath(path))}</p><p>${tx('This skips the import and keeps the original file. Cancel to decide later.')}</p>`, t('Use defaults'))) {
     state.boot.notice = t('Review the previous settings before saving or playing.')
     return
   }
@@ -224,13 +228,13 @@ export async function resolvePendingImport(app: HTMLElement): Promise<void> {
     try {
       await reviewLauncherImport()
     } catch (error) {
-      state.boot.notice = String(error)
+      state.boot.notice = backendText(String(error))
     }
     if (!state.boot.platform.importPath) break
     app.innerHTML = `<main class="import-review" data-tauri-drag-region>
       <h1 class="page-title">${tx('Previous launcher settings')}</h1>
       <p role="status">${esc(state.boot.notice ?? '')}</p>
-      <p><bdi dir="ltr">${esc(state.boot.platform.importPath)}</bdi></p>
+      <p><bdi dir="ltr">${esc(shownPath(state.boot.platform.importPath))}</bdi></p>
       <button class="btn primary" id="review-import">${tx('Review previous settings')}</button>
       <button class="btn" id="close-import">${tx('Close')}</button>
     </main>`

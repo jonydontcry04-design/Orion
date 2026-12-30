@@ -2573,7 +2573,7 @@ export default {
   "Contact and sun": "접촉 및 태양",
   "Lite": "낮음",
   "Path tracing": "패스 트레이싱",
-  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "진짜 패스 트레이싱입니다. 빛이 게임의 실제 표면에서 반사되고, ORION의 자체 디노이저가 모든 그래픽 카드에서 노이즈를 제거합니다. 매우 무거워 FPS가 크게 떨어지고 VRAM을 최대 650 MB (1080p) 사용합니다. 레이 트레이싱 1.1과 DLSS, FSR 또는 XeSS가 필요합니다. 레이 트레이싱 조명을 대신합니다. 재시작해야 합니다.",
+  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 540 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "진짜 패스 트레이싱입니다. 빛이 게임의 실제 표면에서 반사되고, ORION의 자체 디노이저가 모든 그래픽 카드에서 노이즈를 제거합니다. 매우 무거워 FPS가 크게 떨어지고 VRAM을 최대 540 MB (1080p) 사용합니다. 레이 트레이싱 1.1과 DLSS, FSR 또는 XeSS가 필요합니다. 레이 트레이싱 조명을 대신합니다. 재시작해야 합니다.",
   "macOS setup": "macOS 설정",
   "CrossOver application": "CrossOver 앱",
   "CrossOver bottle": "CrossOver 병",

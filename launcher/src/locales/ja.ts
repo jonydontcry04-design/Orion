@@ -2525,7 +2525,7 @@ export default {
   "Contact and sun": "接触と太陽",
   "Lite": "低",
   "Path tracing": "パストレーシング",
-  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "本物のパストレーシングです。光がゲーム自体の表面で反射し、ORION独自のデノイザーがどのカードでもノイズを取り除きます。非常に重く、FPSが大きく下がり、VRAMを最大650 MB (1080p)使います。レイトレーシング1.1と、DLSS、FSR、XeSSのいずれかが必要です。レイトレースライトの代わりに動作します。再起動後に適用されます。",
+  "Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 540 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.": "本物のパストレーシングです。光がゲーム自体の表面で反射し、ORION独自のデノイザーがどのカードでもノイズを取り除きます。非常に重く、FPSが大きく下がり、VRAMを最大540 MB (1080p)使います。レイトレーシング1.1と、DLSS、FSR、XeSSのいずれかが必要です。レイトレースライトの代わりに動作します。再起動後に適用されます。",
   "macOS setup": "macOS のセットアップ",
   "CrossOver application": "CrossOver アプリケーション",
   "CrossOver bottle": "CrossOver ボトル",

@@ -103,8 +103,8 @@ export const settingCopy: Record<string, SettingCopy> = {
   },
   path_tracing: {
     label: 'Path tracing',
-    tag: 'Beta',
-    description: 'Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 650 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.',
+    tag: 'Experimental',
+    description: 'Real path tracing: light bounces off the game’s own surfaces, cleaned by ORION’s own denoiser on any card. Very heavy: costs a lot of FPS and up to 540 MB of VRAM at 1080p. Needs ray tracing 1.1 and DLSS, FSR or XeSS. Replaces Ray-traced light. Restart required.',
     impact: { GPU: 3, VRAM: 3 },
   },
   draw_scale: {

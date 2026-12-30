@@ -1,6 +1,6 @@
 # Path tracing: where each rule comes from
 
-ORION's path tracer reads the title's data and works out the light itself. This page lists every rule that touches the title or decides how light looks, and where it comes from. It is a beta: none of the changes below has been compared inside the game yet.
+ORION's path tracer reads the title's data and works out the light itself. This page lists every rule that touches the title or decides how light looks, and where it comes from. It is experimental and off by default. Inside the game it shows most on wet ground at night and on pools; in an ordinary street by day the picture is nearly the same as without it, at about twice the cost of a frame on an RX 7600.
 
 - **Format** means reading or writing data the title owns: how a normal is packed, where a lamp's reach is stored, which register a table is in. ORION has to match it.
 - **Look** means a choice about how light behaves. It has to be published work, named here, or ORION's own.

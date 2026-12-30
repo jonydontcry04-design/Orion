@@ -234,6 +234,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "تحديد الدقة يضبط نسبة العرض إلى الارتفاع وواجهة المستخدم تلقائيًا.",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "يمنع تمزق الصورة، لكنه قد يؤخّر الاستجابة للأوامر.",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "يحدّ «تلقائي» السرعة إلى 60 FPS. للمعالجات القديمة جرّب 40 مع توليد الإطارات 2x. يزيد 120 حمل المعالج.",
+  "Tune to this PC": "الضبط لهذا الحاسوب",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "أثناء اللعب، يقيس ORION زمن طريقتين لإنجاز العمل نفسه بالصورة نفسها، ويحتفظ بالأسرع لهذا الحاسوب. يستغرق ذلك نحو ثماني دقائق إجمالًا. لا يغادر أي شيء حاسوبك.",
   "Smooth frame pacing": "انتظام عرض الإطارات",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "يحافظ على تباعد منتظم بين الإطارات عندما تعمل اللعبة دون الحد الأقصى لمعدل الإطارات. قد يزيد تأخر الإدخال قليلًا.",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "يضبط سطوع الدرجات المتوسطة في SDR. القيم الأعلى أغمق.",

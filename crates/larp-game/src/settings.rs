@@ -41,6 +41,9 @@ pub enum Target {
     /// Adaptive pacing of the title's blocking flips
     /// (`larp_gpu::frame::set_frame_pacing`): 0 off, 1 on (default).
     FramePacing,
+    /// Whether the engine times its own ways of working while the title is played and keeps the
+    /// faster (`larp_gpu::learn`): 0 off (default), 1 on.
+    Learn,
     /// What answers the title's upscaler (`larp_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
@@ -186,6 +189,7 @@ impl Target {
             Target::FrameWarp => Some("off"),
             Target::FrameWarpReach => Some("1.9"),
             Target::FramePacing => Some("on"),
+            Target::Learn => Some("off"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
@@ -255,6 +259,7 @@ impl Target {
             | Target::FrameWarp
             | Target::FrameWarpReach
             | Target::FramePacing
+            | Target::Learn
             | Target::Upscaler
             | Target::Sharpening
             | Target::Sharpener
@@ -705,7 +710,7 @@ impl Setting {
     /// this PC's own, and older launchers refuse a profile with a key they do
     /// not know.
     pub const fn in_profiles(&self) -> bool {
-        !matches!(self.page, Page::Controller) && !matches!(self.target, Target::TracedLight)
+        !matches!(self.page, Page::Controller) && !matches!(self.target, Target::TracedLight | Target::Learn)
     }
 
     /// Whether the option is given at the launch alone, by its environment
@@ -1062,6 +1067,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: SWITCH,
         when: When::Now,
         env: Some("LARP_FRAME_PACING"),
+    },
+    Setting {
+        key: "tune_to_pc",
+        page: Page::Picture,
+        label: "Tune to this PC",
+        about: "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.",
+        target: Target::Learn,
+        choices: &[c("off", 0.0), c("on", 1.0)],
+        when: When::Now,
+        env: Some("LARP_LEARN"),
     },
     Setting {
         key: "upscaler",

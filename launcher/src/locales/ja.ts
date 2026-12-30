@@ -235,6 +235,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "解像度を指定すると、アスペクト比と UI もそれに合わせて設定されます。",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "ティアリングを防ぎますが、入力遅延が増えることがあります。",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "「自動」は上限 60 FPS。旧型 CPU では 40 + 2 倍フレーム生成をお試しください。120 は CPU 負荷が増えます。",
+  "Tune to this PC": "このPCに合わせて調整",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "プレイ中に、見た目が同じ2通りの処理方法の時間を計測し、このPCで速い方を使い続けます。合計で約8分かかります。データがPCの外に出ることはありません。",
   "Smooth frame pacing": "フレーム間隔の安定化",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "フレームレートが上限に届かないとき、フレームの間隔を均等に保ちます。入力遅延がわずかに増えることがあります。",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "SDRの中間調を調整します。値を上げると暗くなります。",

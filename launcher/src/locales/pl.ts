@@ -234,6 +234,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "Wybrana rozdzielczość określa też proporcje obrazu i układ interfejsu.",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "Zapobiega rozrywaniu obrazu, ale może zwiększyć opóźnienie sterowania.",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "Auto ogranicza do 60 FPS. Na starszych CPU wypróbuj 40 + generowanie klatek 2x. 120 bardziej obciąża CPU.",
+  "Tune to this PC": "Dostrój do tego komputera",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "Podczas gry ORION mierzy czas dwóch sposobów wykonania tej samej pracy, które wyglądają tak samo, i zachowuje szybszy dla tego komputera. Zajmuje to łącznie około ośmiu minut. Nic nie opuszcza komputera.",
   "Smooth frame pacing": "Równe tempo klatek",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Utrzymuje równe odstępy między klatkami, gdy gra działa poniżej limitu FPS. Może nieco zwiększyć opóźnienie sterowania.",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "Reguluje półtony SDR. Wyższe wartości przyciemniają obraz.",

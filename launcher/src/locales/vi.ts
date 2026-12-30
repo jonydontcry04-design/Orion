@@ -221,6 +221,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "Độ phân giải chọn cụ thể sẽ tự quyết định tỷ lệ khung hình và giao diện.",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "Đồng bộ khung hình với tần số quét của màn hình để tránh xé hình. Làm tăng độ trễ đầu vào.",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "Giới hạn thấp nhưng ổn định cho cảm giác mượt hơn tốc độ khung hình cao nhưng không ổn định. 120 làm tăng tải CPU.",
+  "Tune to this PC": "Tinh chỉnh cho máy này",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "Trong khi bạn chơi, ORION đo thời gian hai cách làm cùng một việc, có hình ảnh giống nhau, và giữ cách nhanh hơn cho máy này. Mất khoảng tám phút. Không có gì rời khỏi máy của bạn.",
   "Smooth frame pacing": "Nhịp khung hình mượt",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Giữ các khung hình cách đều nhau khi game chạy dưới giới hạn tốc độ khung hình. Có thể tăng nhẹ độ trễ đầu vào.",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "Điều chỉnh độ sáng vùng giữa trong SDR. Giá trị cao hơn trông tối hơn.",

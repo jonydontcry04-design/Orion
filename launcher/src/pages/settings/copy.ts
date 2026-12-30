@@ -181,6 +181,11 @@ export const settingCopy: Record<string, SettingCopy> = {
     description: 'Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.',
     impact: { Latency: 1 },
   },
+  tune_to_pc: {
+    label: 'Tune to this PC',
+    tag: 'Beta',
+    description: 'While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.',
+  },
   gamma: { label: 'Gamma', description: 'Adjusts mid-tone brightness in SDR. Higher values look darker.' },
   hdr: { label: 'HDR', description: 'Turn on HDR in Windows display settings first.' },
   hdr_peak_brightness: {

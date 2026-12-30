@@ -36,7 +36,7 @@ export const performanceKeys: ReadonlySet<string> = new Set([
   'frame_generation', 'frame_generator', 'useMfgUnlocker',
   'reflex', 'frame_warp',
   'vsync', 'frame_rate', 'frame_pacing', 'perf_overlay', 'perf_alerts',
-  'asyncCompute', 'subrenderWorkers', 'prepareMode', 'lazyPipelines',
+  'tune_to_pc', 'asyncCompute', 'subrenderWorkers', 'prepareMode', 'lazyPipelines',
   'cardBudget', 'streamBudget', 'keptMipsMb', 'mipBias', 'dstorageCacheGb',
   'allowTearing', 'sync_interval',
 ])

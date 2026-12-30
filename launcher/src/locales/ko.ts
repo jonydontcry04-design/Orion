@@ -234,6 +234,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "해상도를 직접 선택하면 화면 비율과 UI도 그에 맞춰 설정됩니다.",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "화면 찢어짐을 방지하지만 입력 지연이 늘어날 수 있습니다.",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "자동은 60 FPS로 제한합니다. 구형 CPU에서는 40 + 2배 프레임 생성을 권장합니다. 120은 CPU 부하가 커집니다.",
+  "Tune to this PC": "이 PC에 맞게 조정",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "플레이하는 동안 ORION이 화면은 같지만 처리 방식이 다른 두 방법의 시간을 재고 이 PC에서 더 빠른 쪽을 유지합니다. 모두 약 8분이 걸립니다. PC 밖으로 나가는 것은 없습니다.",
   "Smooth frame pacing": "프레임 간격 안정화",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "게임이 프레임 상한보다 낮게 실행될 때 프레임 간격을 고르게 유지합니다. 입력 지연이 조금 늘어날 수 있습니다.",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "SDR 중간톤을 조정합니다. 값이 높을수록 어둡습니다.",

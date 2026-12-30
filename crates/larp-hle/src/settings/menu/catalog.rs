@@ -429,6 +429,8 @@ options! {
              frame generation or with frame generation off."),
         "frame_pacing" => row("Smooth frame pacing",
             "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay."),
+        "tune_to_pc" => row("Tune to this PC",
+            "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC."),
     }
     DETAIL("Detail") {
         "texture_detail" => row("Texture quality",

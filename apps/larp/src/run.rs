@@ -330,6 +330,7 @@ pub fn run(
     // The settings file before the hooks that read it.
     let settings = larp_hle::runtime::title().settings_file();
     let evidence = crate::evidence::begin(&settings, false)?;
+    larp_gpu::learn::place(&settings, env!("ORION_BUILD_ID"));
     larp_hle::settings::load(settings);
     larp_gpu::windowplace::remember_in(larp_hle::runtime::title().window_file());
     larp_loader::report_crashes();

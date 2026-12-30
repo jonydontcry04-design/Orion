@@ -234,6 +234,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "Eine festgelegte Auflösung bestimmt auch Seitenverhältnis und Benutzeroberfläche.",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "Verhindert Bildrisse, kann aber die Eingabe verzögern.",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "Auto begrenzt auf 60 FPS. Bei älteren CPUs 40 + 2x Frame Generation probieren. 120 belastet die CPU stärker.",
+  "Tune to this PC": "Auf diesen PC abstimmen",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "Während du spielst, misst ORION zwei Arten, dieselbe Arbeit zu erledigen, die gleich aussehen, und behält die schnellere für diesen PC. Dauert insgesamt etwa acht Minuten. Nichts verlässt deinen PC.",
   "Smooth frame pacing": "Gleichmäßige Bildausgabe",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Verteilt Bilder gleichmäßig, wenn das Spiel unter dem Bildratenlimit läuft. Kann die Eingabeverzögerung leicht erhöhen.",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "Regelt SDR-Mitteltöne. Höhere Werte wirken dunkler.",

@@ -422,6 +422,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         | Target::ScreenEffect(_)
         | Target::Hdr
         | Target::FramePacing
+        | Target::Learn
         | Target::AnisotropicFiltering
         | Target::FullReflections
         | Target::RawReflections => {
@@ -522,6 +523,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         )),
         Target::FrameWarpReach => larp_gpu::framewarp::set_reach(value.map(|v| v as f32)),
         Target::FramePacing => larp_gpu::frame::set_frame_pacing(value.is_none_or(|v| v != 0.0)),
+        Target::Learn => larp_gpu::learn::ask(value == Some(1.0)),
         Target::FrameGeneration => {
             larp_gpu::dlssfg::ask(value.unwrap_or(0.0) as u32);
         }
@@ -649,6 +651,7 @@ fn ours_status(def: &Setting) -> String {
         Target::FirstPerson
         | Target::FirstPersonFov
         | Target::FramePacing
+        | Target::Learn
         | Target::TextureSharpness
         | Target::AnisotropicFiltering
         | Target::FullReflections
@@ -1127,6 +1130,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::FrameWarp
             | Target::FrameWarpReach
             | Target::FramePacing
+            | Target::Learn
             | Target::Upscaler
             | Target::Sharpening
             | Target::Sharpener
@@ -1191,6 +1195,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::FrameWarp
             | Target::FrameWarpReach
             | Target::FramePacing
+            | Target::Learn
             | Target::Upscaler
             | Target::Sharpening
             | Target::Sharpener

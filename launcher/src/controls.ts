@@ -733,6 +733,7 @@ export const upscalingTabFields: string[] = [
   'reflex',
   'frame_warp',
   'frame_warp_reach',
+  'tune_to_pc',
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
@@ -800,6 +801,7 @@ export const friendlyDescriptions: Record<string, string> = {
   frame_generator: 'DLSS needs an RTX card. FSR works on most GPUs.',
   reflex: 'Lowers input lag. Boost keeps GPU clocks high.',
   frame_warp: 'Experimental RTX camera warp for snappier aim. Needs an upscaler.',
+  tune_to_pc: 'While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.',
   frame_warp_reach: 'Max camera shift per frame. Above 1.9 deg may blur screen edges.',
   texture_detail: 'Lower this if you run out of VRAM.',
   texture_sharpness: 'Sharp keeps fine detail when upscaling. Choose Soft if metal grating or fabric shimmers. Off looks blurrier.',

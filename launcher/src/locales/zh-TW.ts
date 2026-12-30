@@ -235,6 +235,8 @@ export default {
   "An explicit resolution sets aspect and UI itself.": "手動選擇解析度後，長寬比和介面會隨之調整。",
   "Matches frames to the display’s refresh rate to prevent tearing. Adds input latency.": "可避免畫面撕裂，但可能增加輸入延遲。",
   "A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.": "自動模式上限為 60 FPS。舊款 CPU 可試試 40 + 2 倍影格生成。120 會增加 CPU 負擔。",
+  "Tune to this PC": "針對這台電腦調校",
+  "While you play, ORION times two ways of doing the same work, which look the same, and keeps the faster one for this PC. Takes about eight minutes in total. Nothing leaves your PC.": "遊玩時，ORION 會測量完成同一工作的兩種方式（畫面相同）的耗時，並為這台電腦保留較快的一種。總共約需八分鐘。任何資料都不會離開你的電腦。",
   "Smooth frame pacing": "平滑影格間隔",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "當遊戲影格率低於上限時，讓每個影格的間隔保持均勻。可能會略微增加輸入延遲。",
   "Adjusts mid-tone brightness in SDR. Higher values look darker.": "調整 SDR 中間調亮度。值越高，畫面越暗。",

@@ -15,7 +15,7 @@
 //!   counted exactly, by turning each block's sides around in every way.
 //! - `none` is a switch nothing reads: what it shows is the method's own error.
 //!
-//! It decides nothing and saves nothing. At its end each switch goes back to
+//! Asked for by hand it decides nothing and saves nothing ([`crate::learn`] does both). At its end each switch goes back to
 //! what the run asked for. [`Switch::NAMES`] can change while the title runs.
 
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
@@ -48,23 +48,23 @@ pub(crate) enum Switch {
 }
 
 impl Switch {
-    const NAMES: [(&'static str, Switch); 4] = [
+    pub(crate) const NAMES: [(&'static str, Switch); 4] = [
         ("none", Switch::None),
         ("LARP_DEFER_LISTS", Switch::DeferLists),
         ("LARP_THIN_SPIN_US", Switch::ThinSpin),
         ("LARP_FRAME_WAIT_SHARED", Switch::FrameWaitShared),
     ];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         Self::NAMES.iter().find(|n| n.1 == self).map_or("", |n| n.0)
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Asked {
-    switch: Switch,
-    phase: Duration,
-    blocks: usize,
+pub(crate) struct Asked {
+    pub(crate) switch: Switch,
+    pub(crate) phase: Duration,
+    pub(crate) blocks: usize,
 }
 
 fn parse(text: &str) -> Result<Asked, String> {
@@ -102,10 +102,10 @@ struct Side {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Figures {
-    mean_ms: f64,
+pub(crate) struct Figures {
+    pub(crate) mean_ms: f64,
     /// Means of the slowest hundredth and thousandth, as the panel's.
-    one_ms: f64,
+    pub(crate) one_ms: f64,
     tenth_ms: f64,
 }
 
@@ -125,7 +125,7 @@ fn figures(ms: &[f32]) -> Option<Figures> {
 
 /// Why a block says nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Void {
+pub(crate) enum Void {
     Pause,
     Menu,
     UnlikeScene,
@@ -148,10 +148,10 @@ fn judge(sides: &[Side; 2]) -> Result<[Figures; 2], Void> {
 
 /// How the blocks agree on one figure.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Verdict {
+pub(crate) struct Verdict {
     /// How much longer frames are with the switch on (0.02: 2 %).
-    change: f64,
-    chance: f64,
+    pub(crate) change: f64,
+    pub(crate) chance: f64,
 }
 
 impl Verdict {
@@ -185,15 +185,15 @@ impl Verdict {
     }
 }
 
-enum Event {
+pub(crate) enum Event {
     Side(bool),
     Block(Result<[Figures; 2], Void>),
     /// The blocks are done, or too many said nothing.
     Done,
 }
 
-struct Run {
-    asked: Asked,
+pub(crate) struct Run {
+    pub(crate) asked: Asked,
     /// Blocks begun: every second one starts with the switch on.
     block: usize,
     phase: usize,
@@ -206,7 +206,7 @@ struct Run {
 }
 
 impl Run {
-    fn new(asked: Asked) -> Self {
+    pub(crate) fn new(asked: Asked) -> Self {
         Self {
             asked,
             block: 0,
@@ -225,7 +225,7 @@ impl Run {
     }
 
     /// A frame was presented; `drawn` counts the draws of the whole run.
-    fn frame(&mut self, now: Instant, drawn: u64) -> Vec<Event> {
+    pub(crate) fn frame(&mut self, now: Instant, drawn: u64) -> Vec<Event> {
         let Some(since) = self.since else {
             self.since = Some(now);
             self.last = Some((now, drawn));
@@ -273,14 +273,26 @@ impl Run {
         events
     }
 
-    fn verdict(&self, of: impl Fn(&Figures) -> f64) -> Option<Verdict> {
+    /// Whether as many blocks as asked for could be compared.
+    pub(crate) fn complete(&self) -> bool {
+        self.kept.len() >= self.asked.blocks
+    }
+
+    pub(crate) fn verdict(&self, of: impl Fn(&Figures) -> f64) -> Option<Verdict> {
         let ratios: Vec<f64> = self.kept.iter().map(|[off, on]| of(on) / of(off)).collect();
         (!ratios.is_empty()).then(|| Verdict::of(&ratios))
     }
 }
 
-/// The side now: 0 no run, 1 off, 2 on.
-static SIDE: AtomicU8 = AtomicU8::new(0);
+/// Where each switch is held, in the order of [`Switch`]: 0 the run's own
+/// setting, 1 off, 2 on.
+static HELD: [AtomicU8; Switch::NAMES.len()] =
+    [const { AtomicU8::new(0) }; Switch::NAMES.len()];
+
+/// Holds `switch` at a side; none: the run's own setting again.
+pub(crate) fn hold(switch: Switch, side: Option<bool>) {
+    HELD[switch as usize].store(side.map_or(0, |on| 1 + u8::from(on)), Relaxed);
+}
 
 fn asked() -> Option<Asked> {
     static ASKED: OnceLock<Option<Asked>> = OnceLock::new();
@@ -306,23 +318,25 @@ fn asked() -> Option<Asked> {
     })
 }
 
-/// What a running comparison has `switch` at; none: the run's own setting holds.
+/// What a comparison, or what was learned, has `switch` at; none: the run's
+/// own setting holds.
 #[inline]
 pub(crate) fn side(switch: Switch) -> Option<bool> {
-    let side = SIDE.load(Relaxed);
-    if side == 0 {
-        return None;
+    match HELD[switch as usize].load(Relaxed) {
+        0 => None,
+        side => Some(side == 2),
     }
-    asked()
-        .is_some_and(|a| a.switch == switch)
-        .then_some(side == 2)
 }
 
 /// A frame of the title's reached the host's present.
 pub(crate) fn frame(now: Instant, drawn: u64) {
     static RUN: Mutex<Option<Run>> = Mutex::new(None);
     static OVER: AtomicU8 = AtomicU8::new(0);
-    let Some(asked) = asked() else { return };
+    // Two comparisons at once would each see the other's changes.
+    let Some(asked) = asked() else {
+        crate::learn::frame(now, drawn);
+        return;
+    };
     if OVER.load(Relaxed) != 0 {
         return;
     }
@@ -330,7 +344,7 @@ pub(crate) fn frame(now: Instant, drawn: u64) {
     let run = run.get_or_insert_with(|| Run::new(asked));
     for event in run.frame(now, drawn) {
         match event {
-            Event::Side(on) => SIDE.store(1 + u8::from(on), Relaxed),
+            Event::Side(on) => hold(asked.switch, Some(on)),
             Event::Block(Ok([off, on])) => tracing::info!(
                 block = run.kept.len(),
                 off_ms = format_args!("{:.2}", off.mean_ms),
@@ -343,7 +357,7 @@ pub(crate) fn frame(now: Instant, drawn: u64) {
             ),
             Event::Block(Err(why)) => tracing::info!(?why, "comparison: block taken again"),
             Event::Done => {
-                SIDE.store(0, Relaxed);
+                hold(asked.switch, None);
                 OVER.store(1, Relaxed);
                 report(run);
             }
@@ -532,6 +546,17 @@ mod tests {
             "{:?}",
             run.kept
         );
+    }
+
+    #[test]
+    fn a_switch_held_leaves_the_others_alone() {
+        hold(Switch::None, Some(true));
+        assert_eq!(side(Switch::None), Some(true));
+        assert_eq!(side(Switch::FrameWaitShared), None);
+        hold(Switch::None, Some(false));
+        assert_eq!(side(Switch::None), Some(false));
+        hold(Switch::None, None);
+        assert_eq!(side(Switch::None), None);
     }
 
     #[test]

@@ -61,6 +61,7 @@ const RECORD: usize = 32;
 /// diagnostics, and this switch itself.
 const RUNTIME_ONLY: &[&str] = &[
     "LARP_AB_RUN",
+    "LARP_LEARN",
     // Whether every blob is loaded at the start (`crate::drivercheck`): when
     // one is made, never how.
     "LARP_DRIVER_SHADERS_CHECK",
@@ -1636,6 +1637,7 @@ mod tests {
             "LARP_CACHE_GC", "LARP_CACHE_GC_GRACE_DAYS",
             "LARP_D3D12_DRED",
             "LARP_AB_RUN",
+            "LARP_LEARN",
             "LARP_DRIVER_SHADERS_CHECK",
             "LARP_MESH_DRAIN",
             "LARP_THROTTLE_NV_COMPILER",

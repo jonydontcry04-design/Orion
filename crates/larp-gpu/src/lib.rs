@@ -104,6 +104,7 @@ mod halves;
 mod host;
 pub use host::{title_signalled, title_thread_started, title_waited, title_waits_traced};
 mod indirect;
+pub mod learn;
 pub mod list;
 #[cfg(feature = "diagnostics")]
 mod loopreport;
